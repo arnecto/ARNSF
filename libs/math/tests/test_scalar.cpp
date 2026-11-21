@@ -15,9 +15,9 @@ using namespace arnsf::math;
 TEMPLATE_TEST_CASE("approxEqual uses max(absTol, relTol * scale)", "[scalar]", float, double) {
     using T = TestType;
     REQUIRE(approxEqual(T{1}, T{1}, T{0}, T{0}));
-    REQUIRE(approxEqual(T{1000}, T{1001}, T{0}, T{0.001}));
-    REQUIRE_FALSE(approxEqual(T{1000}, T{1002}, T{0}, T{0.001}));
-    REQUIRE(approxEqual(T{0}, T{0.0001}, T{0.001}, T{0}));
+    REQUIRE(approxEqual(T{1000}, T{1001}, T{0}, T(0.001)));
+    REQUIRE_FALSE(approxEqual(T{1000}, T{1002}, T{0}, T(0.001)));
+    REQUIRE(approxEqual(T{0}, T(0.0001), T(0.001), T{0}));
     const T inf = std::numeric_limits<T>::infinity();
     const T nan = std::numeric_limits<T>::quiet_NaN();
     REQUIRE(approxEqual(inf, inf, T{0}, T{0}));

@@ -33,7 +33,7 @@ TEMPLATE_TEST_CASE("Vector3 arithmetic, dot and cross", "[vector3]", float, doub
     REQUIRE(-a == V{T{-1}, T{-2}, T{-3}});
     REQUIRE(a * T{2} == V{T{2}, T{4}, T{6}});
     REQUIRE(T{2} * a == a * T{2});
-    REQUIRE(b / T{2} == V{T{2}, T{2.5}, T{3}});
+    REQUIRE(b / T{2} == V{T{2}, T(2.5), T{3}});
     REQUIRE(dot(a, b) == T{32});
     REQUIRE(cross(V::unitX(), V::unitY()) == V::unitZ());  // right-handed
     REQUIRE(cross(V::unitY(), V::unitZ()) == V::unitX());
@@ -44,7 +44,7 @@ TEMPLATE_TEST_CASE("Vector3 arithmetic, dot and cross", "[vector3]", float, doub
     c -= a;
     c *= T{2};
     c /= T{4};
-    REQUIRE(c == V{T{2}, T{2.5}, T{3}});
+    REQUIRE(c == V{T{2}, T(2.5), T{3}});
 }
 
 TEMPLATE_TEST_CASE("tryNormalize: zero and non-finite inputs fail", "[vector3]", float, double) {
@@ -61,8 +61,16 @@ TEMPLATE_TEST_CASE("tryNormalize: tiny and huge finite vectors normalize (scaled
     using V = Vector3<TestType>;
     using T = TestType;
     // Chosen so that lengthSquared underflows / overflows in the naive computation.
-    const T tiny = std::is_same_v<T, float> ? T(1e-30) : T(1e-200);
-    const T huge = std::is_same_v<T, float> ? T(1e30) : T(1e200);
+    // Literals are typed per T: converting 1e200 to float would be out of range.
+    T tiny{};
+    T huge{};
+    if constexpr (std::is_same_v<T, float>) {
+        tiny = 1e-30f;
+        huge = 1e30f;
+    } else {
+        tiny = 1e-200;
+        huge = 1e200;
+    }
     REQUIRE(lengthSquared(V{tiny, tiny, tiny}) < std::numeric_limits<T>::min());
     REQUIRE_FALSE(isFinite(lengthSquared(V{huge, huge, huge})));
     const V expected{T{1} / T{3}, T{2} / T{3}, T{2} / T{3}};

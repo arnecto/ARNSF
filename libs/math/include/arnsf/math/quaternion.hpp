@@ -176,7 +176,7 @@ Quaternion<T> Quaternion<T>::fromRotationMatrix(const Matrix3<T>& m) {
     const T m11 = m(1, 1);
     const T m22 = m(2, 2);
     const T trace = m00 + m11 + m22;
-    const T quarter = T{0.25};
+    const T quarter = T(0.25);
     Quaternion q;
     if (trace > T{0}) {
         const T s = std::sqrt(trace + T{1}) * T{2};  // s = 4w

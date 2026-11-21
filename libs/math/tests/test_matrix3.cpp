@@ -106,7 +106,7 @@ TEMPLATE_TEST_CASE("tryInverse uses a relative condition-number limit", "[matrix
     REQUIRE(tryInverse(M::diagonal({T{1}, T{1}, acceptable})).has_value());
     // A caller-supplied limit overrides the default.
     REQUIRE(tryInverse(M::diagonal({T{1}, T{1}, illConditioned}), T(1e12)).has_value());
-    REQUIRE_FALSE(tryInverse(M::diagonal({T{1}, T{1}, T{0.1}}), T{5}).has_value());
+    REQUIRE_FALSE(tryInverse(M::diagonal({T{1}, T{1}, T(0.1)}), T{5}).has_value());
 
     // Scale invariance: a well-conditioned matrix scaled by tiny or huge factors stays
     // invertible (a threshold on det would reject the tiny one), and an

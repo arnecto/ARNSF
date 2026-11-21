@@ -121,8 +121,8 @@ TEMPLATE_TEST_CASE("Axis-angle near 0 and near pi", "[quaternion]", float, doubl
     }
     // An angle slightly above pi is the same rotation as the complementary angle
     // about the opposite axis.
-    const auto over = Q::fromAxisAngle(axis, pi + T{0.25});
-    const auto under = Q::fromAxisAngle(-axis, pi - T{0.25});
+    const auto over = Q::fromAxisAngle(axis, pi + T(0.25));
+    const auto under = Q::fromAxisAngle(-axis, pi - T(0.25));
     REQUIRE(sameRotation(over, under, epsilons(T{64})));
 }
 
@@ -149,20 +149,20 @@ TEMPLATE_TEST_CASE("slerp: endpoints, midpoint and shortest path", "[quaternion]
         REQUIRE(slerp(a, b, T{0}) == a);  // exact
         REQUIRE(sameRotation(slerp(a, b, T{1}), b, epsilons(T{64})));
         // Midpoint lies halfway along the shortest arc.
-        const auto mid = slerp(a, b, T{0.5});
+        const auto mid = slerp(a, b, T(0.5));
         const T half = angularDistance(a, b) / T{2};
         REQUIRE(approxEqual(angularDistance(a, mid), half, epsilons(T{256}), T{0}));
         REQUIRE(approxEqual(angularDistance(mid, b), half, epsilons(T{256}), T{0}));
         REQUIRE(isUnit(mid));
         // -b represents the same rotation; the result is the same rotation.
-        REQUIRE(sameRotation(slerp(a, -b, T{0.3}), slerp(a, b, T{0.3}), epsilons(T{64})));
-        REQUIRE(sameRotation(nlerp(a, -b, T{0.3}), nlerp(a, b, T{0.3}), epsilons(T{64})));
+        REQUIRE(sameRotation(slerp(a, -b, T(0.3)), slerp(a, b, T(0.3)), epsilons(T{64})));
+        REQUIRE(sameRotation(nlerp(a, -b, T(0.3)), nlerp(a, b, T(0.3)), epsilons(T{64})));
     }
 
     // 270 degrees about +Z is -90 degrees on the shortest path: the midpoint is -45 degrees.
     const T pi = std::numbers::pi_v<T>;
     const auto b = Q::fromAxisAngle(Vector3<T>::unitZ(), T{3} * pi / T{2});
-    const auto mid = slerp(Q::identity(), b, T{0.5});
+    const auto mid = slerp(Q::identity(), b, T(0.5));
     REQUIRE(sameRotation(mid, Q::fromAxisAngle(Vector3<T>::unitZ(), -pi / T{4}), epsilons(T{64})));
 }
 
@@ -170,13 +170,13 @@ TEMPLATE_TEST_CASE("slerp small-angle fallback stays finite and accurate", "[qua
     using T = TestType;
     using Q = Quaternion<T>;
     const T tiny = sqrtEpsilon<T>() / T{16};  // below the fallback threshold
-    const auto a = Q::fromAxisAngle(Vector3<T>::unitX(), T{0.5});
+    const auto a = Q::fromAxisAngle(Vector3<T>::unitX(), T(0.5));
     const auto b = a * Q::fromAxisAngle(Vector3<T>::unitY(), tiny);
-    const auto mid = slerp(a, b, T{0.5});
+    const auto mid = slerp(a, b, T(0.5));
     REQUIRE(isFinite(mid));
     REQUIRE(isUnit(mid));
     REQUIRE(angularDistance(a, mid) <= angularDistance(a, b) + epsilons(T{16}));
-    REQUIRE(sameRotation(slerp(a, a, T{0.7}), a, epsilons(T{16})));  // identical inputs
+    REQUIRE(sameRotation(slerp(a, a, T(0.7)), a, epsilons(T{16})));  // identical inputs
 }
 
 TEMPLATE_TEST_CASE("isUnit and normalize", "[quaternion]", float, double) {

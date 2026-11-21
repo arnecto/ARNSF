@@ -34,7 +34,7 @@ template <class T>
         const auto q = arnsf::math::Quaternion<T>::fromXYZW(
             static_cast<T>(rng.uniform(-1.0, 1.0)), static_cast<T>(rng.uniform(-1.0, 1.0)),
             static_cast<T>(rng.uniform(-1.0, 1.0)), static_cast<T>(rng.uniform(-1.0, 1.0)));
-        if (arnsf::math::lengthSquared(q) > T{0.01}) {
+        if (arnsf::math::lengthSquared(q) > T(0.01)) {
             return arnsf::math::normalize(q);
         }
     }
@@ -45,7 +45,7 @@ template <class T>
 [[nodiscard]] arnsf::math::Vector3<T> randomUnitVector(DeterministicRng& rng) {
     for (;;) {
         const auto v = randomVector<T>(rng, 1.0);
-        if (arnsf::math::lengthSquared(v) > T{0.01}) {
+        if (arnsf::math::lengthSquared(v) > T(0.01)) {
             return arnsf::math::normalize(v);
         }
     }

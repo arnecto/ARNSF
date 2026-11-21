@@ -26,9 +26,10 @@ extern "C" void onAbortSignal(int /*signal*/) {
     static constexpr char message[] = "ARNSF-TEST: abort observed\n";
     // Only async-signal-safe calls here.
 #if defined(_WIN32)
-    static_cast<void>(_write(2, message, static_cast<unsigned int>(sizeof(message) - 1)));
+    [[maybe_unused]] const int written = _write(2, message, static_cast<unsigned int>(sizeof(message) - 1));
 #else
-    static_cast<void>(write(2, message, sizeof(message) - 1));
+    // glibc marks write() warn_unused_result; a cast to void does not silence GCC.
+    [[maybe_unused]] const ssize_t written = write(2, message, sizeof(message) - 1);
 #endif
     std::_Exit(kAbortObservedExitCode);
 }

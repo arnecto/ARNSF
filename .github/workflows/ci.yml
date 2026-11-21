@@ -52,13 +52,13 @@ jobs:
           - { toolchain: linux-gcc, cc: gcc-14, cxx: g++-14, stdlib: "", preset: debug }
           - { toolchain: linux-gcc, cc: gcc-14, cxx: g++-14, stdlib: "", preset: release }
           - { toolchain: linux-gcc, cc: gcc-14, cxx: g++-14, stdlib: "", preset: checked }
-          - { toolchain: linux-clang, cc: clang-18, cxx: clang++-18, stdlib: "", preset: debug }
-          - { toolchain: linux-clang, cc: clang-18, cxx: clang++-18, stdlib: "", preset: release }
-          - { toolchain: linux-clang-libcxx, cc: clang-18, cxx: clang++-18, stdlib: "-stdlib=libc++", preset: debug }
-          - { toolchain: linux-clang-libcxx, cc: clang-18, cxx: clang++-18, stdlib: "-stdlib=libc++", preset: release }
-          - { toolchain: sanitizers, cc: clang-18, cxx: clang++-18, stdlib: "", preset: asan-ubsan }
+          - { toolchain: linux-clang, cc: clang-19, cxx: clang++-19, stdlib: "", preset: debug }
+          - { toolchain: linux-clang, cc: clang-19, cxx: clang++-19, stdlib: "", preset: release }
+          - { toolchain: linux-clang-libcxx, cc: clang-19, cxx: clang++-19, stdlib: "-stdlib=libc++", preset: debug }
+          - { toolchain: linux-clang-libcxx, cc: clang-19, cxx: clang++-19, stdlib: "-stdlib=libc++", preset: release }
+          - { toolchain: sanitizers, cc: clang-19, cxx: clang++-19, stdlib: "", preset: asan-ubsan }
           - { toolchain: no-exceptions-gcc, cc: gcc-14, cxx: g++-14, stdlib: "", preset: no-exceptions }
-          - { toolchain: no-exceptions-clang, cc: clang-18, cxx: clang++-18, stdlib: "", preset: no-exceptions }
+          - { toolchain: no-exceptions-clang, cc: clang-19, cxx: clang++-19, stdlib: "", preset: no-exceptions }
     env:
       CC: ${{ matrix.cc }}
       CXX: ${{ matrix.cxx }}
@@ -69,7 +69,7 @@ jobs:
       - name: Install toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build g++-14 clang-18 libc++-18-dev libc++abi-18-dev
+          sudo apt-get install -y ninja-build g++-14 clang-19 libc++-19-dev libc++abi-19-dev
       - name: Tool versions
         run: |
           cmake --version
@@ -125,8 +125,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      CC: clang-18
-      CXX: clang++-18
+      CC: clang-19
+      CXX: clang++-19
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - name: Install toolchain (LLVM apt repository for clang-format/clang-tidy 22)
@@ -134,7 +134,7 @@ jobs:
           wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc > /dev/null
           echo "deb http://apt.llvm.org/noble/ llvm-toolchain-noble-22 main" | sudo tee /etc/apt/sources.list.d/llvm-22.list
           sudo apt-get update
-          sudo apt-get install -y ninja-build clang-18 clang-format-22 clang-tidy-22
+          sudo apt-get install -y ninja-build clang-19 clang-format-22 clang-tidy-22
           clang-format-22 --version
           clang-tidy-22 --version
       - name: Static source checks (forbidden constructs, include rules, SPDX)
