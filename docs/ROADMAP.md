@@ -1,6 +1,6 @@
 # ARNSF Roadmap
 
-Version 0.6 — 2026-11-21 (M0 benchmark baseline recorded; M0 complete).
+Version 0.7 — 2026-11-21 (stage 1 Foundation recorded as COMPLETE).
 
 Phases are ordered by dependency, not by calendar. Each phase has **exit
 criteria** that are checkable; a phase is done when they pass, not when a date
@@ -32,11 +32,11 @@ the technical phases.
 Status values: **COMPLETE**, **IN PROGRESS**, **NOT STARTED**, **PARTIAL**,
 **UNVERIFIED**. A stage is COMPLETE only when every item of that stage in the
 Master Roadmap is met; finishing M0 does not complete a stage by itself.
-Status as of 2026-11-21 (code: commit `a69b6cd`, CI run `44936185384`; M0 benchmark baseline recorded).
+Status as of 2026-11-21 (commit `0129dd5`, CI run `44941626503`; M0 complete; stage 1 recorded COMPLETE).
 
 | Master Roadmap stage | Technical phases / milestones | Status |
 |---|---|---|
-| 1. Foundation | M0 (Phase 0 part) | **IN PROGRESS** — every item is met; awaiting owner confirmation to record COMPLETE (see Stage 1 below) |
+| 1. Foundation | M0 (Phase 0 part) | **COMPLETE** — recorded 2026-11-21 on owner confirmation (see Stage 1 below) |
 | 2. Math Core | M0 (math-core part of Phase 1) + Phase 1 (remainder, math part) | **IN PROGRESS** — see Stage 2 below |
 | 3. Physics & Dynamics | Phase 2 (single rigid body, mass properties per D5); joints in Phase 4 | NOT STARTED |
 | 4. Collision System | Phase 3 (detection); collision response in Phase 4 | NOT STARTED |
@@ -143,8 +143,10 @@ conventions must be specified in TECHNICAL_SPECIFICATION §8.5.
 | Documentation | COMPLETE | README and `docs/` (see the hierarchy above) |
 | M0 (implements stage 1) | COMPLETE | All 22 M0 acceptance criteria PASS, including the M0-AC-22 benchmark baseline (see M0 status) |
 
-**Stage 1 remaining work:** none of the stage items is open. Recording stage 1
-as COMPLETE (with this table as evidence) awaits owner confirmation.
+**Stage 1: COMPLETE** — recorded 2026-11-21 on owner confirmation. Every item
+in the table above is met under owner decisions D1, D2 and D4; evidence: M0
+(all 22 acceptance criteria PASS) at commit `0129dd5`, CI run `44941626503`.
+The next stage is stage 2 (Math Core).
 
 Decided (2026-11-21): "Configuration" scope (D1), "CD" scope (D2), CI build
 artifacts not required (D4).
