@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0
+/build/
+/out/
+/.vs/
+/.vscode/
+/.idea/
+CMakeUserPresets.json
+compile_commands.json
+__pycache__/
+*.pyc
+# Raw benchmark output; only curated, labelled baselines go to benchmarks/results/.
+benchmark_*.json

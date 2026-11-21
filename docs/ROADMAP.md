@@ -1,0 +1,242 @@
+# ARNSF Roadmap
+
+Version 0.2 (post-audit draft) — 2026-11-21.
+
+Phases are ordered by dependency, not by calendar. Each phase has **exit
+criteria** that are checkable; a phase is done when they pass, not when a date
+arrives. No phase promises performance numbers — performance *baselines* are
+recorded, and targets are set only after baselines exist.
+
+ARNgine integration can start against any finished phase; ARNSF does not wait
+for ARNgine and never depends on it.
+
+---
+
+## M0 — Foundation + Math core (first milestone)
+
+M0 = Phase 0 (foundation) + the math-core part of Phase 1. It contains **no
+physics code**. Section references (§) point to
+[TECHNICAL_SPECIFICATION.md](TECHNICAL_SPECIFICATION.md).
+
+### M0 entry gate (owner)
+
+Implementation starts only after the owner has recorded a disposition for
+ADR-001, ADR-002, ADR-009, ADR-010, ADR-011, ADR-014, ADR-015, ADR-018 and
+ADR-023. **Recorded 2026-11-21: all nine Accepted** (ADR-014: Catch2 v3). See
+[DECISIONS.md — Owner disposition record](DECISIONS.md#owner-disposition-record).
+
+Also decided by the owner: namespace `arnsf`, targets and namespaces
+`arnsf::core` and `arnsf::math`, GitHub Actions with Clang + libc++ as a
+required CI configuration (ADR-025), Apache-2.0 (ADR-022). **Not** an M0
+prerequisite: the copyright holder line (O-10).
+
+M0 code also implements ADR-003, ADR-005, ADR-008, ADR-012, ADR-013 and
+ADR-017. **Recorded 2026-11-21: all six Accepted** (ADR-017 with owner
+constraints: Google Benchmark optional and build-time only). Every ADR that M0
+implements is Accepted, so the entry gate is satisfied.
+
+### M0 scope — included
+
+| Area | Content | Spec |
+|---|---|---|
+| Build | Top-level CMake, `cmake/` helpers, `arnsf_add_module()`, presets, compiler flags, configuration propagation and mismatch detection | §11.1–§11.5 |
+| CI | All required GitHub Actions jobs | §11.6 |
+| `core` | `config.hpp`; assertions and handler; `Error`/`ErrorCode`/`Result<T>`; logging; `Handle<Tag>` and `HandleTable<Tag>`; `Real`; platform `static_assert`s; `ARNSF_ENABLE_PROFILING` value and its propagation only | §6, §7.1, §4.2, §11.3 |
+| `math` | `Vector3`, `Quaternion`, `Matrix3`, `Transform` (float and double) and the scalar utilities they need | §8.2, §8.4 |
+| Tests | Unit and property tests (Catch2), termination tests, no-exceptions smoke executable, consumer project, header self-containment, static source checks | §10.3–§10.6, §6.5, §11.5 |
+| Test support | Approximate-comparison helpers, deterministic RNG, allocation counter, Windows dialog suppression | §10.4–§10.6 |
+| Benchmarks | Optional Google Benchmark integration behind `ARNSF_BUILD_BENCHMARKS` (build-time only, ADR-017), micro-benchmarks of M0 math operations, metadata | §9.8, §11.2 |
+| Docs | Minimum compiler versions in README; assumption and ADR updates | §14 |
+
+### M0 scope — explicitly NOT included
+
+- `Vector2`, `Vector4`, `Matrix4`, Euler-angle conversions (Phase 1, after M0).
+- The `geometry` module and every other module besides `core` and `math`.
+- Any physics: dynamics, collision, deformation, materials, world.
+- **Install/export and package distribution** (`find_package` config, package
+  config files, CPack, vcpkg manifest).
+- Profiling scopes and profiler backends (Tracy).
+- Examples beyond the smoke executable.
+- Tier-2 CI jobs (macOS, Linux arm64) as acceptance criteria.
+- Zero-allocation tests of simulation steps (Phase 2; only the counter is in M0).
+- Coverage thresholds (coverage may be reported; a threshold is set only after
+  a first measurement).
+
+### M0 acceptance criteria
+
+Every criterion is checked automatically in CI unless marked *(manual)*.
+
+| Id | Criterion | Verification | Depends on |
+|---|---|---|---|
+| M0-AC-01 | Owner dispositions recorded for the ADRs in the entry gate *(manual)* | Status column in DECISIONS.md | — |
+| M0-AC-02 | `cmake --preset <p>`, `cmake --build --preset <p>`, `ctest --preset <p>` succeed for every preset used in CI; targets `arnsf::core` and `arnsf::math` exist; no target outside `core`/`math` exists in `libs/` | CI jobs | AC-01 |
+| M0-AC-03 | Presets exist: debug, checked, release, relwithdebinfo, asan-ubsan, no-exceptions, and a Visual Studio multi-config preset; each is used by at least one CI job | `cmake --list-presets`; CI workflow | AC-02 |
+| M0-AC-04 | Zero compiler warnings with `ARNSF_WARNINGS_AS_ERRORS=ON` on every Tier-1 job | CI | AC-02 |
+| M0-AC-05 | All required jobs of §11.6 pass, including `linux-clang-libcxx` | GitHub Actions | AC-02 |
+| M0-AC-06 | `tests/consumer` (separate CMake project) adds ARNSF with `add_subdirectory`, links `arnsf::core` and `arnsf::math`, builds and runs on Linux and Windows, with the ARNSF source in a path containing a space | `consumer` job | AC-02 |
+| M0-AC-07 | FP-contraction test: inputs held in `volatile` variables, chosen so that `fma(a, b, c) ≠ a*b + c`; the library's compile flags produce the unfused result on every Tier-1 job (resolves A-3) | Unit test | AC-02 |
+| M0-AC-08 | Configuration propagation: consumer TUs see the same `ARNSF_ASSERT_LEVEL` as `arnsf_core`; the Visual Studio job shows level 2 in Debug and 0 in Release from the default; a deliberately mismatched consumer **fails to link** (expected-failure build) | Unit test + `consumer` job | AC-06, §11.3 |
+| M0-AC-09 | `no-exceptions-gcc` and `no-exceptions-clang`: `libs/*` and `tests/smoke/no_exceptions` build with `-fno-exceptions` and without Catch2; the smoke executable exits with 0 | CI jobs | AC-02, §6.5 |
+| M0-AC-10 | Static source checks pass: no `throw`/`try`/`catch`/`.value()`/`malloc`-family in `libs/`; include rules for `core` and `math` hold; each inline exception carries a reason | `static-checks` job + CTest | §11.5 |
+| M0-AC-11 | All tests except label `alloc` pass under ASan + UBSan with `-fno-sanitize-recover=all` | `sanitizers` job | AC-02 |
+| M0-AC-12 | Assertions: handler receives expression, file and line; library calls `std::abort()` after the handler returns; each termination test is a separate executable with `WILL_FAIL TRUE` and a `TIMEOUT`, and passes; the level-0 side-effect test passes in Release (0 evaluations), Checked and Debug (1 evaluation); no Windows dialog appears (job completes within its timeout) | Termination tests + unit test | §6.3, §10.4 |
+| M0-AC-13 | `Error`: `static_assert`s for trivially copyable and standard layout; creating, copying and returning an `Error` through `Result<T>` performs 0 allocations; the `ErrorCode` categories of §6.2 exist; `core` headers contain no module-specific error enum | Unit tests + allocation counter + static include check | §6.2, AC-21 |
+| M0-AC-14 | Logging: disabled levels do not evaluate arguments (side-effect counter = 0); enabled messages reach a custom sink with the correct level; an over-long message is truncated with the marker; logging performs 0 allocations; concurrent logging from two threads through the default sink produces whole, non-interleaved lines (resolves A-7) | Unit tests + allocation counter | §7.1, AC-21 |
+| M0-AC-15 | Handles: `sizeof(Handle<T>) == 8`; trivially copyable; `std::hash` available; handles with different tags are not convertible (`static_assert`); default handle is invalid; `HandleTable`: release + reallocate increments the generation; a stale handle is reported by `isValid`; generation overflow retires the slot; exhausting the table's maximum index count returns `CapacityExceeded` (tested with a small maximum) | Unit tests | §4.2 |
+| M0-AC-16 | Math types: `Vector3`, `Quaternion`, `Matrix3`, `Transform` for `float` and `double`; `static_assert`s for trivially copyable, standard layout and the sizes of §8.4; aggregate policy of §8.4 holds (`Quaternion{a, b, c, d}` does not compile: compile-failure test); `data()[col*3+row] == m(row, col)` | Unit tests + compile-failure test | §8.4 |
+| M0-AC-17 | Math correctness: the five mandatory convention tests of §8.4 pass; property tests (seeded, §10.5) for rotation length preservation, `q ⊗ conj(q)`, `sameRotation(q, −q)`, transform composition and inverse, `tryInverse(m) * m ≈ I` for well-conditioned `m`; edge cases: `tryNormalize` of zero / non-finite / tiny (scaled) / huge vectors, `tryInverse` of singular and of scaled ill-conditioned matrices, slerp endpoints and shortest path, axis-angle near 0 and near π; every tolerance carries a justification comment *(manual review)* | Unit tests | §8.2, §8.4 |
+| M0-AC-18 | Every public header of `core` and `math` compiles on its own (generated TUs) | Build of the generated targets | §11.1 |
+| M0-AC-19 | README lists the minimum compiler versions observed in CI (resolves A-1); spec §14 updates A-1, A-2, A-3, A-7 with results *(manual)* | Review | AC-05, AC-07, AC-14 |
+| M0-AC-20 | Deterministic RNG: the 10000th output of a default-constructed `std::mt19937_64` equals `9981545732273789042`; committed K = 16 reference values for the raw engine, uniform `double` and uniform integer (non-power-of-two range) match on every CI job | Unit tests | §10.5 |
+| M0-AC-21 | Allocation counter: counts all replaceable `operator new` forms (scalar, array, aligned, nothrow); per-thread, scoped; self-tests (`new int` → 1, vector growth → ≥ 1, empty scope → 0, aligned new counted) pass; tests using it carry label `alloc` | Unit tests | §10.6 |
+| M0-AC-22 | Micro-benchmarks for M0 math operations build with `ARNSF_BUILD_BENCHMARKS=ON` and run briefly in `benchmarks-smoke`; the JSON output contains the custom-context keys of §9.8 (commit, dirty flag, compiler and version, build type, preset, flags); no timing assertions in CI; all other jobs build with `ARNSF_BUILD_BENCHMARKS=OFF` and do not need Google Benchmark (ADR-017); a first local baseline is recorded with metadata *(manual)* | `benchmarks-smoke` job | §9.8 |
+
+**Definition of done:** M0-AC-01 … M0-AC-22 satisfied; no code outside the
+M0 scope exists in the repository.
+
+---
+
+## Phase 1 (remainder) — Math completion and geometric primitives
+
+**Goal:** complete the math module and add geometric primitives.
+
+Scope:
+- `math`: `Vector2`, `Vector4`, `Matrix4`, Euler-angle conversions with named
+  conventions.
+- `geometry` (initial part): AABB, sphere/box/capsule definitions,
+  closest-point queries, ray vs. single shape, mass properties of primitives.
+  Ownership boundaries per ARCHITECTURE §2 (single shapes and pairwise
+  algorithms).
+
+Exit criteria:
+- [ ] Unit and property tests for the new math types, following the M0
+      conventions and comparison rules.
+- [ ] Query symmetry and rigid-motion invariance property tests.
+- [ ] Mass properties match closed-form values; parallel-axis theorem test.
+- [ ] Micro-benchmark baselines recorded (no targets).
+
+## Phase 2 — Single rigid-body dynamics (no collision)
+
+**Entry prerequisites (decide before coding):**
+- O-11: origin of the body frame.
+- Whether `RigidBodyDesc` takes mass properties as math types, making the
+  `dynamics → geometry` edge unnecessary (ARCHITECTURE §3).
+- Owner policy for handles (spec §4.2) and bulk-view / copy-out API shape for
+  bodies (spec §4.3).
+- Audit notes in O-12 that concern Phase 2 (convergence-order test design).
+
+Scope:
+- `numerics`: reference steppers; compensated summation.
+- `dynamics`: body storage with `HandleTable`, mass/inertia, forces/torques,
+  gravity, semi-implicit integration with world-frame angular velocity
+  (spec §8.2), implicit gyroscopic step.
+- Verification tests (spec §10.7).
+
+Exit criteria:
+- [ ] Observed convergence order matches the theoretical order of each
+      integrator (on reference solutions for which the integrator is not exact).
+- [ ] Energy and angular-momentum **bounds** documented and tested for long
+      runs (spec §10.8).
+- [ ] D1 test: the same simulation run twice in one process yields identical
+      state hashes (spec §10.9).
+- [ ] Zero allocations per step within high-water marks (spec §5.1, §9.2).
+- [ ] Model card for the rigid-body model.
+
+## Phase 3 — Collision detection
+
+**Entry prerequisites:** ownership boundaries of ARCHITECTURE §2 (pairwise
+algorithms in `geometry`; dispatch, manifolds and scene queries in
+`collision`; no impulses in `collision`).
+
+Scope:
+- `geometry`: convex hull, triangle mesh (static), support functions, GJK/EPA
+  or SAT.
+- `collision`: brute-force reference broad-phase; production broad-phase chosen
+  by benchmark; narrow-phase dispatch; manifolds with feature ids; scene-level
+  raycast and overlap queries.
+
+Exit criteria:
+- [ ] Production broad-phase returns exactly the reference pair set on
+      randomized scenes.
+- [ ] Narrow-phase results checked against analytic cases and cross-checked
+      between algorithms where two exist.
+- [ ] Degenerate inputs covered.
+- [ ] Broad-phase benchmark across object counts recorded as baseline.
+
+## Phase 4 — Constrained rigid-body world
+
+**Entry prerequisites:** event-buffer semantics (spec §4.4); hot-path rules
+(spec §5.3); `WorldConfig` capacity hints (spec §5.1); warm-start cache in
+`world` (spec §5.2).
+
+Scope:
+- `dynamics`: contact constraints, friction, restitution, PGS with warm
+  starting, joints, islands and sleeping.
+- `world`: the step pipeline (ARCHITECTURE §7), sub-stepping, event buffers,
+  impulse cache.
+- `materials`: surface materials and combination rules.
+- Decide the position-correction method (O-2) with benchmark data; update
+  ADR-020.
+- Scenario benchmarks: pile of boxes, box stack, joint chain.
+- A **headless example** in `examples/` that acts as a host: creates a world,
+  steps it, reads bulk views / copy-out data and events through the public API
+  only.
+
+Exit criteria:
+- [ ] Momentum tests pass with contacts; energy-change and angular-momentum
+      tests pass within their documented bounds (spec §10.8).
+- [ ] Stacks of documented height stay at rest within documented drift for
+      N seconds (values set from measurements, then locked in regression).
+- [ ] Pendulum period matches the reference within tolerance.
+- [ ] Scenario baselines recorded with full metadata.
+- [ ] The headless host example builds and runs in CI, demonstrating that the
+      public API is sufficient for host integration. (It does not involve
+      ARNgine; ARNSF never depends on ARNgine.)
+
+## Phase 5 — Node-beam deformation prototype
+
+**Entry prerequisites:** SoA meaning and node-position bulk view / copy-out
+API (spec §4.3); audit notes in O-12 for Phase 5 (stability estimate,
+calibration-vs-verification, plasticity definition).
+
+Scope:
+- `materials`: bulk materials with validation.
+- `deformation`: nodes, beams, elastic + damping forces, plasticity, breakage,
+  damage state, bulk views, events.
+- Prototype at least two integration schemes (ADR-019); bending/torsion
+  representation (O-4).
+- Calibration procedure from material parameters to element parameters.
+
+Exit criteria:
+- [ ] Axial bar and cantilever tests vs. analytic results, with error vs.
+      resolution documented.
+- [ ] Yield-and-unload test shows correct residual deformation.
+- [ ] Integrator comparison report → ADR-019 decided.
+- [ ] Required step frequency for representative structures measured (A-4).
+- [ ] Model card separating calibration and validation.
+
+## Phase 6 — Deformable–rigid coupling and deformable collision
+
+Scope: node-vs-rigid contacts, deformable surfaces vs. rigid shapes,
+deformable–deformable contact, self-collision, structures attached to rigid
+bodies. Exit criteria are defined at the end of Phase 5.
+
+## Phase 7 — Performance work based on evidence
+
+Scope: profile Phase 4–6 scenarios; host task interface (ADR-016) and parallel
+stages with D2 determinism; layout changes (including component-split storage,
+exposed only through copy-out APIs) and SIMD only where profiles justify them;
+optional Tracy adapter.
+
+Exit criteria: every optimization merged with a before/after measurement and
+unchanged verification/regression results (or a documented, reviewed change).
+
+## Future (unscheduled)
+
+- Articulated bodies in reduced coordinates (robotics).
+- Continuum soft bodies (corotational FEM).
+- Fracture beyond beam breakage.
+- Vehicle module (ADR-021).
+- Install/export and packaging; serialization adapter; C API; Python bindings.
+- Validation campaigns against experimental data (requires sourced datasets).
+- Optional GPU backends (never required).

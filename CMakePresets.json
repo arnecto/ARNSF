@@ -1,0 +1,107 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 28, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "ARNSF_PRESET_NAME": "${presetName}",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+      }
+    },
+    {
+      "name": "ninja-base",
+      "hidden": true,
+      "inherits": "base",
+      "generator": "Ninja"
+    },
+    {
+      "name": "debug",
+      "displayName": "Debug (assert level 2)",
+      "inherits": "ninja-base",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+    },
+    {
+      "name": "release",
+      "displayName": "Release (assert level 0)",
+      "inherits": "ninja-base",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+    },
+    {
+      "name": "relwithdebinfo",
+      "displayName": "RelWithDebInfo (assert level 0)",
+      "inherits": "ninja-base",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo" }
+    },
+    {
+      "name": "checked",
+      "displayName": "Checked: Release + assert level 1",
+      "inherits": "ninja-base",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "ARNSF_ASSERT_LEVEL": "1" }
+    },
+    {
+      "name": "asan-ubsan",
+      "displayName": "AddressSanitizer + UndefinedBehaviorSanitizer (GCC/Clang)",
+      "inherits": "ninja-base",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "ARNSF_SANITIZERS": "address;undefined" }
+    },
+    {
+      "name": "no-exceptions",
+      "displayName": "No exceptions: libs/* and smoke test with -fno-exceptions (GCC/Clang)",
+      "inherits": "ninja-base",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "ARNSF_DISABLE_EXCEPTIONS": "ON",
+        "ARNSF_BUILD_TESTS": "OFF"
+      }
+    },
+    {
+      "name": "bench",
+      "displayName": "Benchmarks (RelWithDebInfo, Google Benchmark)",
+      "inherits": "ninja-base",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo", "ARNSF_BUILD_BENCHMARKS": "ON" }
+    },
+    {
+      "name": "vs-multi-config",
+      "displayName": "Visual Studio (multi-config, default generator on Windows)",
+      "inherits": "base",
+      "architecture": { "value": "x64", "strategy": "set" },
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
+    }
+  ],
+  "buildPresets": [
+    { "name": "debug", "configurePreset": "debug" },
+    { "name": "release", "configurePreset": "release" },
+    { "name": "relwithdebinfo", "configurePreset": "relwithdebinfo" },
+    { "name": "checked", "configurePreset": "checked" },
+    { "name": "asan-ubsan", "configurePreset": "asan-ubsan" },
+    { "name": "no-exceptions", "configurePreset": "no-exceptions" },
+    { "name": "bench", "configurePreset": "bench" },
+    { "name": "vs-debug", "configurePreset": "vs-multi-config", "configuration": "Debug" },
+    { "name": "vs-release", "configurePreset": "vs-multi-config", "configuration": "Release" }
+  ],
+  "testPresets": [
+    {
+      "name": "test-base",
+      "hidden": true,
+      "output": { "outputOnFailure": true },
+      "execution": { "noTestsAction": "error" }
+    },
+    { "name": "debug", "inherits": "test-base", "configurePreset": "debug" },
+    { "name": "release", "inherits": "test-base", "configurePreset": "release" },
+    { "name": "relwithdebinfo", "inherits": "test-base", "configurePreset": "relwithdebinfo" },
+    { "name": "checked", "inherits": "test-base", "configurePreset": "checked" },
+    {
+      "name": "asan-ubsan",
+      "inherits": "test-base",
+      "configurePreset": "asan-ubsan",
+      "filter": { "exclude": { "label": "alloc" } }
+    },
+    { "name": "no-exceptions", "inherits": "test-base", "configurePreset": "no-exceptions" },
+    { "name": "bench", "inherits": "test-base", "configurePreset": "bench" },
+    { "name": "vs-debug", "inherits": "test-base", "configurePreset": "vs-multi-config", "configuration": "Debug" },
+    { "name": "vs-release", "inherits": "test-base", "configurePreset": "vs-multi-config", "configuration": "Release" }
+  ]
+}

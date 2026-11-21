@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Host-style consumer of arnsf::core and arnsf::math via add_subdirectory
+// (M0-AC-06) that also checks configuration propagation (M0-AC-08).
+
+#include <arnsf/core/config.hpp>
+#include <arnsf/core/error.hpp>
+#include <arnsf/core/handle_table.hpp>
+#include <arnsf/core/log.hpp>
+#include <arnsf/math/transform.hpp>
+
+#include <cstdio>
+#include <numbers>
+#include <string_view>
+
+namespace {
+struct EntityTag {};
+}  // namespace
+
+int main() {
+    int failures = 0;
+
+    // Configuration propagation: this TU sees the values arnsf_core was built with,
+    // and the default level follows the configuration (Debug 2, otherwise 0).
+    constexpr std::string_view config = ARNSF_CONSUMER_CONFIG_NAME;
+    const int expectedLevel = config == "Debug" ? 2 : 0;
+    std::printf("consumer: configuration=%s ARNSF_ASSERT_LEVEL=%d (arnsf_core: %d)\n", ARNSF_CONSUMER_CONFIG_NAME,
+                ARNSF_ASSERT_LEVEL, arnsf::core::detail::compiledAssertLevel());
+    if (ARNSF_ASSERT_LEVEL != arnsf::core::detail::compiledAssertLevel() || ARNSF_ASSERT_LEVEL != expectedLevel) {
+        std::printf("consumer: FAILURE: unexpected assertion level\n");
+        ++failures;
+    }
+
+    // Use the public API as a host would.
+    arnsf::core::HandleTable<EntityTag> entities;
+    const auto entity = entities.allocate();
+    if (!entity.has_value() || !entities.isValid(*entity)) {
+        std::printf("consumer: FAILURE: handle table\n");
+        ++failures;
+    }
+
+    const arnsf::math::Transformd bodyToWorld{
+        arnsf::math::Quaterniond::fromAxisAngle(arnsf::math::Vector3d::unitZ(), std::numbers::pi / 2.0),
+        arnsf::math::Vector3d{1.0, 2.0, 3.0}};
+    const auto p = bodyToWorld.apply(arnsf::math::Vector3d::unitX());
+    if (!arnsf::math::approxEqual(p, arnsf::math::Vector3d{1.0, 3.0, 3.0}, 1e-12, 0.0)) {
+        std::printf("consumer: FAILURE: transform\n");
+        ++failures;
+    }
+
+    ARNSF_LOG(arnsf::core::LogLevel::Info, "consumer: {} failure(s)", failures);
+    return failures == 0 ? 0 : 1;
+}

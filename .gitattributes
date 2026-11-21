@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+# Store and check out every text file with LF line endings on all platforms
+# (matches .editorconfig and keeps clang-format results identical in CI).
+* text=auto eol=lf
+# The official Apache-2.0 text must stay byte-identical (ADR-022).
+LICENSE -text

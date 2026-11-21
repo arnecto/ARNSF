@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0
+# Curated clang-tidy checks (TECHNICAL_SPECIFICATION §11.5).
+Checks: >
+  -*,
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  performance-*,
+  modernize-*,
+  -modernize-use-trailing-return-type,
+  -modernize-avoid-c-arrays,
+  -modernize-use-nodiscard,
+  -modernize-macro-to-enum
+WarningsAsErrors: '*'
+HeaderFilterRegex: '.*/libs/.*/include/arnsf/.*'
+FormatStyle: file

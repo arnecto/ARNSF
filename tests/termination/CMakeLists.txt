@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# Assertion termination tests (TECHNICAL_SPECIFICATION §10.4, M0-AC-12).
+# One executable per assertion, no test framework, registered with WILL_FAIL.
+# An executable whose assertion is inactive at the current ARNSF_ASSERT_LEVEL
+# exits with 77, which CTest reports as skipped.
+
+function(arnsf_add_termination_test name min_level)
+    set(target arnsf_termination_${name})
+    add_executable(${target} ${name}.cpp)
+    target_link_libraries(${target} PRIVATE arnsf::core arnsf::math arnsf_test_support)
+    target_compile_definitions(${target} PRIVATE ARNSF_TERMINATION_MIN_LEVEL=${min_level})
+    arnsf_apply_build_flags(${target})
+    add_test(NAME termination.${name} COMMAND ${target})
+    set_tests_properties(termination.${name} PROPERTIES
+        WILL_FAIL TRUE
+        SKIP_RETURN_CODE 77
+        TIMEOUT 30
+        LABELS termination)
+endfunction()
+
+arnsf_add_termination_test(custom_handler_then_abort 1)
+arnsf_add_termination_test(default_handler_abort 1)
+arnsf_add_termination_test(expensive_assertion 2)
+arnsf_add_termination_test(matrix_index_out_of_range 1)
+arnsf_add_termination_test(normalize_zero_vector 1)
+arnsf_add_termination_test(stale_handle_slot_index 1)

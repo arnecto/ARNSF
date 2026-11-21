@@ -1,0 +1,121 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// No-exceptions smoke test (TECHNICAL_SPECIFICATION §6.5, M0-AC-09).
+// Exercises every M0 public API path with plain checks and no test framework.
+// Returns 0 only if every check passes.
+
+#include <arnsf/core/assert.hpp>
+#include <arnsf/core/error.hpp>
+#include <arnsf/core/handle.hpp>
+#include <arnsf/core/handle_table.hpp>
+#include <arnsf/core/log.hpp>
+#include <arnsf/core/types.hpp>
+#include <arnsf/math/matrix3.hpp>
+#include <arnsf/math/quaternion.hpp>
+#include <arnsf/math/scalar.hpp>
+#include <arnsf/math/transform.hpp>
+#include <arnsf/math/vector3.hpp>
+
+#include <cstdio>
+#include <numbers>
+#include <string_view>
+#include <type_traits>
+
+namespace {
+
+int g_failures = 0;
+
+void check(bool condition, const char* what) {
+    if (!condition) {
+        ++g_failures;
+        std::fprintf(stderr, "SMOKE FAILURE: %s\n", what);
+    }
+}
+
+int g_sinkCalls = 0;
+void countingSink(arnsf::core::LogLevel, std::string_view message, void*) noexcept {
+    if (!message.empty()) {
+        ++g_sinkCalls;
+    }
+}
+
+int g_evaluated = 0;
+int sideEffect() {
+    ++g_evaluated;
+    return 1;
+}
+
+arnsf::core::Result<int> mayFail(bool fail) {
+    if (fail) {
+        return std::unexpected(arnsf::core::Error{arnsf::core::ErrorCode::OutOfRange, 0, 7, "out of range"});
+    }
+    return 5;
+}
+
+struct SmokeTag {};
+
+}  // namespace
+
+int main() {
+    using namespace arnsf;
+
+    // Configuration and assertions (a passing assertion only).
+    check(core::detail::compiledAssertLevel() == ARNSF_ASSERT_LEVEL, "config: assert level propagated");
+    ARNSF_ASSERT(1 + 1 == 2);
+    static_assert(std::is_same_v<core::Real, double>);
+
+    // Result success and failure.
+    const auto ok = mayFail(false);
+    const auto failed = mayFail(true);
+    check(ok.has_value() && *ok == 5, "result: success value");
+    check(!failed.has_value() && failed.error().code == core::ErrorCode::OutOfRange && failed.error().context == 7,
+          "result: failure error");
+
+    // HandleTable: allocate, release, stale detection, reuse, capacity.
+    core::HandleTable<SmokeTag> table(2);
+    const auto h1 = table.allocate();
+    const auto h2 = table.allocate();
+    const auto h3 = table.allocate();
+    check(h1.has_value() && h2.has_value(), "handles: allocate");
+    check(!h3.has_value() && h3.error().code == core::ErrorCode::CapacityExceeded, "handles: capacity");
+    check(table.isValid(*h1) && table.release(*h1).has_value(), "handles: release");
+    check(!table.isValid(*h1), "handles: stale after release");
+    const auto again = table.release(*h1);
+    check(!again.has_value() && again.error().code == core::ErrorCode::StaleHandle, "handles: stale release");
+    const auto h4 = table.allocate();
+    check(h4.has_value() && h4->index == h1->index && h4->generation == h1->generation + 1, "handles: reuse");
+    check(!table.isValid(core::Handle<SmokeTag>{}), "handles: default invalid");
+
+    // Logging: enabled and disabled levels.
+    core::setLogSink(&countingSink, nullptr);
+    core::setLogLevel(core::LogLevel::Warn);
+    ARNSF_LOG(core::LogLevel::Info, "disabled {}", sideEffect());
+    ARNSF_LOG(core::LogLevel::Error, "enabled {}", sideEffect());
+    core::setLogSink(nullptr, nullptr);
+    core::setLogLevel(core::LogLevel::Info);
+    check(g_evaluated == 1 && g_sinkCalls == 1, "log: level filtering and sink");
+
+    // Math core.
+    using math::Vector3d;
+    const auto q = math::Quaterniond::fromAxisAngle(Vector3d::unitZ(), std::numbers::pi / 2.0);
+    check(math::approxEqual(math::rotate(q, Vector3d::unitX()), Vector3d::unitY(), 1e-12, 0.0),
+          "math: +X rotated about +Z by pi/2 is +Y");
+    check(math::sameRotation(q, -q, 0.0), "math: q and -q are the same rotation");
+    const auto r = math::toRotationMatrix(q);
+    check(math::approxEqual(r(0, 1), -1.0, 1e-12, 0.0) && r.data()[3] == r(0, 1), "math: matrix layout");
+    const auto inv = math::tryInverse(r);
+    check(inv.has_value() && math::approxEqual(*inv * r, math::Matrix3d::identity(), 1e-12, 0.0), "math: tryInverse");
+    check(!math::tryInverse(math::Matrix3d::zero()).has_value(), "math: singular rejected");
+    check(!math::tryNormalize(Vector3d::zero()).has_value(), "math: tryNormalize zero");
+    const math::Transformd t{q, Vector3d{1.0, 0.0, 0.0}};
+    check(math::approxEqual((math::inverse(t) * t).translation, Vector3d::zero(), 1e-12, 0.0),
+          "math: transform inverse");
+    check(math::slerp(q, math::Quaterniond::identity(), 0.0) == q, "math: slerp t=0");
+
+    if (g_failures == 0) {
+        std::fprintf(stdout, "arnsf smoke: all checks passed\n");
+        return 0;
+    }
+    std::fprintf(stderr, "arnsf smoke: %d check(s) failed\n", g_failures);
+    return 1;
+}

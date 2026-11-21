@@ -1,0 +1,169 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# ARNSF continuous integration (ADR-025, TECHNICAL_SPECIFICATION §11.6).
+# Every job below is required for merging. Actions are pinned by full commit SHA
+# (DEPENDENCIES.md §2.4); runner images are pinned to explicit versions.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CTEST_OUTPUT_ON_FAILURE: "1"
+
+jobs:
+  windows-msvc:
+    name: windows-msvc (${{ matrix.config }})
+    runs-on: windows-2025
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        config: [debug, release]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: Tool versions
+        run: cmake --version
+      - name: Configure (Visual Studio, multi-config)
+        run: cmake --preset vs-multi-config -DARNSF_WARNINGS_AS_ERRORS=ON
+      - name: Build
+        run: cmake --build --preset vs-${{ matrix.config }}
+      - name: Test
+        run: ctest --preset vs-${{ matrix.config }}
+
+  linux:
+    name: ${{ matrix.toolchain }} (${{ matrix.preset }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { toolchain: linux-gcc, cc: gcc-14, cxx: g++-14, stdlib: "", preset: debug }
+          - { toolchain: linux-gcc, cc: gcc-14, cxx: g++-14, stdlib: "", preset: release }
+          - { toolchain: linux-gcc, cc: gcc-14, cxx: g++-14, stdlib: "", preset: checked }
+          - { toolchain: linux-clang, cc: clang-18, cxx: clang++-18, stdlib: "", preset: debug }
+          - { toolchain: linux-clang, cc: clang-18, cxx: clang++-18, stdlib: "", preset: release }
+          - { toolchain: linux-clang-libcxx, cc: clang-18, cxx: clang++-18, stdlib: "-stdlib=libc++", preset: debug }
+          - { toolchain: linux-clang-libcxx, cc: clang-18, cxx: clang++-18, stdlib: "-stdlib=libc++", preset: release }
+          - { toolchain: sanitizers, cc: clang-18, cxx: clang++-18, stdlib: "", preset: asan-ubsan }
+          - { toolchain: no-exceptions-gcc, cc: gcc-14, cxx: g++-14, stdlib: "", preset: no-exceptions }
+          - { toolchain: no-exceptions-clang, cc: clang-18, cxx: clang++-18, stdlib: "", preset: no-exceptions }
+    env:
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cxx }}
+      CXXFLAGS: ${{ matrix.stdlib }}
+      LDFLAGS: ${{ matrix.stdlib }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build g++-14 clang-18 libc++-18-dev libc++abi-18-dev
+      - name: Tool versions
+        run: |
+          cmake --version
+          ninja --version
+          "$CXX" --version
+      - name: Configure
+        run: cmake --preset ${{ matrix.preset }} -DARNSF_WARNINGS_AS_ERRORS=ON
+      - name: Build
+        run: cmake --build --preset ${{ matrix.preset }}
+      - name: Test
+        run: ctest --preset ${{ matrix.preset }}
+
+  consumer:
+    name: consumer (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          path: arnsf src  # ARNSF source in a path containing a space (§11.6)
+      - name: Install toolchain (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build g++-14
+      - name: Configure, build and test the consumer (Linux, GCC, Ninja)
+        if: runner.os == 'Linux'
+        env:
+          CC: gcc-14
+          CXX: g++-14
+        run: |
+          cmake -S "arnsf src/tests/consumer" -B "consumer build" -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+                -DARNSF_SOURCE_DIR="$GITHUB_WORKSPACE/arnsf src"
+          cmake --build "consumer build"
+          ctest --test-dir "consumer build"
+      - name: Configure, build and test the consumer (Windows, MSVC, Visual Studio)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          cmake -S "arnsf src/tests/consumer" -B "consumer build" -A x64 -DARNSF_SOURCE_DIR="$env:GITHUB_WORKSPACE/arnsf src"
+          foreach ($config in "Debug", "Release") {
+            cmake --build "consumer build" --config $config
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+            ctest --test-dir "consumer build" -C $config
+            if ($LASTEXITCODE -ne 0) { exit 1 }
+          }
+
+  static-checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CC: clang-18
+      CXX: clang++-18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: Install toolchain (LLVM apt repository for clang-format/clang-tidy 22)
+        run: |
+          wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc > /dev/null
+          echo "deb http://apt.llvm.org/noble/ llvm-toolchain-noble-22 main" | sudo tee /etc/apt/sources.list.d/llvm-22.list
+          sudo apt-get update
+          sudo apt-get install -y ninja-build clang-18 clang-format-22 clang-tidy-22
+          clang-format-22 --version
+          clang-tidy-22 --version
+      - name: Static source checks (forbidden constructs, include rules, SPDX)
+        run: python3 -I tools/check_sources.py --root .
+      - name: clang-format
+        run: |
+          git ls-files '*.hpp' '*.cpp' | grep -v '^tests/static_checks/fixtures/' | xargs clang-format-22 --dry-run --Werror
+      - name: Configure (compile database for clang-tidy)
+        run: cmake --preset debug
+      - name: clang-tidy (libs/ sources and one generated TU per public header)
+        run: |
+          { git ls-files 'libs/*/src/*.cpp'; ls build/debug/libs/*/header_checks/*.cpp; } \
+            | xargs clang-tidy-22 -p build/debug --quiet
+
+  benchmarks-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CC: gcc-14
+      CXX: g++-14
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build g++-14
+      - name: Configure (ARNSF_BUILD_BENCHMARKS=ON)
+        run: cmake --preset bench -DARNSF_WARNINGS_AS_ERRORS=ON
+      - name: Build
+        run: cmake --build --preset bench
+      - name: Benchmark smoke run and metadata check (no timing assertions)
+        run: ctest --preset bench -L benchmark
