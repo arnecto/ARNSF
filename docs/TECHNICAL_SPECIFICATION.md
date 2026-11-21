@@ -594,11 +594,15 @@ rejected.
 General-purpose geometry — primitives for points, directions, lines, rays,
 segments, planes and triangles; distances, projections, closest points and
 basic intersections — is delivered in Master Roadmap stage 2 (technical
-Phase 1). Bounding volumes, collision shapes, support functions, GJK/EPA/SAT
-and ray/shape casts are delivered in stage 4 (Phase 3) and reuse the stage 2
-operations. Solid primitive shapes and mass properties: open item O-13. The
-stage 2 primitive types and their conventions must be specified in this
-section before implementation.
+Phase 1). Sphere, box and capsule are stage 2 general primitives
+(representation and basic geometric operations); their mass properties (mass,
+center of mass, inertia tensor) are delivered in stage 3 (Phase 2); their use
+as collision shapes — collision-specific representation and operations — and
+bounding volumes, support functions, GJK/EPA/SAT and ray/shape casts are
+delivered in stage 4 (Phase 3) (owner decision D5, resolves O-13). Each
+primitive type is defined once and reused by later stages. The stage 2
+primitive types and their conventions must be specified in this section before
+implementation.
 
 ### 8.6 `dynamics` module (rigid bodies, Phase 2+)
 
@@ -1127,5 +1131,5 @@ Summary — details and licensing in [DEPENDENCIES.md](DEPENDENCIES.md):
 | O-10 | Copyright holder line for source headers / `NOTICE`; whether to add a CLA or DCO later (none for now) | OPEN — **not an M0 prerequisite** | Owner |
 | O-11 | Origin of the body frame (center of mass vs. user reference point) | OPEN | Phase 2 prerequisite |
 | O-12 | Audit notes not yet incorporated: convergence-order tests must avoid integrators that are exact for the reference solution; exact large-angle pendulum reference; "numerical stability" as its own category in §10.1; ω_max estimate and XPBD wording in §8.9; calibration-vs-verification separation for the axial bar; plasticity strain definition; rigid–deformable coupling risks; D2 chunking in the task interface (ADR-016); CCD for vehicles; float/GPU implications of ADR-009; scaling-benchmark methodology | OPEN | Before the phase each note concerns (Phase 2–7) |
-| O-13 | Stage of solid primitive shapes (sphere, box, capsule) and of shape mass properties: general-purpose geometry (stage 2), collision shapes (stage 4) or mass/inertia (stage 3) — not settled by owner decision D3 | OPEN — owner confirmation | Before Phase 1 (remainder) is finalized |
-| O-14 | Whether verified CI build artifacts are appropriate at Master stage 1 (owner decision D2) and which ones | OPEN — owner confirmation | Before stage 1 is recorded as complete |
+| O-13 | Stage of solid primitive shapes (sphere, box, capsule) and of shape mass properties | **RESOLVED** — owner decision D5 (ROADMAP.md): primitives in stage 2, mass properties in stage 3, collision-shape use in stage 4; types defined once | — |
+| O-14 | Whether verified CI build artifacts are appropriate at Master stage 1 | **RESOLVED** — owner decision D4 (ROADMAP.md): not required at stage 1; may be revisited on concrete need; releases/packaging/installation stay in stage 9 | — |

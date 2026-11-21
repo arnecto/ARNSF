@@ -1,6 +1,6 @@
 # ARNSF Roadmap
 
-Version 0.4 — 2026-11-21 (owner decisions on stage 1 and stage 2 scope).
+Version 0.5 — 2026-11-21 (owner decisions D1–D5 on stage scope).
 
 Phases are ordered by dependency, not by calendar. Each phase has **exit
 criteria** that are checkable; a phase is done when they pass, not when a date
@@ -38,7 +38,7 @@ Status as of 2026-11-21 (commit `0adcd38`, CI run `44916170567`).
 |---|---|---|
 | 1. Foundation | M0 (Phase 0 part) | **IN PROGRESS** — see Stage 1 below |
 | 2. Math Core | M0 (math-core part of Phase 1) + Phase 1 (remainder, math part) | **IN PROGRESS** — see Stage 2 below |
-| 3. Physics & Dynamics | Phase 2 (single rigid body); joints in Phase 4 | NOT STARTED |
+| 3. Physics & Dynamics | Phase 2 (single rigid body, mass properties per D5); joints in Phase 4 | NOT STARTED |
 | 4. Collision System | Phase 3 (detection); collision response in Phase 4 | NOT STARTED |
 | 5. Materials & Structural Physics | Phase 4 (surface materials), Phase 5 (bulk materials, node-beam) | NOT STARTED |
 | 6. Deformation System | Phase 5 (plasticity, damage, breakage), Phase 6 (rigid–deformable interaction) | NOT STARTED |
@@ -79,6 +79,27 @@ stage 4; functionality is not duplicated between stages. Module placement
 (ARCHITECTURE §2) is unchanged: a stage decides *when* a capability is
 delivered, the architecture decides *which module* holds it.
 
+**D4 — CI build artifacts (stage 1; resolves O-14).** CI build artifacts are
+**not** a stage 1 requirement. The existing automated builds, automated tests
+and validation of the supported configurations are sufficient for stage 1, and
+the absence of published artifacts does not block it. Storing or distributing
+internal build artifacts may be revisited when a concrete need appears. Public
+releases, packaging and installation remain in stage 9.
+
+**D5 — Sphere, box, capsule and mass properties (stages 2–4; resolves O-13).**
+- Stage 2 (Math Core): sphere, box and capsule as general geometric
+  primitives — mathematical representation and basic geometric operations,
+  independent of collision detection.
+- Stage 3 (Physics & Dynamics): mass properties — mass, center of mass and
+  inertia tensor — computed from the stage 2 primitives.
+- Stage 4 (Collision System): sphere, box and capsule used as collision shapes —
+  collision-specific representation and operations, integration with
+  collision detection and collision queries.
+
+Each primitive type is defined once (stage 2, module `geometry`); stage 3 and
+stage 4 use it and add only their own functionality, without new copies of the
+types.
+
 **CI audit against D2** (`.github/workflows/ci.yml`, run `44919316266`):
 
 | D2 element | Status | Evidence |
@@ -86,7 +107,7 @@ delivered, the architecture decides *which module* holds it.
 | Automated builds | COMPLETE | Workflow runs on every push to `main`, every pull request and on manual dispatch |
 | Automated tests | COMPLETE | `ctest` in every build job; consumer, static-check and benchmark-smoke jobs |
 | Validation of supported build configurations | COMPLETE | 16 required jobs: MSVC Debug/Release (multi-config), GCC debug/release/checked/relwithdebinfo, Clang and Clang + libc++ debug/release, ASan+UBSan, no-exceptions (GCC, Clang), consumer (Linux, Windows) |
-| Verified CI build artifacts where appropriate | **UNVERIFIED** | The workflow publishes no artifacts. ARNSF is consumed from source (`add_subdirectory`), static libraries only (ADR-018), install/export deferred; no internal consumer of a CI artifact is documented. Whether artifacts are appropriate at stage 1 is an **owner confirmation** (open item O-14) |
+| Verified CI build artifacts where appropriate | NOT REQUIRED (D4) | The workflow publishes no artifacts; per D4 this does not block stage 1 |
 
 **Geometry component assignment under D3** (from TECHNICAL_SPECIFICATION §8.5
 and the Master Roadmap):
@@ -100,7 +121,9 @@ and the Master Roadmap):
 | Bounding volumes (AABB, bounding sphere) | 4 | D3; Master Roadmap stage 4 "Bounding Volumes" |
 | Support functions, GJK distance, EPA/SAT penetration, convex hull and triangle-mesh collision shapes | 4 | D3: narrow-phase detection |
 | Ray/shape casts and overlap queries against collision shapes | 4 | D3: collision detection; spec §8.7 scene queries |
-| Solid primitive shapes (sphere, box, capsule) and mass properties of shapes | **open (O-13)** | Not settled by D3: sphere/box/capsule are used both as collision shapes (stage 4) and for mass/inertia (Master stage 3 "Mass", "Inertia Tensor"). **Owner confirmation required** |
+| Sphere, box and capsule as general primitives: representation and basic geometric operations | 2 | D5 |
+| Mass properties of the stage 2 primitives (mass, center of mass, inertia tensor) | 3 | D5; Master Roadmap stage 3 "Mass", "Inertia Tensor" |
+| Sphere, box and capsule as collision shapes: collision-specific representation and operations, collision queries | 4 | D5 |
 
 Before any stage 2 geometry is implemented, the primitive types and their
 conventions must be specified in TECHNICAL_SPECIFICATION §8.5.
@@ -116,18 +139,16 @@ conventions must be specified in TECHNICAL_SPECIFICATION §8.5.
 | Configuration | COMPLETE (scope per D1) | CMake options and presets (spec §11.2, M0-AC-02/-03); compile-time configuration `ARNSF_ASSERT_LEVEL` / `ARNSF_ENABLE_PROFILING` propagated as PUBLIC definitions (spec §11.3); consumer compatibility check: `config.hpp` `#error`s, MSVC `detect_mismatch`, link-time check symbol, `consumer.config_mismatch_fails_to_link` (M0-AC-08). Runtime configuration (ADR-024) is out of stage 1 scope per D1 |
 | Error handling | COMPLETE | `arnsf/core/error.hpp`, `assert.hpp`; M0-AC-12, -13 |
 | Unit testing | COMPLETE | Catch2 v3 (ADR-014), CTest, termination/smoke/consumer tests; M0-AC-05 |
-| CI/CD | **PARTIAL** (scope per D2) | Automated builds, automated tests and validation of supported configurations: COMPLETE (CI audit above, M0-AC-05). Verified CI build artifacts: none published; whether they are appropriate at stage 1 awaits owner confirmation (O-14). Releases, packaging and installation are stage 9 per D2 |
+| CI/CD | COMPLETE (scope per D2, D4) | Automated builds, automated tests and validation of supported configurations: COMPLETE (CI audit above, M0-AC-05). CI build artifacts are not required at stage 1 (D4). Releases, packaging and installation are stage 9 per D2 |
 | Documentation | COMPLETE | README and `docs/` (see the hierarchy above) |
 | M0 open item (M0 implements stage 1) | **PARTIAL** | M0-AC-22 manual benchmark baseline, see M0 status |
 
 **Stage 1 remaining work:**
 1. M0-AC-22 manual part: record a benchmark baseline that meets §9.8.
-2. Owner confirmation O-14: are verified CI build artifacts appropriate at
-   stage 1 (and if so, which)? If yes, add them to the workflow without
-   duplicating existing jobs.
-3. Then record stage 1 as COMPLETE here, with evidence.
+2. Then record stage 1 as COMPLETE here, with evidence.
 
-Decided (2026-11-21): "Configuration" scope (D1), "CD" scope (D2).
+Decided (2026-11-21): "Configuration" scope (D1), "CD" scope (D2), CI build
+artifacts not required (D4).
 
 ### Stage 2 — Math Core: item by item
 
@@ -141,7 +162,7 @@ Decided (2026-11-21): "Configuration" scope (D1), "CD" scope (D2).
 | Quaternion | COMPLETE | `quaternion.hpp`, `test_quaternion.cpp`; M0-AC-16, -17 |
 | Transform | COMPLETE | `transform.hpp`, `test_transform.cpp`; M0-AC-16, -17 |
 | Coordinate systems | **PARTIAL** | Frames, notation and composition (spec §8.1–8.2) implemented and covered by the five convention tests. Euler-angle conversions with named conventions (Phase 1 remainder) not implemented |
-| Geometric operations | **PARTIAL** (scope per D3) | Algebraic operations exist (dot, cross, rotate, apply, compose, inverse). The stage 2 general-purpose geometry of D3 (primitives, distances, projections, closest points, basic intersections) is not specified in detail or implemented. Collision-specific geometry belongs to stage 4 |
+| Geometric operations | **PARTIAL** (scope per D3, D5) | Algebraic operations exist (dot, cross, rotate, apply, compose, inverse). The stage 2 general-purpose geometry of D3 and D5 (primitives including sphere, box and capsule; distances, projections, closest points, basic intersections) is not specified in detail or implemented. Mass properties belong to stage 3, collision-specific geometry to stage 4 |
 | Numerical accuracy | **PARTIAL** | Rules of spec §8.4 (no global epsilon, scaled normalization, relative condition limit, justified tolerances) implemented and tested for the M0 types; still needed for Vector2, Vector4, Matrix4 |
 | Tests of math operations | **PARTIAL** | Unit, property and convention tests pass in CI for the M0 types; tests for the remaining types are missing |
 
@@ -149,23 +170,21 @@ Decided (2026-11-21): "Configuration" scope (D1), "CD" scope (D2).
 1. `Vector2`, `Vector4`, `Matrix4` with the conventions, comparison and
    threshold rules of spec §8.2/§8.4, with unit and property tests.
 2. Euler-angle conversions with named conventions (Phase 1 remainder).
-3. General-purpose geometry per D3: first specify the primitive types and
-   conventions in spec §8.5, then implement distances, projections, closest
-   points and basic intersections with unit and property tests.
-4. Owner confirmation O-13: stage of solid primitive shapes (sphere, box,
-   capsule) and of shape mass properties.
-5. Micro-benchmark baselines for the new types (Phase 1 exit criterion).
-6. Full CI run on the final commit, then record stage 2 here.
+3. General-purpose geometry per D3 and D5: first specify the primitive types
+   (including sphere, box and capsule) and their conventions in spec §8.5,
+   then implement them with distances, projections, closest points and basic
+   intersections, with unit and property tests.
+4. Micro-benchmark baselines for the new types (Phase 1 exit criterion).
+5. Full CI run on the final commit, then record stage 2 here.
 
 **Dependencies:** stage 2 starts after stage 1 is confirmed. Specifying the
-stage 2 geometry primitives (spec §8.5) precedes their implementation; O-13
-must be answered before Phase 1 (remainder) is finalized. Stage 3 (Physics &
-Dynamics) starts only after stage 2 is complete.
+stage 2 geometry primitives (spec §8.5) precedes their implementation. Stage 3
+(Physics & Dynamics) starts only after stage 2 is complete; its mass
+properties build on the stage 2 primitives (D5).
 
 **Recorded discrepancies between the two roadmaps** (not resolved here):
 - ~~Geometric primitives/queries: technical Phase 1 vs. Master stage 4
-  (Bounding Volumes).~~ Resolved by owner decision D3 (2026-11-21), except
-  O-13 (solid primitive shapes and mass properties).
+  (Bounding Volumes).~~ Resolved by owner decisions D3 and D5 (2026-11-21).
 - Collision response: Master stage 4; technically it needs the constraint
   solver of Phase 4, which the Master Roadmap lists under stage 7 (Constraint Solvers).
 - Numerical solvers: Master stage 7 comes after deformation (stage 6); the
@@ -279,21 +298,19 @@ not complete until M0-AC-22 is closed.
 Scope:
 - `math`: `Vector2`, `Vector4`, `Matrix4`, Euler-angle conversions with named
   conventions.
-- `geometry` (stage 2 part, owner decision D3): primitives for points,
-  directions, lines, rays, segments, planes and triangles (specified in spec
-  §8.5 first); distances and projections; closest points; basic intersections
-  (ray/segment/line vs. plane and triangle). Ownership boundaries per
-  ARCHITECTURE §2.
-- Not in this phase: bounding volumes, collision shapes, support functions and
-  ray/shape casts (stage 4 → Phase 3). Solid primitive shapes (sphere, box,
-  capsule) and mass properties await owner confirmation O-13.
+- `geometry` (stage 2 part, owner decisions D3 and D5): primitives for
+  points, directions, lines, rays, segments, planes and triangles, and sphere,
+  box and capsule as general primitives (all specified in spec §8.5 first);
+  distances and projections; closest points; basic intersections (ray/segment/
+  line vs. plane and triangle). Ownership boundaries per ARCHITECTURE §2.
+- Not in this phase: mass properties (stage 3 → Phase 2); bounding volumes,
+  collision-specific shape representation and operations, support functions
+  and ray/shape casts (stage 4 → Phase 3).
 
 Exit criteria:
 - [ ] Unit and property tests for the new math types, following the M0
       conventions and comparison rules.
 - [ ] Query symmetry and rigid-motion invariance property tests.
-- [ ] Mass-properties criterion (closed-form values; parallel-axis theorem):
-      phase assigned when O-13 is answered.
 - [ ] Micro-benchmark baselines recorded (no targets).
 
 ## Phase 2 — Single rigid-body dynamics (no collision)
@@ -308,6 +325,9 @@ Exit criteria:
 
 Scope:
 - `numerics`: reference steppers; compensated summation.
+- `geometry` (stage 3 part, owner decision D5): mass properties — mass,
+  center of mass and inertia tensor — of the stage 2 sphere, box and capsule
+  for a given density, using those types without redefining them.
 - `dynamics`: body storage with `HandleTable`, mass/inertia, forces/torques,
   gravity, semi-implicit integration with world-frame angular velocity
   (spec §8.2), implicit gyroscopic step.
@@ -321,6 +341,7 @@ Exit criteria:
 - [ ] D1 test: the same simulation run twice in one process yields identical
       state hashes (spec §10.9).
 - [ ] Zero allocations per step within high-water marks (spec §5.1, §9.2).
+- [ ] Mass properties match closed-form values; parallel-axis theorem test.
 - [ ] Model card for the rigid-body model.
 
 ## Phase 3 — Collision detection
@@ -330,10 +351,12 @@ algorithms in `geometry`; dispatch, manifolds and scene queries in
 `collision`; no impulses in `collision`).
 
 Scope:
-- `geometry` (stage 4 part, owner decision D3): bounding volumes (AABB,
-  bounding sphere), convex hull, triangle mesh (static), support functions,
-  GJK/EPA or SAT, ray/shape casts against collision shapes; reuses the stage 2
-  primitives and queries without duplicating them.
+- `geometry` (stage 4 part, owner decisions D3 and D5): bounding volumes
+  (AABB, bounding sphere), convex hull, triangle mesh (static), support
+  functions, GJK/EPA or SAT, ray/shape casts against collision shapes; sphere,
+  box and capsule are used as collision shapes through the stage 2 types, with
+  collision-specific representation and operations added here. Reuses the
+  stage 2 primitives and queries without duplicating them.
 - `collision`: brute-force reference broad-phase; production broad-phase chosen
   by benchmark; narrow-phase dispatch; manifolds with feature ids; scene-level
   raycast and overlap queries.
