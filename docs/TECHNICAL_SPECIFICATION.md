@@ -581,7 +581,7 @@ C++26).
 4. `inverse(T_AB) * T_AB` ≈ identity.
 5. `q ⊗ conj(q)` = identity for unit `q`; `sameRotation(q, −q, 0)` is true.
 
-### 8.5 `geometry` module (Phase 1, after M0)
+### 8.5 `geometry` module (staged: Phase 1 and Phase 3, see below)
 
 Single shapes and **pairwise** shape algorithms: shape definitions (sphere,
 capsule, box, convex hull, static triangle mesh), local AABBs, support
@@ -589,6 +589,16 @@ functions, closest points, GJK distance, EPA/SAT penetration, ray/shape casts
 against one shape, mass properties for a given density. Mesh mass properties
 use the divergence-theorem formulation for closed meshes; open meshes are
 rejected.
+
+**Staging (owner decision D3, 2026-11-21; [ROADMAP.md](ROADMAP.md)).**
+General-purpose geometry — primitives for points, directions, lines, rays,
+segments, planes and triangles; distances, projections, closest points and
+basic intersections — is delivered in Master Roadmap stage 2 (technical
+Phase 1). Bounding volumes, collision shapes, support functions, GJK/EPA/SAT
+and ray/shape casts are delivered in stage 4 (Phase 3) and reuse the stage 2
+operations. Solid primitive shapes and mass properties: open item O-13. The
+stage 2 primitive types and their conventions must be specified in this
+section before implementation.
 
 ### 8.6 `dynamics` module (rigid bodies, Phase 2+)
 
@@ -1117,3 +1127,5 @@ Summary — details and licensing in [DEPENDENCIES.md](DEPENDENCIES.md):
 | O-10 | Copyright holder line for source headers / `NOTICE`; whether to add a CLA or DCO later (none for now) | OPEN — **not an M0 prerequisite** | Owner |
 | O-11 | Origin of the body frame (center of mass vs. user reference point) | OPEN | Phase 2 prerequisite |
 | O-12 | Audit notes not yet incorporated: convergence-order tests must avoid integrators that are exact for the reference solution; exact large-angle pendulum reference; "numerical stability" as its own category in §10.1; ω_max estimate and XPBD wording in §8.9; calibration-vs-verification separation for the axial bar; plasticity strain definition; rigid–deformable coupling risks; D2 chunking in the task interface (ADR-016); CCD for vehicles; float/GPU implications of ADR-009; scaling-benchmark methodology | OPEN | Before the phase each note concerns (Phase 2–7) |
+| O-13 | Stage of solid primitive shapes (sphere, box, capsule) and of shape mass properties: general-purpose geometry (stage 2), collision shapes (stage 4) or mass/inertia (stage 3) — not settled by owner decision D3 | OPEN — owner confirmation | Before Phase 1 (remainder) is finalized |
+| O-14 | Whether verified CI build artifacts are appropriate at Master stage 1 (owner decision D2) and which ones | OPEN — owner confirmation | Before stage 1 is recorded as complete |

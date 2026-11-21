@@ -1,6 +1,6 @@
 # ARNSF Roadmap
 
-Version 0.3 — 2026-11-21 (Master Roadmap mapping; M0 status recorded).
+Version 0.4 — 2026-11-21 (owner decisions on stage 1 and stage 2 scope).
 
 Phases are ordered by dependency, not by calendar. Each phase has **exit
 criteria** that are checkable; a phase is done when they pass, not when a date
@@ -46,6 +46,65 @@ Status as of 2026-11-21 (commit `0adcd38`, CI run `44916170567`).
 | 8. Performance & Optimization | Phase 7; M0 laid foundations (allocation counter, benchmark harness, profiling switch) | NOT STARTED |
 | 9. ARNSF v1.0 | Future (install/export, API stability from 1.0, public release); license already decided (ADR-022) | NOT STARTED |
 
+### Owner decisions on stage scope (2026-11-21)
+
+These decisions interpret items of the Master Roadmap; the Master Roadmap
+itself is unchanged.
+
+**D1 — Configuration (stage 1).** Stage 1 "Configuration" covers CMake build
+configuration, compile-time options and configuration flags, configuration
+compatibility checks between ARNSF and its consumers, and the basic
+library-level configuration mechanisms required for reliable builds and usage.
+Runtime configuration structures and module-specific runtime settings
+(including the proposed ADR-024 scope) are **not** stage 1 requirements; they
+are introduced when the relevant modules and their configuration needs are
+designed. ADR-024 keeps its status (Proposed).
+
+**D2 — CD (stage 1).** Stage 1 "CD" means automated build validation and
+preparation of verified build outputs for internal use: automated builds,
+automated tests, validation of the supported build configurations, and
+availability of verified CI build artifacts where appropriate. Public releases,
+package distribution, installation infrastructure and publishing ARNSF for
+external consumers are **not** stage 1 requirements; they belong to stage 9
+(ARNSF v1.0).
+
+**D3 — Geometry scope (stages 2 and 4).** General-purpose mathematical
+geometry belongs to stage 2: geometric primitives and operations independent of
+collision detection — distances and projections, closest-point operations,
+basic geometric intersections, operations on points, directions, lines and
+planes. Stage 4 owns collision-specific functionality: collision bounding
+volumes, broad- and narrow-phase detection, contact generation, collision
+response. The `geometry` module may be implemented in stage 2 and reused by
+stage 4; functionality is not duplicated between stages. Module placement
+(ARCHITECTURE §2) is unchanged: a stage decides *when* a capability is
+delivered, the architecture decides *which module* holds it.
+
+**CI audit against D2** (`.github/workflows/ci.yml`, run `44919316266`):
+
+| D2 element | Status | Evidence |
+|---|---|---|
+| Automated builds | COMPLETE | Workflow runs on every push to `main`, every pull request and on manual dispatch |
+| Automated tests | COMPLETE | `ctest` in every build job; consumer, static-check and benchmark-smoke jobs |
+| Validation of supported build configurations | COMPLETE | 16 required jobs: MSVC Debug/Release (multi-config), GCC debug/release/checked/relwithdebinfo, Clang and Clang + libc++ debug/release, ASan+UBSan, no-exceptions (GCC, Clang), consumer (Linux, Windows) |
+| Verified CI build artifacts where appropriate | **UNVERIFIED** | The workflow publishes no artifacts. ARNSF is consumed from source (`add_subdirectory`), static libraries only (ADR-018), install/export deferred; no internal consumer of a CI artifact is documented. Whether artifacts are appropriate at stage 1 is an **owner confirmation** (open item O-14) |
+
+**Geometry component assignment under D3** (from TECHNICAL_SPECIFICATION §8.5
+and the Master Roadmap):
+
+| Component | Stage | Basis |
+|---|---|---|
+| Primitives for points, directions, lines, rays, segments, planes, triangles | 2 | D3: operations on points, directions, lines and planes; triangles are planar primitives used by closest-point and intersection operations |
+| Distances and projections (point–line, point–segment, point–plane) | 2 | D3 |
+| Closest points (point–segment, segment–segment, point–triangle) | 2 | D3; spec §8.5 "closest points" |
+| Basic intersections (ray/segment/line vs. plane and triangle) | 2 | D3 |
+| Bounding volumes (AABB, bounding sphere) | 4 | D3; Master Roadmap stage 4 "Bounding Volumes" |
+| Support functions, GJK distance, EPA/SAT penetration, convex hull and triangle-mesh collision shapes | 4 | D3: narrow-phase detection |
+| Ray/shape casts and overlap queries against collision shapes | 4 | D3: collision detection; spec §8.7 scene queries |
+| Solid primitive shapes (sphere, box, capsule) and mass properties of shapes | **open (O-13)** | Not settled by D3: sphere/box/capsule are used both as collision shapes (stage 4) and for mass/inertia (Master stage 3 "Mass", "Inertia Tensor"). **Owner confirmation required** |
+
+Before any stage 2 geometry is implemented, the primitive types and their
+conventions must be specified in TECHNICAL_SPECIFICATION §8.5.
+
 ### Stage 1 — Foundation: item by item
 
 | Master Roadmap item | Status | Evidence / what is missing |
@@ -54,20 +113,21 @@ Status as of 2026-11-21 (commit `0adcd38`, CI run `44916170567`).
 | CMake and project structure | COMPLETE | `CMakeLists.txt`, `cmake/`, `CMakePresets.json`, `libs/` layout (ARCHITECTURE §4); M0-AC-02, -03 |
 | C++23 | COMPLETE | ADR-001; CI on GCC 14.2, Clang 19.1 (libstdc++ and libc++), MSVC 19.51/19.52 |
 | Basic logging | COMPLETE | `arnsf/core/log.hpp`; M0-AC-14 |
-| Configuration | **UNVERIFIED** | Build and compile-time configuration exist (CMake options, presets, `config.hpp` with mismatch detection; M0-AC-08). Runtime configuration as validated structs (ADR-024) has no implementation yet; no technical criterion defines what this Master item requires. **Owner to define** |
+| Configuration | COMPLETE (scope per D1) | CMake options and presets (spec §11.2, M0-AC-02/-03); compile-time configuration `ARNSF_ASSERT_LEVEL` / `ARNSF_ENABLE_PROFILING` propagated as PUBLIC definitions (spec §11.3); consumer compatibility check: `config.hpp` `#error`s, MSVC `detect_mismatch`, link-time check symbol, `consumer.config_mismatch_fails_to_link` (M0-AC-08). Runtime configuration (ADR-024) is out of stage 1 scope per D1 |
 | Error handling | COMPLETE | `arnsf/core/error.hpp`, `assert.hpp`; M0-AC-12, -13 |
 | Unit testing | COMPLETE | Catch2 v3 (ADR-014), CTest, termination/smoke/consumer tests; M0-AC-05 |
-| CI/CD | **PARTIAL** | CI complete (16 required GitHub Actions jobs, M0-AC-05). CD (delivery/packaging/release) does not exist: install/export and packaging are deferred to Future, the public release is part of stage 9. **Owner to define** what CD means for stage 1 |
+| CI/CD | **PARTIAL** (scope per D2) | Automated builds, automated tests and validation of supported configurations: COMPLETE (CI audit above, M0-AC-05). Verified CI build artifacts: none published; whether they are appropriate at stage 1 awaits owner confirmation (O-14). Releases, packaging and installation are stage 9 per D2 |
 | Documentation | COMPLETE | README and `docs/` (see the hierarchy above) |
 | M0 open item (M0 implements stage 1) | **PARTIAL** | M0-AC-22 manual benchmark baseline, see M0 status |
 
 **Stage 1 remaining work:**
 1. M0-AC-22 manual part: record a benchmark baseline that meets §9.8.
-2. Owner decision: scope of "Configuration" (build/compile-time only, or also
-   runtime configuration structs per ADR-024).
-3. Owner decision: scope of "CD" in stage 1 (the technical roadmap defers
-   install/export/packaging; stage 9 contains the public release).
-4. Then record stage 1 as COMPLETE here, with evidence.
+2. Owner confirmation O-14: are verified CI build artifacts appropriate at
+   stage 1 (and if so, which)? If yes, add them to the workflow without
+   duplicating existing jobs.
+3. Then record stage 1 as COMPLETE here, with evidence.
+
+Decided (2026-11-21): "Configuration" scope (D1), "CD" scope (D2).
 
 ### Stage 2 — Math Core: item by item
 
@@ -81,7 +141,7 @@ Status as of 2026-11-21 (commit `0adcd38`, CI run `44916170567`).
 | Quaternion | COMPLETE | `quaternion.hpp`, `test_quaternion.cpp`; M0-AC-16, -17 |
 | Transform | COMPLETE | `transform.hpp`, `test_transform.cpp`; M0-AC-16, -17 |
 | Coordinate systems | **PARTIAL** | Frames, notation and composition (spec §8.1–8.2) implemented and covered by the five convention tests. Euler-angle conversions with named conventions (Phase 1 remainder) not implemented |
-| Geometric operations | **PARTIAL** | Algebraic operations exist (dot, cross, rotate, apply, compose, inverse). Geometric primitives and queries (AABB, closest points, ray tests, mass properties) are in technical Phase 1 as module `geometry`, not implemented. **Discrepancy:** the Master Roadmap lists Bounding Volumes in stage 4; whether geometric primitives/queries belong to stage 2 or stage 4 is not decided — **owner to decide** |
+| Geometric operations | **PARTIAL** (scope per D3) | Algebraic operations exist (dot, cross, rotate, apply, compose, inverse). The stage 2 general-purpose geometry of D3 (primitives, distances, projections, closest points, basic intersections) is not specified in detail or implemented. Collision-specific geometry belongs to stage 4 |
 | Numerical accuracy | **PARTIAL** | Rules of spec §8.4 (no global epsilon, scaled normalization, relative condition limit, justified tolerances) implemented and tested for the M0 types; still needed for Vector2, Vector4, Matrix4 |
 | Tests of math operations | **PARTIAL** | Unit, property and convention tests pass in CI for the M0 types; tests for the remaining types are missing |
 
@@ -89,16 +149,23 @@ Status as of 2026-11-21 (commit `0adcd38`, CI run `44916170567`).
 1. `Vector2`, `Vector4`, `Matrix4` with the conventions, comparison and
    threshold rules of spec §8.2/§8.4, with unit and property tests.
 2. Euler-angle conversions with named conventions (Phase 1 remainder).
-3. Owner decision on the scope of "geometric operations" (see discrepancy).
-4. Micro-benchmark baselines for the new types (Phase 1 exit criterion).
-5. Full CI run on the final commit, then record stage 2 here.
+3. General-purpose geometry per D3: first specify the primitive types and
+   conventions in spec §8.5, then implement distances, projections, closest
+   points and basic intersections with unit and property tests.
+4. Owner confirmation O-13: stage of solid primitive shapes (sphere, box,
+   capsule) and of shape mass properties.
+5. Micro-benchmark baselines for the new types (Phase 1 exit criterion).
+6. Full CI run on the final commit, then record stage 2 here.
 
-**Dependencies:** stage 2 starts after stage 1 is confirmed. The geometry-scope
-decision must be made before Phase 1 (remainder) is planned in detail. Stage 3
-(Physics & Dynamics) starts only after stage 2 is complete.
+**Dependencies:** stage 2 starts after stage 1 is confirmed. Specifying the
+stage 2 geometry primitives (spec §8.5) precedes their implementation; O-13
+must be answered before Phase 1 (remainder) is finalized. Stage 3 (Physics &
+Dynamics) starts only after stage 2 is complete.
 
 **Recorded discrepancies between the two roadmaps** (not resolved here):
-- Geometric primitives/queries: technical Phase 1 vs. Master stage 4 (Bounding Volumes).
+- ~~Geometric primitives/queries: technical Phase 1 vs. Master stage 4
+  (Bounding Volumes).~~ Resolved by owner decision D3 (2026-11-21), except
+  O-13 (solid primitive shapes and mass properties).
 - Collision response: Master stage 4; technically it needs the constraint
   solver of Phase 4, which the Master Roadmap lists under stage 7 (Constraint Solvers).
 - Numerical solvers: Master stage 7 comes after deformation (stage 6); the
@@ -212,16 +279,21 @@ not complete until M0-AC-22 is closed.
 Scope:
 - `math`: `Vector2`, `Vector4`, `Matrix4`, Euler-angle conversions with named
   conventions.
-- `geometry` (initial part): AABB, sphere/box/capsule definitions,
-  closest-point queries, ray vs. single shape, mass properties of primitives.
-  Ownership boundaries per ARCHITECTURE §2 (single shapes and pairwise
-  algorithms).
+- `geometry` (stage 2 part, owner decision D3): primitives for points,
+  directions, lines, rays, segments, planes and triangles (specified in spec
+  §8.5 first); distances and projections; closest points; basic intersections
+  (ray/segment/line vs. plane and triangle). Ownership boundaries per
+  ARCHITECTURE §2.
+- Not in this phase: bounding volumes, collision shapes, support functions and
+  ray/shape casts (stage 4 → Phase 3). Solid primitive shapes (sphere, box,
+  capsule) and mass properties await owner confirmation O-13.
 
 Exit criteria:
 - [ ] Unit and property tests for the new math types, following the M0
       conventions and comparison rules.
 - [ ] Query symmetry and rigid-motion invariance property tests.
-- [ ] Mass properties match closed-form values; parallel-axis theorem test.
+- [ ] Mass-properties criterion (closed-form values; parallel-axis theorem):
+      phase assigned when O-13 is answered.
 - [ ] Micro-benchmark baselines recorded (no targets).
 
 ## Phase 2 — Single rigid-body dynamics (no collision)
@@ -258,8 +330,10 @@ algorithms in `geometry`; dispatch, manifolds and scene queries in
 `collision`; no impulses in `collision`).
 
 Scope:
-- `geometry`: convex hull, triangle mesh (static), support functions, GJK/EPA
-  or SAT.
+- `geometry` (stage 4 part, owner decision D3): bounding volumes (AABB,
+  bounding sphere), convex hull, triangle mesh (static), support functions,
+  GJK/EPA or SAT, ray/shape casts against collision shapes; reuses the stage 2
+  primitives and queries without duplicating them.
 - `collision`: brute-force reference broad-phase; production broad-phase chosen
   by benchmark; narrow-phase dispatch; manifolds with feature ids; scene-level
   raycast and overlap queries.
