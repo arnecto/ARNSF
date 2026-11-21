@@ -52,6 +52,7 @@ jobs:
           - { toolchain: linux-gcc, cc: gcc-14, cxx: g++-14, stdlib: "", preset: debug }
           - { toolchain: linux-gcc, cc: gcc-14, cxx: g++-14, stdlib: "", preset: release }
           - { toolchain: linux-gcc, cc: gcc-14, cxx: g++-14, stdlib: "", preset: checked }
+          - { toolchain: linux-gcc, cc: gcc-14, cxx: g++-14, stdlib: "", preset: relwithdebinfo }
           - { toolchain: linux-clang, cc: clang-19, cxx: clang++-19, stdlib: "", preset: debug }
           - { toolchain: linux-clang, cc: clang-19, cxx: clang++-19, stdlib: "", preset: release }
           - { toolchain: linux-clang-libcxx, cc: clang-19, cxx: clang++-19, stdlib: "-stdlib=libc++", preset: debug }

@@ -87,13 +87,20 @@ benchmark dependency is needed.
 CI runs on GitHub Actions (`.github/workflows/ci.yml`); required configurations
 are MSVC, GCC + libstdc++, Clang + libstdc++ and Clang + libc++.
 
-**Compiler versions verified so far** (M0-AC-19 is complete only when the CI
-matrix has run):
+**Minimum compiler versions** — the versions on which the full required CI
+matrix passed (GitHub Actions, 2026-11-21). Older versions are untested:
 
-| Toolchain | Version | Where |
+| Toolchain | Version | Where verified |
 |---|---|---|
-| MSVC | 19.51.36260 (Visual Studio 2026, toolset 14.51) | Local Windows build, all presets used on Windows |
-| GCC / Clang / Clang + libc++ | — | Not yet run (planned in CI: GCC 14, Clang 18) |
+| GCC + libstdc++ | GCC 14.2.0 | CI, Ubuntu 24.04 (`ubuntu-24.04` runner) |
+| Clang + libstdc++ | Clang 19.1.1 with libstdc++ 14 | CI, Ubuntu 24.04 |
+| Clang + libc++ | Clang 19.1.1 with libc++ 19 | CI, Ubuntu 24.04 |
+| MSVC | 19.52.37029 | CI, `windows-2025` runner |
+| MSVC | 19.51.36260 (Visual Studio 2026, toolset 14.51) | Local Windows build |
+| CMake | 3.31.6 (CI, Linux); 4.4.3 (local) | |
+
+Clang 18 is **not** supported with libstdc++ 14: libstdc++ enables
+`std::expected` only for Clang 19 or newer.
 
 See [TECHNICAL_SPECIFICATION.md §11](docs/TECHNICAL_SPECIFICATION.md#11-build-system-and-ci).
 

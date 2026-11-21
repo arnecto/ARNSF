@@ -1097,13 +1097,13 @@ Summary — details and licensing in [DEPENDENCIES.md](DEPENDENCIES.md):
 
 | Id | Item | Type | Resolved by |
 |---|---|---|---|
-| A-1 | Minimum compiler versions | ASSUMPTION | M0 CI (M0-AC-19) |
-| A-2 | `std::expected` and `std::format_to_n` work on all Tier-1 toolchains incl. libc++ | ASSUMPTION | M0 CI |
-| A-3 | MSVC does not contract FP operations under `/fp:precise` | ASSUMPTION | M0 test (M0-AC-07) |
+| A-1 | Minimum compiler versions | **RESOLVED** — GCC 14.2.0, Clang 19.1.1 (libstdc++ 14 and libc++ 19), MSVC 19.51/19.52; recorded in README (CI run 2026-11-21) | — |
+| A-2 | `std::expected` and `std::format_to_n` work on all Tier-1 toolchains incl. libc++ | **RESOLVED** with two findings: Clang needs version 19+ for `std::expected` from libstdc++ 14; libc++ `std::format` allocates for floating point, handled per §7.1 | — |
+| A-3 | MSVC does not contract FP operations under `/fp:precise` | **RESOLVED** — FP-contraction test passes on MSVC 19.51 and 19.52 (and GCC/Clang with `-ffp-contract=off`) | — |
 | A-4 | Required step frequency for structural simulation | ASSUMPTION | Phase 5 stability study |
 | A-5 | `k = E·A/L₀` adequate as a starting point for beam stiffness | ASSUMPTION | Phase 5 calibration tests |
 | A-6 | Disabling exceptions in the MSVC standard library is not a supported configuration (reason MSVC is excluded from the no-exceptions job) | ASSUMPTION | If wrong, nothing breaks; MSVC job may be added later |
-| A-7 | One `std::fwrite` per log line keeps lines from interleaving on Tier-1 C runtimes | ASSUMPTION | M0 logging test on all Tier-1 jobs |
+| A-7 | One `std::fwrite` per log line keeps lines from interleaving on Tier-1 C runtimes | **RESOLVED** — `arnsf_log_concurrency` passes on all Tier-1 jobs | — |
 | O-1 | `float` storage for specific bulk arrays (ADR-009 accepted `double` for simulation state in v0.x) | OPEN | Phase 5/7 measurements |
 | O-2 | Position-correction method for rigid constraints | OPEN | Phase 4 benchmarks |
 | O-3 | Node-beam integrator (ADR-019) | OPEN | Phase 5 prototype |
