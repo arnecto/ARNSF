@@ -11,7 +11,8 @@
 namespace {
 int g_evaluations = 0;
 
-bool countedTrue() {
+// Unused when assertions are compiled out (level 0): the condition is not evaluated.
+[[maybe_unused]] bool countedTrue() {
     ++g_evaluations;
     return true;
 }

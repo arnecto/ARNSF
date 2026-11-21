@@ -12,6 +12,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstddef>
+#include <cstdint>
 #include <string_view>
 
 using arnsf::core::Error;
@@ -52,19 +53,41 @@ TEST_CASE("Logging performs no heap allocation", "[alloc][log]") {
     arnsf::core::setLogSink(&countingSink, nullptr);
     arnsf::core::setLogLevel(LogLevel::Info);
     g_messages = 0;
+    // One measured scope per message kind, so a failure names the argument type
+    // whose formatting allocates.
+    std::uint64_t integerAndText = 0;
+    std::uint64_t floatingPoint = 0;
+    std::uint64_t disabled = 0;
+    std::uint64_t truncated = 0;
     {
         const arnsf_test::AllocationScope scope;
-        ARNSF_LOG(LogLevel::Info, "int {} double {} text {}", 42, 1.5, std::string_view("abc"));
+        ARNSF_LOG(LogLevel::Info, "int {} text {}", 42, std::string_view("abc"));
+        integerAndText = scope.allocations();
+    }
+    {
+        const arnsf_test::AllocationScope scope;
+        ARNSF_LOG(LogLevel::Info, "double {} float {}", 1.5, 0.25f);
+        floatingPoint = scope.allocations();
+    }
+    {
+        const arnsf_test::AllocationScope scope;
         ARNSF_LOG(LogLevel::Debug, "disabled {}", 1);  // below the minimum level
+        disabled = scope.allocations();
+    }
+    {
         constexpr std::string_view longText =
             "0123456789012345678901234567890123456789012345678901234567890123456789"
             "0123456789012345678901234567890123456789012345678901234567890123456789";
+        const arnsf_test::AllocationScope scope;
         ARNSF_LOG(LogLevel::Warn, "{}{}{}{}{}", longText, longText, longText, longText, longText);
-        const auto allocations = scope.allocations();
-        REQUIRE(allocations == 0);
+        truncated = scope.allocations();
     }
     arnsf::core::setLogSink(nullptr, nullptr);
-    REQUIRE(g_messages == 2);
+    CHECK(integerAndText == 0);
+    CHECK(floatingPoint == 0);
+    CHECK(disabled == 0);
+    CHECK(truncated == 0);
+    REQUIRE(g_messages == 3);
     REQUIRE(g_lastLength == arnsf::core::kLogBufferSize);  // truncated
 }
 

@@ -19,13 +19,14 @@
 namespace arnsf::core {
 
 /// Generic error categories shared by all modules.
-enum class ErrorCode : std::uint16_t {
-    InvalidArgument = 1,  ///< A parameter or descriptor violates a documented constraint.
-    OutOfRange,           ///< An index or value is outside a documented range.
-    StaleHandle,          ///< A handle does not refer to a live object.
-    CapacityExceeded,     ///< A fixed or index capacity is exhausted.
-    NotFinite,            ///< NaN or infinity where a finite value is required.
-    Unsupported,          ///< A valid request the implementation does not support.
+// The 16-bit width is fixed by TECHNICAL_SPECIFICATION §6.2 (Error layout).
+enum class ErrorCode : std::uint16_t {  // NOLINT(performance-enum-size)
+    InvalidArgument = 1,                ///< A parameter or descriptor violates a documented constraint.
+    OutOfRange,                         ///< An index or value is outside a documented range.
+    StaleHandle,                        ///< A handle does not refer to a live object.
+    CapacityExceeded,                   ///< A fixed or index capacity is exhausted.
+    NotFinite,                          ///< NaN or infinity where a finite value is required.
+    Unsupported,                        ///< A valid request the implementation does not support.
 };
 
 /// `Error::context` value meaning "no context".

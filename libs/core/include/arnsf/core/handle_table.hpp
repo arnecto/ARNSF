@@ -49,8 +49,10 @@ public:
             return HandleType{index, slot.generation};
         }
         if (m_slots.size() >= m_maxIndexCount) {
-            return std::unexpected(
-                Error{ErrorCode::CapacityExceeded, 0, kNoContext, "HandleTable: maximum index count reached"});
+            return std::unexpected(Error{.code = ErrorCode::CapacityExceeded,
+                                         .moduleCode = 0,
+                                         .context = kNoContext,
+                                         .message = "HandleTable: maximum index count reached"});
         }
         m_slots.push_back(Slot{1, SlotState::Live});
         // Keep release() allocation-free: the free list can always hold every slot.
@@ -64,7 +66,10 @@ public:
     /// is retired permanently instead of being reused. Never allocates.
     [[nodiscard]] Result<void> release(HandleType handle) noexcept {
         if (!isValid(handle)) {
-            return std::unexpected(Error{ErrorCode::StaleHandle, 0, handle.index, "HandleTable: handle is not live"});
+            return std::unexpected(Error{.code = ErrorCode::StaleHandle,
+                                         .moduleCode = 0,
+                                         .context = handle.index,
+                                         .message = "HandleTable: handle is not live"});
         }
         Slot& slot = m_slots[handle.index];
         --m_liveCount;

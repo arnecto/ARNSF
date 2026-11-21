@@ -31,6 +31,8 @@ struct Handle {
 
 }  // namespace arnsf::core
 
+// Specializing std::hash for a program-defined type is explicitly permitted.
+// NOLINTBEGIN(bugprone-std-namespace-modification)
 namespace std {
 /// Hash support so handles can be stored in hash containers of host applications.
 template <class Tag>
@@ -41,3 +43,4 @@ struct hash<arnsf::core::Handle<Tag>> {
     }
 };
 }  // namespace std
+// NOLINTEND(bugprone-std-namespace-modification)

@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <new>
 #include <thread>
@@ -17,6 +18,14 @@ namespace {
 struct alignas(64) OverAligned {
     std::byte payload[64];
 };
+
+// Optimizers may elide new-expressions whose result is unobservable (allowed
+// since C++14). Publishing the pointer through a volatile keeps every
+// allocation in these tests observable.
+const void* volatile g_escape = nullptr;
+void escape(const void* p) {
+    g_escape = p;
+}
 }  // namespace
 
 TEST_CASE("AllocationScope: empty scope counts zero", "[alloc]") {
@@ -27,6 +36,7 @@ TEST_CASE("AllocationScope: empty scope counts zero", "[alloc]") {
 TEST_CASE("AllocationScope: scalar new counts one", "[alloc]") {
     const arnsf_test::AllocationScope scope;
     auto value = std::make_unique<int>(42);
+    escape(value.get());
     REQUIRE(scope.allocations() == 1);
     REQUIRE(*value == 42);
 }
@@ -34,6 +44,7 @@ TEST_CASE("AllocationScope: scalar new counts one", "[alloc]") {
 TEST_CASE("AllocationScope: array new counts one", "[alloc]") {
     const arnsf_test::AllocationScope scope;
     auto values = std::make_unique<int[]>(16);
+    escape(values.get());
     REQUIRE(scope.allocations() == 1);
     values[0] = 1;
 }
@@ -41,6 +52,7 @@ TEST_CASE("AllocationScope: array new counts one", "[alloc]") {
 TEST_CASE("AllocationScope: aligned new is counted", "[alloc]") {
     const arnsf_test::AllocationScope scope;
     auto value = std::make_unique<OverAligned>();
+    escape(value.get());
     REQUIRE(scope.allocations() == 1);
     REQUIRE(reinterpret_cast<std::uintptr_t>(value.get()) % 64 == 0);
 }
@@ -48,6 +60,7 @@ TEST_CASE("AllocationScope: aligned new is counted", "[alloc]") {
 TEST_CASE("AllocationScope: nothrow new is counted", "[alloc]") {
     const arnsf_test::AllocationScope scope;
     int* value = new (std::nothrow) int(7);
+    escape(value);
     REQUIRE(value != nullptr);
     REQUIRE(scope.allocations() == 1);
     delete value;
@@ -75,6 +88,7 @@ TEST_CASE("AllocationScope: counts per thread", "[alloc]") {
         worker = std::thread([&otherThreadCount] {
             const arnsf_test::AllocationScope inner;
             auto value = std::make_unique<int>(1);
+            escape(value.get());
             otherThreadCount = inner.allocations();
         });
     }

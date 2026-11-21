@@ -74,8 +74,7 @@ void logFormatted(LogLevel level, std::format_string<Args...> format, Args&&... 
     std::size_t length = std::min(required, buffer.size());
     if (required > buffer.size()) {
         const std::size_t markerStart = buffer.size() - kLogTruncationMarker.size();
-        std::copy(kLogTruncationMarker.begin(), kLogTruncationMarker.end(),
-                  buffer.begin() + static_cast<std::ptrdiff_t>(markerStart));
+        std::ranges::copy(kLogTruncationMarker, buffer.begin() + static_cast<std::ptrdiff_t>(markerStart));
         length = buffer.size();
     }
     emitLog(level, std::string_view(buffer.data(), length));
