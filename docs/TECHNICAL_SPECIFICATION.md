@@ -2,7 +2,8 @@
 
 Version 0.2 (post-audit) — 2026-11-21; ADR statuses updated 2026-11-21. Status: **specification draft.** The
 approval status of each decision is recorded in [DECISIONS.md](DECISIONS.md)
-and is authoritative.
+and is authoritative. Stage scope and order: [MASTER_ROADMAP.md](MASTER_ROADMAP.md);
+technical phases, acceptance criteria and status: [ROADMAP.md](ROADMAP.md).
 
 > **v0.2 changes.** Incorporates the pre-implementation audit findings B1–B7
 > (critical) and C1–C12 (important). Audit notes that were not part of that

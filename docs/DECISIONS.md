@@ -9,6 +9,9 @@ the consequences. **Status values:**
 - **Open** — no decision yet; needs data, a prototype, or an owner choice.
 - **Accepted** / **Rejected** / **Superseded** — set by the owner.
 
+Strategic stages are defined in [MASTER_ROADMAP.md](MASTER_ROADMAP.md); technical
+phases and status in [ROADMAP.md](ROADMAP.md). This document records decisions only.
+
 **Revision policy.** Proposed ADRs may be revised before disposition; each
 revision is noted in the record and **does not change its status**. Accepted
 ADRs are never rewritten; they are superseded by new ADRs.

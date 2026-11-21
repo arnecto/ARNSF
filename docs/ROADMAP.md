@@ -1,6 +1,6 @@
 # ARNSF Roadmap
 
-Version 0.2 (post-audit draft) — 2026-11-21.
+Version 0.3 — 2026-11-21 (Master Roadmap mapping; M0 status recorded).
 
 Phases are ordered by dependency, not by calendar. Each phase has **exit
 criteria** that are checkable; a phase is done when they pass, not when a date
@@ -9,6 +9,102 @@ recorded, and targets are set only after baselines exist.
 
 ARNgine integration can start against any finished phase; ARNSF does not wait
 for ARNgine and never depends on it.
+
+### Documentation hierarchy
+
+1. [MASTER_ROADMAP.md](MASTER_ROADMAP.md) — strategic stages and the overall
+   order of development (ARNSF → ARNgine → ARN Studio). It is the source of
+   truth for *what* each stage covers and in which order stages are done.
+2. **This document** — technical phases, milestones, sub-tasks, acceptance
+   criteria and the current implementation status.
+3. [DECISIONS.md](DECISIONS.md) — architecture decisions (ADRs).
+4. [ARCHITECTURE.md](ARCHITECTURE.md),
+   [TECHNICAL_SPECIFICATION.md](TECHNICAL_SPECIFICATION.md),
+   [DEPENDENCIES.md](DEPENDENCIES.md) — specifications of the components.
+
+The Master Roadmap is not copied here; the mapping below links its stages to
+the technical phases.
+
+---
+
+## Master Roadmap ↔ technical roadmap
+
+Status values: **COMPLETE**, **IN PROGRESS**, **NOT STARTED**, **PARTIAL**,
+**UNVERIFIED**. A stage is COMPLETE only when every item of that stage in the
+Master Roadmap is met; finishing M0 does not complete a stage by itself.
+Status as of 2026-11-21 (commit `0adcd38`, CI run `44916170567`).
+
+| Master Roadmap stage | Technical phases / milestones | Status |
+|---|---|---|
+| 1. Foundation | M0 (Phase 0 part) | **IN PROGRESS** — see Stage 1 below |
+| 2. Math Core | M0 (math-core part of Phase 1) + Phase 1 (remainder, math part) | **IN PROGRESS** — see Stage 2 below |
+| 3. Physics & Dynamics | Phase 2 (single rigid body); joints in Phase 4 | NOT STARTED |
+| 4. Collision System | Phase 3 (detection); collision response in Phase 4 | NOT STARTED |
+| 5. Materials & Structural Physics | Phase 4 (surface materials), Phase 5 (bulk materials, node-beam) | NOT STARTED |
+| 6. Deformation System | Phase 5 (plasticity, damage, breakage), Phase 6 (rigid–deformable interaction) | NOT STARTED |
+| 7. Numerical Solvers | `numerics` (Phase 2), constraint solver (Phase 4), node-beam integrator study (Phase 5, ADR-019) | NOT STARTED |
+| 8. Performance & Optimization | Phase 7; M0 laid foundations (allocation counter, benchmark harness, profiling switch) | NOT STARTED |
+| 9. ARNSF v1.0 | Future (install/export, API stability from 1.0, public release); license already decided (ADR-022) | NOT STARTED |
+
+### Stage 1 — Foundation: item by item
+
+| Master Roadmap item | Status | Evidence / what is missing |
+|---|---|---|
+| GitHub repository setup | COMPLETE | Private repository `arnecto/ARNSF`, branch `main` |
+| CMake and project structure | COMPLETE | `CMakeLists.txt`, `cmake/`, `CMakePresets.json`, `libs/` layout (ARCHITECTURE §4); M0-AC-02, -03 |
+| C++23 | COMPLETE | ADR-001; CI on GCC 14.2, Clang 19.1 (libstdc++ and libc++), MSVC 19.51/19.52 |
+| Basic logging | COMPLETE | `arnsf/core/log.hpp`; M0-AC-14 |
+| Configuration | **UNVERIFIED** | Build and compile-time configuration exist (CMake options, presets, `config.hpp` with mismatch detection; M0-AC-08). Runtime configuration as validated structs (ADR-024) has no implementation yet; no technical criterion defines what this Master item requires. **Owner to define** |
+| Error handling | COMPLETE | `arnsf/core/error.hpp`, `assert.hpp`; M0-AC-12, -13 |
+| Unit testing | COMPLETE | Catch2 v3 (ADR-014), CTest, termination/smoke/consumer tests; M0-AC-05 |
+| CI/CD | **PARTIAL** | CI complete (16 required GitHub Actions jobs, M0-AC-05). CD (delivery/packaging/release) does not exist: install/export and packaging are deferred to Future, the public release is part of stage 9. **Owner to define** what CD means for stage 1 |
+| Documentation | COMPLETE | README and `docs/` (see the hierarchy above) |
+| M0 open item (M0 implements stage 1) | **PARTIAL** | M0-AC-22 manual benchmark baseline, see M0 status |
+
+**Stage 1 remaining work:**
+1. M0-AC-22 manual part: record a benchmark baseline that meets §9.8.
+2. Owner decision: scope of "Configuration" (build/compile-time only, or also
+   runtime configuration structs per ADR-024).
+3. Owner decision: scope of "CD" in stage 1 (the technical roadmap defers
+   install/export/packaging; stage 9 contains the public release).
+4. Then record stage 1 as COMPLETE here, with evidence.
+
+### Stage 2 — Math Core: item by item
+
+| Master Roadmap item | Status | Evidence / what is missing |
+|---|---|---|
+| Vector2 | NOT STARTED | Planned in Phase 1 (remainder) |
+| Vector3 | COMPLETE | `vector3.hpp`, `test_vector3.cpp`; M0-AC-16, -17 |
+| Vector4 | NOT STARTED | Planned in Phase 1 (remainder) |
+| Matrix3 | COMPLETE | `matrix3.hpp`, `test_matrix3.cpp`; M0-AC-16, -17 |
+| Matrix4 | NOT STARTED | Planned in Phase 1 (remainder) |
+| Quaternion | COMPLETE | `quaternion.hpp`, `test_quaternion.cpp`; M0-AC-16, -17 |
+| Transform | COMPLETE | `transform.hpp`, `test_transform.cpp`; M0-AC-16, -17 |
+| Coordinate systems | **PARTIAL** | Frames, notation and composition (spec §8.1–8.2) implemented and covered by the five convention tests. Euler-angle conversions with named conventions (Phase 1 remainder) not implemented |
+| Geometric operations | **PARTIAL** | Algebraic operations exist (dot, cross, rotate, apply, compose, inverse). Geometric primitives and queries (AABB, closest points, ray tests, mass properties) are in technical Phase 1 as module `geometry`, not implemented. **Discrepancy:** the Master Roadmap lists Bounding Volumes in stage 4; whether geometric primitives/queries belong to stage 2 or stage 4 is not decided — **owner to decide** |
+| Numerical accuracy | **PARTIAL** | Rules of spec §8.4 (no global epsilon, scaled normalization, relative condition limit, justified tolerances) implemented and tested for the M0 types; still needed for Vector2, Vector4, Matrix4 |
+| Tests of math operations | **PARTIAL** | Unit, property and convention tests pass in CI for the M0 types; tests for the remaining types are missing |
+
+**Stage 2 remaining work:**
+1. `Vector2`, `Vector4`, `Matrix4` with the conventions, comparison and
+   threshold rules of spec §8.2/§8.4, with unit and property tests.
+2. Euler-angle conversions with named conventions (Phase 1 remainder).
+3. Owner decision on the scope of "geometric operations" (see discrepancy).
+4. Micro-benchmark baselines for the new types (Phase 1 exit criterion).
+5. Full CI run on the final commit, then record stage 2 here.
+
+**Dependencies:** stage 2 starts after stage 1 is confirmed. The geometry-scope
+decision must be made before Phase 1 (remainder) is planned in detail. Stage 3
+(Physics & Dynamics) starts only after stage 2 is complete.
+
+**Recorded discrepancies between the two roadmaps** (not resolved here):
+- Geometric primitives/queries: technical Phase 1 vs. Master stage 4 (Bounding Volumes).
+- Collision response: Master stage 4; technically it needs the constraint
+  solver of Phase 4, which the Master Roadmap lists under stage 7 (Constraint Solvers).
+- Numerical solvers: Master stage 7 comes after deformation (stage 6); the
+  technical plan builds the needed solvers inside Phases 2, 4 and 5.
+- Node-beam models: Master stage 5; technically developed together with
+  deformation in Phase 5.
 
 ---
 
@@ -93,6 +189,19 @@ Every criterion is checked automatically in CI unless marked *(manual)*.
 
 **Definition of done:** M0-AC-01 … M0-AC-22 satisfied; no code outside the
 M0 scope exists in the repository.
+
+### M0 status (2026-11-21)
+
+**Implementation and CI succeeded; one manual part is open.** Evidence: commit
+`0adcd38`, GitHub Actions run `44916170567` (all 16 required jobs pass). M0 is
+not complete until M0-AC-22 is closed.
+
+| Criteria | Status | Evidence |
+|---|---|---|
+| M0-AC-01 … M0-AC-21 | PASS | CI run `44916170567`; DECISIONS.md statuses (AC-01); README compiler table and spec §14 (AC-19); tolerance comments in `libs/math/tests` (AC-17) |
+| M0-AC-22 — automatic part | PASS | `benchmarks-smoke` job: `benchmarks.smoke` and `benchmarks.metadata` pass; every other job builds without Google Benchmark |
+| M0-AC-22 — manual benchmark baseline | **PARTIAL** | Only a smoke-run JSON exists (2 repetitions instead of ≥ 5, commit metadata `unknown`, not committed, `benchmarks/results/` absent); it does not meet §9.8 and is not a baseline |
+| **M0-AC-22 overall** | **PARTIAL** | Closed when a baseline meeting §9.8 is recorded in `benchmarks/results/` |
 
 ---
 

@@ -1,10 +1,12 @@
 # ARNSF — ARN Simulation Framework
 
 > **Status: pre-alpha. Milestone M0 (foundation + math core) is implemented** and
-> verified by the required GitHub Actions matrix (see ROADMAP.md, M0). The
-> repository contains the specification, `arnsf::core`, `arnsf::math` (M0 subset)
-> and their tests. There is no physics code. Nothing here is a claim about achieved
-> performance or accuracy.
+> the required GitHub Actions matrix passes; one manual acceptance item (the
+> benchmark baseline, M0-AC-22) is still open, so M0 is not yet complete. Master
+> Roadmap stages 1 (Foundation) and 2 (Math Core) are in progress — see
+> [docs/ROADMAP.md](docs/ROADMAP.md). The repository contains the specification,
+> `arnsf::core`, `arnsf::math` (M0 subset) and their tests. There is no physics
+> code. Nothing here is a claim about achieved performance or accuracy.
 
 ARNSF is an open-source C++23 framework for mathematical, physical and engineering
 simulation. It provides headless building blocks — math, geometry, collision
@@ -62,11 +64,12 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the dependency graph and
 
 | Document | Contents |
 |----------|----------|
+| [docs/MASTER_ROADMAP.md](docs/MASTER_ROADMAP.md) | Strategic stages and overall order of development (ARNSF → ARNgine → ARN Studio); source of truth for stage scope and order |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Module boundaries, dependency direction, repository layout, data ownership |
 | [docs/TECHNICAL_SPECIFICATION.md](docs/TECHNICAL_SPECIFICATION.md) | Conventions, API rules, memory, errors, numerics, testing, performance, build |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Architecture Decision Records with rationale and status |
 | [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md) | Considered dependencies, licenses, maintenance status, verdicts |
-| [docs/ROADMAP.md](docs/ROADMAP.md) | Development phases with measurable exit criteria |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Technical phases and milestones with measurable exit criteria, Master Roadmap mapping, current status |
 
 ## Building
 

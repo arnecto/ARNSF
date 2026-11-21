@@ -6,7 +6,9 @@ statuses in [DECISIONS.md](DECISIONS.md) are authoritative.
 This document describes *what* the parts of ARNSF are and *how they relate*.
 Detailed rules (conventions, memory, errors, numerics, testing, build) are in
 [TECHNICAL_SPECIFICATION.md](TECHNICAL_SPECIFICATION.md). Rationale for each
-choice is in [DECISIONS.md](DECISIONS.md).
+choice is in [DECISIONS.md](DECISIONS.md). Stage scope and order are defined by
+[MASTER_ROADMAP.md](MASTER_ROADMAP.md); technical phases and status are in
+[ROADMAP.md](ROADMAP.md).
 
 ---
 
