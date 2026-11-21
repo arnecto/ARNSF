@@ -415,6 +415,13 @@ using Result = std::expected<T, Error>;
   chosen in M0). Longer messages are truncated and end with a truncation
   marker. The logging path performs **no heap allocation**; verified by the
   allocation counter on all Tier-1 configurations (M0).
+- **Floating-point arguments** (implementation finding, M0): libc++'s
+  `std::format` allocates when formatting floating point. ARNSF therefore formats
+  floating-point log arguments itself with `std::to_chars` into a stack buffer,
+  with `std::format` semantics for `{}`, `{:.N}`, `{:e}`, `{:f}`, `{:g}` and their
+  precision forms; other format-spec features (fill, alignment, width, sign) are
+  rejected at compile time for floating-point arguments. Fixed notation too long
+  for the buffer falls back to the shortest scientific form.
 - **Thread-safety contract:** the sink, its user pointer and the minimum level
   are set once at startup and are not synchronized. Logging calls may occur
   concurrently (e.g. separate worlds on separate threads), so **custom sinks

@@ -7,6 +7,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <format>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -109,4 +110,33 @@ TEST_CASE("setLogSink(nullptr) restores the default sink", "[log]") {
     }
     ARNSF_LOG(LogLevel::Info, "default sink message from test_log.cpp");  // goes to stderr
     REQUIRE(captured.messages.size() == 1);
+}
+
+TEST_CASE("Floating-point arguments match std::format for the supported specs", "[log]") {
+    Captured captured;
+    const SinkGuard guard(captured, LogLevel::Info);
+    ARNSF_LOG(LogLevel::Info, "{} {} {:.3f} {:e} {:.2e} {:g} {:.3} {} {}", 1.5, 0.25f, 2.0, 1234.5, 1234.5, 0.0001,
+              3.14159, 1e300, -0.0);
+    REQUIRE(captured.messages.size() == 1);
+    REQUIRE(captured.messages[0] == "1.5 0.25 2.000 1.234500e+03 1.23e+03 0.0001 3.14 1e+300 -0");
+    REQUIRE(captured.messages[0] == std::format("{} {} {:.3f} {:e} {:.2e} {:g} {:.3} {} {}", 1.5, 0.25f, 2.0, 1234.5,
+                                                1234.5, 0.0001, 3.14159, 1e300, -0.0));
+}
+
+TEST_CASE("Fixed notation that does not fit the stack buffer falls back to shortest scientific", "[log]") {
+    Captured captured;
+    const SinkGuard guard(captured, LogLevel::Info);
+    ARNSF_LOG(LogLevel::Info, "{:.100f}", 1e300);  // 301 integer digits + 100 decimals
+    REQUIRE(captured.messages.size() == 1);
+    REQUIRE(captured.messages[0] == "1e+300");
+}
+
+TEST_CASE("Integer, text and mixed arguments are unaffected by the floating-point wrapper", "[log]") {
+    Captured captured;
+    const SinkGuard guard(captured, LogLevel::Info);
+    const std::string_view name = "body";
+    const int count = 3;
+    ARNSF_LOG(LogLevel::Info, "{} {} {:>4} {:x} {:.1f}", name, count, 7, 255, 0.25);
+    REQUIRE(captured.messages.size() == 1);
+    REQUIRE(captured.messages[0] == "body 3    7 ff 0.2");
 }
