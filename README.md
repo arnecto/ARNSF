@@ -1,6 +1,7 @@
 # ARNSF — ARN Simulation Framework
 
-> **Status: pre-alpha, milestone M0 (foundation + math core) in progress.** The
+> **Status: pre-alpha. Milestone M0 (foundation + math core) is implemented** and
+> verified by the required GitHub Actions matrix (see ROADMAP.md, M0). The
 > repository contains the specification, `arnsf::core`, `arnsf::math` (M0 subset)
 > and their tests. There is no physics code. Nothing here is a claim about achieved
 > performance or accuracy.

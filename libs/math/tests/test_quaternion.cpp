@@ -117,6 +117,7 @@ TEMPLATE_TEST_CASE("Axis-angle near 0 and near pi", "[quaternion]", float, doubl
         const auto q = Q::fromAxisAngle(axis, angle);
         const auto back = Q::fromRotationMatrix(toRotationMatrix(q));
         REQUIRE(sameRotation(q, back, epsilons(T{64})));
+        // Relative 64 eps: sin/cos of the half angle plus the atan2 in angularDistance.
         REQUIRE(approxEqual(angularDistance(Q::identity(), q), angle, T{0}, epsilons(T{64})));
     }
     // An angle slightly above pi is the same rotation as the complementary angle
@@ -148,7 +149,9 @@ TEMPLATE_TEST_CASE("slerp: endpoints, midpoint and shortest path", "[quaternion]
         const auto b = arnsf_test::randomUnitQuaternion<T>(rng);
         REQUIRE(slerp(a, b, T{0}) == a);  // exact
         REQUIRE(sameRotation(slerp(a, b, T{1}), b, epsilons(T{64})));
-        // Midpoint lies halfway along the shortest arc.
+        // Midpoint lies halfway along the shortest arc. Absolute angle tolerance
+        // 256 eps: slerp weights (sin of products), a weighted sum and two
+        // angularDistance evaluations each contribute a few roundings; angles are <= pi.
         const auto mid = slerp(a, b, T(0.5));
         const T half = angularDistance(a, b) / T{2};
         REQUIRE(approxEqual(angularDistance(a, mid), half, epsilons(T{256}), T{0}));
@@ -175,6 +178,7 @@ TEMPLATE_TEST_CASE("slerp small-angle fallback stays finite and accurate", "[qua
     const auto mid = slerp(a, b, T(0.5));
     REQUIRE(isFinite(mid));
     REQUIRE(isUnit(mid));
+    // 16 eps: nlerp fallback adds a few roundings to angles far below sqrt(eps).
     REQUIRE(angularDistance(a, mid) <= angularDistance(a, b) + epsilons(T{16}));
     REQUIRE(sameRotation(slerp(a, a, T(0.7)), a, epsilons(T{16})));  // identical inputs
 }
@@ -187,6 +191,7 @@ TEMPLATE_TEST_CASE("isUnit and normalize", "[quaternion]", float, double) {
     REQUIRE_FALSE(isUnit(q));
     const Q n = normalize(q);
     REQUIRE(isUnit(n));
+    // 8 eps: one division per component and a 4-term sum of squares.
     REQUIRE(approxEqual(lengthSquared(n), T{1}, epsilons(T{8}), T{0}));
     REQUIRE(conjugate(n) == Q::fromXYZW(-n.x, -n.y, -n.z, n.w));
 }

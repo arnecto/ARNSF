@@ -14,6 +14,8 @@ using namespace arnsf::math;
 
 TEMPLATE_TEST_CASE("approxEqual uses max(absTol, relTol * scale)", "[scalar]", float, double) {
     using T = TestType;
+    // The tolerances below are inputs of approxEqual itself, chosen to sit just
+    // inside/outside the boundary; they are not numerical-accuracy tolerances.
     REQUIRE(approxEqual(T{1}, T{1}, T{0}, T{0}));
     REQUIRE(approxEqual(T{1000}, T{1001}, T{0}, T(0.001)));
     REQUIRE_FALSE(approxEqual(T{1000}, T{1002}, T{0}, T(0.001)));

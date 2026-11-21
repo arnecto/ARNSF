@@ -119,6 +119,8 @@ TEMPLATE_TEST_CASE("tryInverse uses a relative condition-number limit", "[matrix
     REQUIRE(tryInverse(m * hugeScale).has_value());
     REQUIRE_FALSE(tryInverse(M::diagonal({T{1}, T{1}, illConditioned}) * hugeScale).has_value());
     const auto scaledInverse = tryInverse(m * tinyScale);
+    // Same bound as the well-conditioned property test: scaling by a power-of-ten
+    // factor changes kappa only by rounding, so 256 eps still applies.
     REQUIRE(approxEqual(*scaledInverse * (m * tinyScale), M::identity(), epsilons(T{256}), T{0}));
 }
 
