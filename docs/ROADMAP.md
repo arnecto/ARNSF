@@ -1,6 +1,6 @@
 # ARNSF Roadmap
 
-Version 0.5 — 2026-11-21 (owner decisions D1–D5 on stage scope).
+Version 0.6 — 2026-11-21 (M0 benchmark baseline recorded; M0 complete).
 
 Phases are ordered by dependency, not by calendar. Each phase has **exit
 criteria** that are checkable; a phase is done when they pass, not when a date
@@ -32,11 +32,11 @@ the technical phases.
 Status values: **COMPLETE**, **IN PROGRESS**, **NOT STARTED**, **PARTIAL**,
 **UNVERIFIED**. A stage is COMPLETE only when every item of that stage in the
 Master Roadmap is met; finishing M0 does not complete a stage by itself.
-Status as of 2026-11-21 (commit `0adcd38`, CI run `44916170567`).
+Status as of 2026-11-21 (code: commit `a69b6cd`, CI run `44936185384`; M0 benchmark baseline recorded).
 
 | Master Roadmap stage | Technical phases / milestones | Status |
 |---|---|---|
-| 1. Foundation | M0 (Phase 0 part) | **IN PROGRESS** — see Stage 1 below |
+| 1. Foundation | M0 (Phase 0 part) | **IN PROGRESS** — every item is met; awaiting owner confirmation to record COMPLETE (see Stage 1 below) |
 | 2. Math Core | M0 (math-core part of Phase 1) + Phase 1 (remainder, math part) | **IN PROGRESS** — see Stage 2 below |
 | 3. Physics & Dynamics | Phase 2 (single rigid body, mass properties per D5); joints in Phase 4 | NOT STARTED |
 | 4. Collision System | Phase 3 (detection); collision response in Phase 4 | NOT STARTED |
@@ -141,11 +141,10 @@ conventions must be specified in TECHNICAL_SPECIFICATION §8.5.
 | Unit testing | COMPLETE | Catch2 v3 (ADR-014), CTest, termination/smoke/consumer tests; M0-AC-05 |
 | CI/CD | COMPLETE (scope per D2, D4) | Automated builds, automated tests and validation of supported configurations: COMPLETE (CI audit above, M0-AC-05). CI build artifacts are not required at stage 1 (D4). Releases, packaging and installation are stage 9 per D2 |
 | Documentation | COMPLETE | README and `docs/` (see the hierarchy above) |
-| M0 open item (M0 implements stage 1) | **PARTIAL** | M0-AC-22 manual benchmark baseline, see M0 status |
+| M0 (implements stage 1) | COMPLETE | All 22 M0 acceptance criteria PASS, including the M0-AC-22 benchmark baseline (see M0 status) |
 
-**Stage 1 remaining work:**
-1. M0-AC-22 manual part: record a benchmark baseline that meets §9.8.
-2. Then record stage 1 as COMPLETE here, with evidence.
+**Stage 1 remaining work:** none of the stage items is open. Recording stage 1
+as COMPLETE (with this table as evidence) awaits owner confirmation.
 
 Decided (2026-11-21): "Configuration" scope (D1), "CD" scope (D2), CI build
 artifacts not required (D4).
@@ -278,16 +277,17 @@ M0 scope exists in the repository.
 
 ### M0 status (2026-11-21)
 
-**Implementation and CI succeeded; one manual part is open.** Evidence: commit
-`0adcd38`, GitHub Actions run `44916170567` (all 16 required jobs pass). M0 is
-not complete until M0-AC-22 is closed.
+**M0 complete.** Implementation and CI: commit `0adcd38`, GitHub Actions run
+`44916170567` (all 16 required jobs pass); later documentation-only commits keep
+CI green (latest `a69b6cd`, run `44936185384`). The M0-AC-22 benchmark baseline
+was recorded on 2026-11-21 from commit `a69b6cd`.
 
 | Criteria | Status | Evidence |
 |---|---|---|
 | M0-AC-01 … M0-AC-21 | PASS | CI run `44916170567`; DECISIONS.md statuses (AC-01); README compiler table and spec §14 (AC-19); tolerance comments in `libs/math/tests` (AC-17) |
 | M0-AC-22 — automatic part | PASS | `benchmarks-smoke` job: `benchmarks.smoke` and `benchmarks.metadata` pass; every other job builds without Google Benchmark |
-| M0-AC-22 — manual benchmark baseline | **PARTIAL** | Only a smoke-run JSON exists (2 repetitions instead of ≥ 5, commit metadata `unknown`, not committed, `benchmarks/results/` absent); it does not meet §9.8 and is not a baseline |
-| **M0-AC-22 overall** | **PARTIAL** | Closed when a baseline meeting §9.8 is recorded in `benchmarks/results/` |
+| M0-AC-22 — manual benchmark baseline | PASS | [`benchmarks/results/2026-11-21_m0_msvc-19.51_win-x64.json`](../benchmarks/results/2026-11-21_m0_msvc-19.51_win-x64.json) with [environment notes](../benchmarks/results/2026-11-21_m0_msvc-19.51_win-x64.md): commit `a69b6cd` (clean tree), preset `bench` (RelWithDebInfo, assert level 0), MSVC 19.51, 9 benchmarks × 5 repetitions with mean/median/stddev/p95; validated with `tools/check_benchmark_json.py` plus a commit/dirty/repetition check. Baseline only, not a target. (Before 2026-11-21 this item was PARTIAL: only a smoke-run JSON existed.) |
+| **M0-AC-22 overall** | PASS | Automatic and manual parts pass |
 
 ---
 

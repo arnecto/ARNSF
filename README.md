@@ -1,10 +1,10 @@
 # ARNSF — ARN Simulation Framework
 
-> **Status: pre-alpha. Milestone M0 (foundation + math core) is implemented** and
-> the required GitHub Actions matrix passes; one manual acceptance item (the
-> benchmark baseline, M0-AC-22) is still open, so M0 is not yet complete. Master
-> Roadmap stages 1 (Foundation) and 2 (Math Core) are in progress — see
-> [docs/ROADMAP.md](docs/ROADMAP.md). The repository contains the specification,
+> **Status: pre-alpha. Milestone M0 (foundation + math core) is complete**: all 22
+> acceptance criteria pass, including the recorded benchmark baseline. Master
+> Roadmap stage 1 (Foundation) meets every item and awaits owner confirmation;
+> stage 2 (Math Core) is in progress — see [docs/ROADMAP.md](docs/ROADMAP.md).
+> The repository contains the specification,
 > `arnsf::core`, `arnsf::math` (M0 subset) and their tests. There is no physics
 > code. Nothing here is a claim about achieved performance or accuracy.
 
