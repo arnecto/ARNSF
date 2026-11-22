@@ -1,6 +1,6 @@
 # ARNSF Roadmap
 
-Version 0.7 — 2026-11-21 (stage 1 Foundation recorded as COMPLETE).
+Version 0.15 — 2026-11-22 (geometry decisions G-7, G-8, G-9 and G-11 approved — not implemented, ADR-029/030/031/032/033; G-1 … G-6 and G-13 approved 2026-11-21, ADR-026/027/028).
 
 Phases are ordered by dependency, not by calendar. Each phase has **exit
 criteria** that are checkable; a phase is done when they pass, not when a date
@@ -163,7 +163,7 @@ artifacts not required (D4).
 | Quaternion | COMPLETE | `quaternion.hpp`, `test_quaternion.cpp`; M0-AC-16, -17 |
 | Transform | COMPLETE | `transform.hpp`, `test_transform.cpp`; M0-AC-16, -17 |
 | Coordinate systems | **PARTIAL** | Frames, notation and composition (spec §8.1–8.2) implemented and covered by the five convention tests. Euler-angle conversions with named conventions (Phase 1 remainder) not implemented |
-| Geometric operations | **PARTIAL** (scope per D3, D5) | Algebraic operations exist (dot, cross, rotate, apply, compose, inverse). The stage 2 general-purpose geometry of D3 and D5 (primitives including sphere, box and capsule; distances, projections, closest points, basic intersections) is not specified in detail or implemented. Mass properties belong to stage 3, collision-specific geometry to stage 4 |
+| Geometric operations | **PARTIAL** (scope per D3, D5) | Algebraic operations exist (dot, cross, rotate, apply, compose, inverse). The stage 2 general-purpose geometry of D3 and D5 (primitives including sphere, box and capsule; distances, projections, closest points, containment, basic intersections) is drafted in spec §8.5 — decisions G-1 … G-6 (ADR-026, ADR-028) and G-13 (ADR-027) approved; G-7 (numerical accuracy, ADR-029) **APPROVED — NOT IMPLEMENTED**; G-9 (module form: hybrid static library, ADR-030, clarified by ADR-031) approved; G-11 (public API shape, ADR-032) approved; G-8 (boundary inclusion: closed sets, ADR-033) approved; G-10, G-12 open (O-15) — and not implemented; no G-7 regression test has been executed. Mass properties belong to stage 3, collision-specific geometry to stage 4 |
 | Numerical accuracy | **PARTIAL** | Rules of spec §8.4 (no global epsilon, scaled normalization, relative condition limit, justified tolerances) implemented and tested for the M0 types; still needed for Vector2, Vector4, Matrix4 |
 | Tests of math operations | **PARTIAL** | Unit, property and convention tests pass in CI for the M0 types; tests for the remaining types are missing |
 
@@ -171,10 +171,20 @@ artifacts not required (D4).
 1. `Vector2`, `Vector4`, `Matrix4` with the conventions, comparison and
    threshold rules of spec §8.2/§8.4, with unit and property tests.
 2. Euler-angle conversions with named conventions (Phase 1 remainder).
-3. General-purpose geometry per D3 and D5: first specify the primitive types
-   (including sphere, box and capsule) and their conventions in spec §8.5,
-   then implement them with distances, projections, closest points and basic
-   intersections, with unit and property tests.
+3. General-purpose geometry per D3 and D5: the specification is drafted in
+   spec §8.5; G-1 … G-6 (ADR-026, ADR-028) and G-13 (ADR-027) are approved;
+   G-7 (ADR-029) is **APPROVED — NOT IMPLEMENTED** (spec §8.5.6); G-9
+   (ADR-030) is approved: `arnsf_geometry` will be a hybrid static library
+   (spec §8.5.2), not yet created; G-11 (ADR-032) is approved: free function
+   templates for every operation (spec §8.5.5). Geometry implementation has
+   not started. G-8 (ADR-033) is approved: closed sets, G-7 unchanged, `contains`
+   numerically UNVERIFIED (spec §8.5.5.3). Owner decisions on G-10 and G-12
+   (O-15) come first, then
+   implementation with the tests of spec §8.5.7, including test FP2 in a
+   dedicated, isolated contraction-enabled test build of ARNSF (a testing
+   exception; the production configuration keeps contraction disabled,
+   ADR-015; ADR-031). Geometry templates support `float` and `double` only
+   (spec §8.5.2, ADR-031).
 4. Micro-benchmark baselines for the new types (Phase 1 exit criterion).
 5. Full CI run on the final commit, then record stage 2 here.
 
@@ -300,11 +310,18 @@ was recorded on 2026-11-21 from commit `a69b6cd`.
 Scope:
 - `math`: `Vector2`, `Vector4`, `Matrix4`, Euler-angle conversions with named
   conventions.
-- `geometry` (stage 2 part, owner decisions D3 and D5): primitives for
-  points, directions, lines, rays, segments, planes and triangles, and sphere,
-  box and capsule as general primitives (all specified in spec §8.5 first);
-  distances and projections; closest points; basic intersections (ray/segment/
-  line vs. plane and triangle). Ownership boundaries per ARCHITECTURE §2.
+- `geometry` (stage 2 part, owner decisions D3 and D5; specification draft
+  in spec §8.5 — G-1 … G-6 and G-13 approved (ADR-026, ADR-027, ADR-028),
+  G-7 and G-9 approved — not implemented (ADR-029, ADR-030, ADR-031; hybrid static
+  library `arnsf_geometry`), G-11 approved — not implemented (ADR-032;
+  free function templates), G-8 approved — not implemented (ADR-033; closed
+  sets), G-10, G-12 pending (O-15)):
+  primitives for points,
+  directions, lines, rays, segments, planes and triangles, and sphere, box and
+  capsule as general primitives; distances and signed distances, projections,
+  closest points, point containment for sphere/box/capsule, basic
+  intersections (line/ray/segment vs. plane and triangle, plane vs. plane),
+  rigid transformation of primitives. Ownership boundaries per ARCHITECTURE §2.
 - Not in this phase: mass properties (stage 3 → Phase 2); bounding volumes,
   collision-specific shape representation and operations, support functions
   and ray/shape casts (stage 4 → Phase 3).

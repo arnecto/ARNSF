@@ -1,6 +1,6 @@
 # ARNSF Technical Specification
 
-Version 0.2 (post-audit) — 2026-11-21; ADR statuses updated 2026-11-21. Status: **specification draft.** The
+Version 0.2 (post-audit) — 2026-11-21; ADR statuses updated 2026-11-21 and 2026-11-22 (G-7, ADR-029). Status: **specification draft.** The
 approval status of each decision is recorded in [DECISIONS.md](DECISIONS.md)
 and is authoritative. Stage scope and order: [MASTER_ROADMAP.md](MASTER_ROADMAP.md);
 technical phases, acceptance criteria and status: [ROADMAP.md](ROADMAP.md).
@@ -581,28 +581,1321 @@ C++26).
 4. `inverse(T_AB) * T_AB` ≈ identity.
 5. `q ⊗ conj(q)` = identity for unit `q`; `sameRotation(q, −q, 0)` is true.
 
-### 8.5 `geometry` module (staged: Phase 1 and Phase 3, see below)
+### 8.5 `geometry` module — general-purpose geometry
 
-Single shapes and **pairwise** shape algorithms: shape definitions (sphere,
-capsule, box, convex hull, static triangle mesh), local AABBs, support
-functions, closest points, GJK distance, EPA/SAT penetration, ray/shape casts
-against one shape, mass properties for a given density. Mesh mass properties
-use the divergence-theorem formulation for closed meshes; open meshes are
-rejected.
+> **Status: DRAFT, partly approved (2026-11-21, 2026-11-22).** This section
+> specifies the stage 2 (Math Core) part of the `geometry` module. Design
+> choices are marked **[G-n]** and collected in §8.5.9: G-1 … G-5 (ADR-026),
+> G-6 (ADR-028), G-7 (ADR-029), G-8 (ADR-033), G-9 (ADR-030, ADR-031),
+> G-11 (ADR-032) and G-13 (ADR-027) are **approved** by the owner; G-10 and
+> G-12 are still **open**.
+> Nothing here is implemented yet: approval of a specification is not
+> implementation or verification.
 
-**Staging (owner decision D3, 2026-11-21; [ROADMAP.md](ROADMAP.md)).**
-General-purpose geometry — primitives for points, directions, lines, rays,
-segments, planes and triangles; distances, projections, closest points and
-basic intersections — is delivered in Master Roadmap stage 2 (technical
-Phase 1). Sphere, box and capsule are stage 2 general primitives
-(representation and basic geometric operations); their mass properties (mass,
-center of mass, inertia tensor) are delivered in stage 3 (Phase 2); their use
-as collision shapes — collision-specific representation and operations — and
-bounding volumes, support functions, GJK/EPA/SAT and ray/shape casts are
-delivered in stage 4 (Phase 3) (owner decision D5, resolves O-13). Each
-primitive type is defined once and reused by later stages. The stage 2
-primitive types and their conventions must be specified in this section before
-implementation.
+#### 8.5.1 Scope and staging
+
+The `geometry` module (ARCHITECTURE §2) eventually holds single shapes and
+pairwise shape algorithms. Its content is delivered in three Master Roadmap
+stages (owner decisions D3 and D5, [ROADMAP.md](ROADMAP.md)). A stage decides
+*when* a capability is delivered; the architecture decides *which module* holds
+it. Each geometric type is defined once and reused by later stages.
+
+| Stage | Content of the `geometry` module | Section |
+|---|---|---|
+| **2 — Math Core** (Phase 1) | General-purpose primitives (§8.5.4) and their mathematical operations (§8.5.5): distances, projections, closest points, containment, basic intersections with planes and triangles, rigid transformation of primitives | This section |
+| 3 — Physics & Dynamics (Phase 2) | Mass properties of the stage 2 sphere, box and capsule: mass, center of mass, inertia tensor for a given density | §8.5.8 |
+| 4 — Collision System (Phase 3) | Bounding volumes (AABB, bounding sphere), collision-specific representation and use of sphere/box/capsule, convex hull and triangle-mesh collision shapes, support functions, GJK/EPA/SAT, ray/shape casts, overlap tests between shapes | §8.5.8, §8.7 |
+
+Stage 2 contains **no** collision world, broad or narrow phase, contact
+generation, collision response, bounding-volume hierarchy, mass or inertia.
+Stage 2 APIs must not carry stage 3 or stage 4 data (no density, mass, margin,
+material, feature ids or contact data).
+
+#### 8.5.2 Module form
+
+- Namespace `arnsf::geometry`; CMake target `arnsf_geometry`, alias
+  `arnsf::geometry`; headers `<arnsf/geometry/<file>.hpp>` (ADR-002, ADR-003).
+- Allowed dependencies: `math`, `core` (ARCHITECTURE §3). No third-party
+  dependency (ADR-013).
+- **Module form [G-9, approved; [ADR-030](DECISIONS.md#adr-030--geometry-module-form-hybrid-static-library)].**
+  `arnsf_geometry` is a **static library** (ADR-018) with public headers and
+  compiled sources. It is not implemented yet.
+  - *Public headers* (`include/arnsf/geometry/`) contain: class templates and
+    their data layouts; trivial accessors and default states; tolerance types;
+    result tags, payloads and variant aliases; declarations of the numerical
+    procedures; and the floating-point model guards required by G-7
+    (§8.5.6.1).
+  - *Compiled sources* (`src/`) contain every procedure governed by G-7
+    (§8.5.6) and all associated numerical calculations — scaling, degeneracy
+    checks, distances, parallelism, in-plane tests, intersections and
+    certificates — and the computation of the private `Plane` factor `k̂`.
+    Public headers contain no definition of these procedures.
+  - *Numerical procedures not governed by G-7* (ADR-031) may be implemented either in
+    public headers or in compiled sources. Their placement is decided per
+    procedure, when it is implemented, from API requirements, performance,
+    implementation dependencies and template-instantiation requirements.
+    There is no blanket rule that every numerical procedure is compiled, and
+    G-9 decides the placement of no individual operation (for example
+    `closestPoint` or `transformed`); the API shape remains with G-11.
+  - *Scalar types (ADR-031):* **every public geometry template** supports `float` and
+    `double` only; any other scalar type is rejected at compile time with a
+    `static_assert` (consistent with FA1, §8.5.6.1), so no geometry type is
+    partially supported. All G-7 numerical procedures are **explicitly
+    instantiated for `float` and `double`**. This restriction applies to
+    `arnsf::geometry` only; the `arnsf::math` templates keep their broader
+    `std::floating_point` support (§8.3, §8.4).
+  - *`k̂`:* computed by a **single out-of-line function** in the compiled
+    sources, used by every `Plane` factory, and stored as a private member.
+    The function may be marked non-inlinable if implementation-level
+    verification justifies it; other numerical procedures are not required to
+    be non-inlinable.
+  - *Floating-point flags:* the compiled sources are built with ARNSF's
+    floating-point compiler flags (§10.9, `arnsf_apply_build_flags`). This
+    makes the G-7 computations use ARNSF's compiled implementation; it does
+    **not** strengthen any G-7 guarantee. Bit-identity of `k̂` and of `Plane`
+    `operator==` across call sites remains CONDITIONAL on uniform contraction
+    (§8.5.6.11), and no bit-identity across compilers or platforms is
+    guaranteed (ADR-015: D3 is not a goal).
+  - *IPO/LTO:* geometry builds currently use no interprocedural or link-time
+    optimization. Enabling it in the future requires a separate verification
+    of the floating-point guarantees of §8.5.6.
+  - *Test FP2 (ADR-031):* the G-7 bounds must also be tested with floating-point
+    contraction enabled (§8.5.7). **Production configuration:** contraction
+    stays disabled as required by ADR-015, and ARNSF's normal compiler flags
+    are unchanged. **FP2 test configuration:** a dedicated, isolated test build
+    of ARNSF itself may enable contraction; this is a narrowly scoped testing
+    exception to verify the G-7 bounds under contraction, and it must not
+    alter the production configuration or weaken production guarantees. Not
+    implemented yet; its exact configuration is reviewed when it is
+    implemented.
+  - *Not decided by G-9:* API shape (G-11), boundary inclusion (G-8),
+    parallel segment pairs (G-10), surface variants and measures (G-12);
+    shared libraries (ADR-018); C++20 modules (ADR-005).
+- Types are templates with `f`/`d` aliases (`Planef`, `Planed`, …), like the
+  math types (§8.3), but restricted to `float` and `double` by the scalar-type
+  rule above.
+
+#### 8.5.3 Common conventions
+
+These follow existing ARNSF conventions. The one deliberate refinement —
+primitives with invariants guarantee them by construction — comes from the
+approved decisions G-2 (ADR-026) and G-13 (ADR-027).
+
+- **Frames and units.** A primitive's coordinates are expressed in one frame,
+  named by the caller (§8.2); lengths in metres, angles in radians (§8.1). A
+  primitive carries no frame identifier. Rigid transformation of primitives:
+  §8.5.5.6.
+- **Points and directions [G-1, approved].** Points and free vectors are both
+  `math::Vector3<T>`; their role is given by the parameter name and contract,
+  exactly as `Transform::apply` (points) and `Transform::rotate` (directions) do
+  today. A *direction* is a unit `Vector3` (`|‖d‖² − 1| ≤ √ε`, the `isUnit`
+  rule of §8.4 applied to vectors). There are no separate `Point3` or
+  `Direction3` wrapper types.
+- **Value semantics.** All primitives are trivially copyable, standard-layout
+  value types without allocation, virtual functions or handles (ADR-008 applies
+  to simulation objects, not to math values).
+- **Construction and invariants.** Two existing math precedents apply:
+  - *Validated, non-aggregate types* — like `Matrix3` (§8.4): private data
+    members, read-only accessors, no public setters, named factories that
+    return `std::optional`, and a valid default state. Invariants are
+    guaranteed by construction; no invalid instance can be created through the
+    public API. **`Line`, `Ray` [G-2, approved], `Plane`, `Sphere`, `Box` and
+    `Capsule` [G-13, approved] use this form.**
+  - *Aggregates with public members* — like `Vector3` and `Transform`:
+    **`Segment` and `Triangle`** (whose only invariant is finiteness) use this
+    form; for them finiteness is a precondition of the operations, checkable
+    with `isValid`.
+- **No silent normalization [G-2, G-13].** No factory normalizes an input
+  vector unless its name says so (`tryNormalizing…`). A factory that takes a
+  direction or normal without "Normalizing" in its name validates that the
+  vector is already unit length with the `isUnit` rule of §8.4
+  (`|‖v‖² − 1| ≤ √ε`) and fails otherwise. Factories that derive a direction
+  or normal from points (`tryFromPoints`) normalize the derived vector, which is
+  part of their documented definition, not a hidden change of an input.
+- **Equality.** `operator==` is exact member-wise IEEE equality
+  (representation equality), as for the math types. Geometric equivalence (for
+  example two representations of the same plane) is not provided in stage 2.
+- **Contracts (§6.3, §6.4).** Functions with preconditions are not `noexcept`
+  and check them with assertions: cheap checks with `ARNSF_ASSERT`; invariant
+  checks that cost noticeable work on hot query paths (unit directions,
+  finiteness of all inputs) with `ARNSF_ASSERT_EXPENSIVE`, as `rotate()` does
+  for unit quaternions. Functions without preconditions are `noexcept`.
+- **Results.** Queries return values or small result structs. Three kinds of
+  "no value" are kept apart:
+  - *Construction or validation failure* (invalid input to a factory, a `try`
+    operation that is numerically impossible such as `tryNormal` of a
+    degenerate triangle): `std::optional` — the existing convention.
+  - *Geometric outcomes of an intersection* (no intersection, a point, a line,
+    containment, coincidence): a **typed, operation-specific
+    `std::variant`** listing only the outcomes possible for that pair of
+    primitives (§8.5.5.4) **[G-6, approved]**.
+  - Never an `Error`/`Result<T>`, which is reserved for recoverable errors at
+    API boundaries (§6.2), and never an exception.
+- **No global epsilon (ADR-010).** Every tolerance belongs to one of three
+  separate classes (angular, degeneracy, distance), each caller-supplied with
+  default 0; the implementation adds only the rounding allowances derived for
+  each criterion (§8.5.6, **[G-7, approved; ADR-029]**). `√ε` appears only
+  through the `isUnit` rule.
+
+#### 8.5.4 Primitive types
+
+All members are expressed in the caller's frame. "Valid" means the
+invariants below hold. `Line`, `Ray`, `Plane`, `Sphere`, `Box` and `Capsule`
+are always valid by construction (G-2, G-13). For the aggregates `Segment` and
+`Triangle`, finiteness is a precondition of the operations and can be checked
+with `isValid(primitive)` (wide contract, `noexcept`).
+
+| Type | Members (in order) | Meaning | Invariants (valid state) | Degenerate but valid | Factories |
+|---|---|---|---|---|---|
+| Point | `math::Vector3<T>` | A position | Finite | — | — |
+| Direction | `math::Vector3<T>` | A unit free vector | Finite, unit length (`√ε` rule) | — | `math::tryNormalize` |
+| `Line<T>` | private; accessors `origin()`, `direction()` | Infinite line `{origin + t·direction : t ∈ ℝ}` | Finite; `direction` unit — **guaranteed by construction [G-2]** | — | See "Line and Ray construction" below |
+| `Ray<T>` | private; accessors `origin()`, `direction()` | Half-line `{origin + t·direction : t ≥ 0}`; the origin belongs to the ray | Finite; `direction` unit — **guaranteed by construction [G-2]** | — | As `Line` |
+| `Segment<T>` | `start`, `end` | Closed segment `{start + t·(end − start) : t ∈ [0, 1]}`; both endpoints belong to it | Finite | `start == end` (a point) | — |
+| `Plane<T>` | private; accessors `normal()`, `distance()`; plus a private derived factor `k̂ = 1/‖normal‖` computed from the stored normal by every factory (no accessor, no normalization) **[G-7, ADR-029]** | Hessian normal form `{x : dot(normal, x) = distance}`; `distance` is the signed distance of the plane from the frame origin along `normal`. Positive side: the half-space `normal` points into | Finite unit `normal` (`isUnit` rule); finite `distance` — **guaranteed by construction [G-13]** | — | See "Plane, Sphere, Box and Capsule construction" below |
+| `Triangle<T>` | `a`, `b`, `c` | Closed triangle (interior and edges) with vertices in this order. Its normal is `normalize((b − a) × (c − a))`: the vertices are counter-clockwise when viewed from the side the normal points to (right-hand rule, §8.1) | Finite | Collinear or coincident vertices (zero area) — see §8.5.6 | — |
+| `Sphere<T>` | private; accessors `center()`, `radius()` | Closed solid ball `{x : ‖x − center‖ ≤ radius}` | Finite `center`; finite `radius ≥ 0` — **guaranteed by construction [G-13]** | `radius == 0` (a point) **[G-5, approved]** | See below |
+| `Box<T>` | private; accessors `pose()`, `halfExtents()` | Closed solid **oriented** box (OBB) **[G-3, approved]**. `pose` (`math::Transform<T>`, box-to-reference frame `T_RB`, §8.2) places the box center at `pose.translation` with edges along the rotated axes; in the box frame the box is `{q : abs(q_i) ≤ halfExtents_i}` | Valid `pose`: finite translation and a finite unit rotation quaternion (`isUnit` rule); every `halfExtents_i` finite and `≥ 0` — **guaranteed by construction [G-13]** | One, two or three zero extents (a rectangle, segment or point) **[G-5, approved]** | See below |
+| `Capsule<T>` | private; accessors `segment()`, `radius()` | Closed solid set of points within `radius` of `segment` (a sphere-swept segment) **[G-4, approved]**. No other endpoint or orientation state: axis, length and end caps are derived from `segment` | Valid `segment` (finite endpoints); finite `radius ≥ 0` — **guaranteed by construction [G-13]** | `segment.start == segment.end` (a sphere); `radius == 0` (its central segment); both (a point) **[G-5, approved]** | See below |
+
+An axis-aligned box is a `Box` whose `pose.rotation` is the identity. No
+separate general-purpose axis-aligned box (AABB) type is defined in stage 2:
+axis-aligned bounding volumes and other collision-specific bounds are stage 4
+representations **[G-3, approved]**. Negative radii or half-extents are invalid
+**[G-5, approved]**.
+
+**Closed sets [G-8, approved; ADR-033].** Every stage 2 primitive denotes a
+closed set: the origin of a ray, both endpoints of a segment, the edges and
+vertices of a triangle and the surface of a sphere, box or capsule belong to
+it. Degenerate shapes of G-5 are closed lower-dimensional sets without
+interior. Boundary contact counts as intersection and is reported through the
+result alternatives already defined by G-6 and G-7 (§8.5.5.4); G-8 adds no
+alternative, no three-way (inside/on/outside) classification and no tolerance.
+How computed values are compared with zero is specified by G-7 (§8.5.6) and is
+not changed by G-8.
+
+**Line and Ray construction [G-2, approved].** Construction never normalizes
+silently; normalization is visible in the factory name and reported through
+`std::optional` (the `tryNormalize` convention of §8.4):
+
+| Factory | Behaviour |
+|---|---|
+| `Line<T>::tryNormalizing(origin, direction)` | Returns `nullopt` if `origin` is non-finite or `direction` is zero or non-finite; otherwise a line through `origin` with `direction` explicitly normalized (scaled computation of `tryNormalize`, so tiny or huge finite directions work) |
+| `Line<T>::tryNormalizing(origin, direction, minLength)` | Also `nullopt` if `length(direction) < minLength` (absolute, caller-chosen, as `tryNormalize(v, minLength)`) |
+| `Line<T>::tryFromPoints(a, b)` | Line through `a` and `b`, direction `b − a` normalized explicitly; `nullopt` if `a == b` or any input is non-finite |
+| `Ray<T>::tryNormalizing(origin, direction [, minLength])`, `Ray<T>::tryFromPoints(origin, through)` | Same rules; the ray starts at `origin` / passes through `through` |
+| Default constructor | The valid line/ray through the frame origin along +X (`origin = 0`, `direction = unitX`) |
+
+`Line` and `Ray` have no setters and no public members: a new value is created
+through a factory. They stay trivially copyable and standard-layout (all
+members private), and `operator==` compares the stored members exactly. This
+is the smallest change that makes invalid instances impossible while keeping
+the value semantics of §8.4; the `Matrix3` precedent shows the form is already
+used in `arnsf::math`.
+
+**Plane, Sphere, Box and Capsule construction [G-13, approved].** All
+factories return `std::optional` and fail (`nullopt`) on any non-finite input
+and on any violated invariant; none normalizes silently:
+
+| Factory | Behaviour |
+|---|---|
+| `Plane<T>::tryFromPointNormal(point, normal)` | Validates that `normal` is already unit length (`isUnit` rule) — it does **not** normalize; `distance = dot(normal, point)` must be finite |
+| `Plane<T>::tryNormalizingFromPointNormal(point, normal [, minLength])` | Explicitly normalizes `normal` (scaled `tryNormalize` computation; optional absolute `minLength`); `nullopt` if it is zero or non-finite |
+| `Plane<T>::tryFromNormalDistance(normal, distance)` | Validates a unit `normal` (no normalization) and a finite `distance` |
+| `Plane<T>::tryFromPoints(a, b, c)` | Normal derived by the right-hand rule `(b − a) × (c − a)` and normalized as part of that definition (`tryNormal`); `nullopt` ⇔ the points are degenerate by the DEG procedure or the distance is not finite (§8.5.6.6, **[G-7, ADR-029]**; degeneracy tolerance default 0) |
+| `Sphere<T>::tryFromCenterRadius(center, radius)` | Finite `center`, finite `radius ≥ 0` |
+| `Box<T>::tryFromPoseHalfExtents(pose, halfExtents)` | Finite `pose.translation`; finite unit `pose.rotation` (`isUnit` rule, validated, not normalized); every half-extent finite and `≥ 0` |
+| `Capsule<T>::tryFromSegmentRadius(segment, radius)` | Finite `segment` endpoints; finite `radius ≥ 0` |
+| Default constructors | `Plane`: normal `+Z`, distance 0 (the plane `z = 0`). `Sphere`: center at the origin, radius 0. `Box`: identity pose, zero half-extents. `Capsule`: zero-length segment at the origin, radius 0. All are valid states (the zero-size defaults are valid degenerate forms under G-5) |
+
+No other normalizing factory is defined; a quaternion for `Box` is never
+renormalized implicitly. Like `Line` and `Ray`, these types have private
+members, read-only accessors and no setters, remain trivially copyable and
+standard-layout, and compare members exactly with `operator==`. Operations that
+produce new instances (for example `transformed`, §8.5.5.6) preserve the
+invariants: rigid transformation keeps unit vectors and quaternions unit up to
+rounding, which stays within the `isUnit` tolerance.
+
+**Degenerate dimensions: operation-specific behaviour [G-5, approved].** Zero
+radius and zero half-extents are valid; every stage 2 operation is specified
+for them as follows. Later stages specify their own behaviour (for example mass
+properties of zero-volume shapes in stage 3).
+
+| Operation | Sphere, `radius == 0` (point) | Box with zero half-extents (rectangle, segment or point) | Capsule, `radius == 0` (segment) or zero-length segment (sphere) |
+|---|---|---|---|
+| `closestPoint` | The center | Defined: clamping to `±0` along degenerate axes | Defined: closest point of the central segment, or of the sphere |
+| `distance` | Distance to the center | Distance to the lower-dimensional box | Distance to the segment, or to the sphere |
+| `signedDistance` | Equals `distance` (never negative: no interior) | Never negative (no interior when any half-extent is zero) | `radius == 0`: equals `distance`; zero-length segment: sphere signed distance |
+| `contains(p)` (exact) | True only for the center itself | True only for points exactly on the lower-dimensional box | True only for points exactly on the segment (when `radius == 0`) |
+| `contains(p, tolerance)` | Defined (`distance ≤ tolerance`); the practical form for degenerate shapes | Defined | Defined |
+| `transformed` | Defined | Defined | Defined |
+| `isValid` | True | True | True |
+
+Exact containment in a zero-volume shape is mathematically correct but
+numerically fragile; callers should use the tolerance overload for degenerate
+shapes. No stage 2 operation divides by a radius or half-extent.
+
+#### 8.5.5 Operations (stage 2)
+
+Conventions for this subsection: `p` is a point; *parameter* `t` locates a
+point on a line, ray or segment as in §8.5.4. Every operation has the
+precondition "all inputs valid" (§8.5.4), checked with
+`ARNSF_ASSERT_EXPENSIVE` unless stated otherwise. Argument order follows the
+API shape below **[G-11]**.
+
+The numerical procedures, tolerances, certificates and uncertainty bands of
+the operations below are specified in §8.5.6 **[G-7, approved; ADR-029]**.
+This subsection lists the operations and their results; where the two differ
+in detail, §8.5.6 is authoritative.
+
+**API shape [G-11, approved; [ADR-032](DECISIONS.md#adr-032--geometry-public-api-shape-g-11)].**
+Not implemented yet.
+
+- **Free functions.** Every geometry operation is a free function template in
+  `arnsf::geometry`. Factories remain static member functions and accessors
+  remain member functions (G-2, G-13); no geometry operation is a member
+  function.
+- **Scalar type.** Function templates support `float` and `double`; the
+  scalar type is deduced from the arguments (ADR-031). G-7-governed
+  procedures follow the compiled-source and explicit-instantiation
+  architecture of ADR-030 and ADR-031.
+- **Argument order.**
+  - Point queries: (primitive, point).
+  - Pair operations: the primitive whose parameter the result reports comes
+    first, following the order of §8.5.4: line, ray, segment, plane,
+    triangle.
+  - Same-type pairs keep the caller's argument order; the payload's "first"
+    and "second" fields (for example `pointOnFirst`, `pointOnSecond`) refer to
+    argument positions.
+  - `transformed(T_AB, primitive)` takes the transform first (§8.2).
+  - There are no reversed-order overloads.
+- **Tolerances.** Tolerance parameters come last. Every intersection
+  operation has a separate overload taking `IntersectionTolerances<T>` (G-7);
+  other operations take their trailing tolerance parameters as specified in
+  this subsection.
+- **Naming.** Every function that returns `std::optional` is named `try…`;
+  predicates are named `is…`; `transformed` and `flipped` keep their names.
+  The `try` rule is a naming convention, not permission to introduce new
+  operations that return `std::optional`. Accordingly the function
+  `barycentric` is named **`tryBarycentric`** (a rename only: its return type
+  and the G-7 mathematics are unchanged). The line-pair closest-points
+  operation is named `tryClosestPoints` only if it returns `std::optional`;
+  its return type and parallel-pair semantics remain undecided (G-10 or a
+  separate owner decision). Struct fields named `barycentric` are unchanged.
+- **Internal access to private state.** Compiled procedures read private state
+  that has no public accessor (such as the `Plane` factor `k̂`) only through
+  `detail::PlaneAccess`. The public `Plane` header contains only a forward
+  declaration of `detail::PlaneAccess` and a friend declaration; its
+  definition exists only in a private header under `libs/geometry/src/`. It
+  provides read-only access to the private state that compiled procedures
+  need; it exposes no mutation, no construction and no public accessor, does
+  not bypass validated construction (G-13), and is an internal implementation
+  mechanism, not supported public API.
+- **Not decided by G-11:** boundary inclusion (G-8), parallel segment-pair and
+  line-pair behaviour (G-10), surface variants and measures (G-12).
+
+##### 8.5.5.1 Projection and closest point to a point
+
+| Operation | Output | Behaviour and edge cases |
+|---|---|---|
+| `closestPoint(Line, p)` | `{point, t}` | Orthogonal projection; `t = dot(p − origin, direction)` (unit direction) |
+| `closestPoint(Ray, p)` | `{point, t}` | As `Line`, with `t` clamped to `t ≥ 0` |
+| `closestPoint(Segment, p)` | `{point, t}` | Projection clamped to `[0, 1]`. Degenerate segment: `t = 0`, point = `start`. No division by a near-zero length: the clamped formula is used, so near-degenerate segments give a finite result |
+| `closestPoint(Plane, p)` | point | The Euclidean projection `p − h_E(p)·normal/‖normal‖`, computed in scaled units and returned in world units (§8.5.6.5); it does not assume an exactly unit normal |
+| `closestPoint(Triangle, p)` | `{point, barycentric}` | Region-based method (vertex, edge, face regions; no plane normal needed), so degenerate and nearly degenerate triangles return the closest point of their edges/vertices (tie order ab, bc, ca). Barycentric coordinates `(u, v, w)` with `u + v + w = 1` locate the result. Numerical accuracy and representable range: **UNVERIFIED** (§8.5.6.12); no accuracy guarantee is given |
+| `closestPoint(Sphere, p)` | point | Closest point of the **solid**: `p` itself if inside; otherwise on the surface toward `p` |
+| `closestPoint(Box, p)` | point | `p` transformed into the box frame, each coordinate clamped to `±halfExtents_i`, transformed back. Inside points map to themselves |
+| `closestPoint(Capsule, p)` | point | Closest point of the solid: from the segment's closest point, move toward `p` by `radius` if `p` is outside |
+
+Sphere/box/capsule `closestPoint` refers to the solid; a surface-only variant is
+not part of stage 2 **[G-12]**.
+
+##### 8.5.5.2 Distances
+
+| Operation | Output | Behaviour |
+|---|---|---|
+| `distance(Line \| Ray \| Segment \| Triangle, p)` | `T ≥ 0` | `‖p − closestPoint‖` |
+| `signedDistance(Plane, p)` | `T` | Euclidean signed distance `h_E(p) = (dot(normal, p) − distance)/‖normal‖`, positive on the normal side, zero on the plane; computed with the cached factor `k̂` in scaled units and returned in world units, with the error bound of §8.5.6.5 |
+| `distance(Plane, p)` | `T ≥ 0` | `abs(signedDistance)` |
+| `signedDistance(Sphere \| Box \| Capsule, p)` | `T` | Negative inside, zero on the surface, positive outside (exact Euclidean signed distance) |
+| `distance(Sphere \| Box \| Capsule, p)` | `T ≥ 0` | Distance to the solid: `max(signedDistance, 0)` |
+| `closestPoints(Segment, Segment)` | `{pointOnFirst, pointOnSecond, s, t}` | Clamped closest-point pair. Segments classified parallel by test D2 of §8.5.6.5 have no unique pair: the result is deterministic — `s` is chosen first as the clamped projection of the second segment's `start` onto the first, then `t` from `s` **[G-10, open]**. Degenerate segments reduce to point–segment |
+| `closestPoints(Line, Line)` (draft) | `std::optional<{pointOnFirst, pointOnSecond, s, t}>` (draft) | Draft: `nullopt` for lines classified parallel by test D1 of §8.5.6.5 (every point has a partner at the same distance); `distance(Line, Line)` is still defined for them. **Undecided:** the return type and parallel-pair semantics (G-10 or a separate owner decision); if the operation returns `std::optional`, it is named `tryClosestPoints` (G-11) |
+| `distance(Segment, Segment)`, `distance(Line, Line)` | `T ≥ 0` | Distance of the pair above (defined also when parallel) |
+
+##### 8.5.5.3 Containment
+
+| Operation | Output | Mathematical contract | Implementation |
+|---|---|---|---|
+| `contains(Sphere \| Box \| Capsule, p)` | `bool` | True if and only if `p` belongs to the closed set of §8.5.4; points on the surface are contained | Evaluates the defining inequality on floating-point values with zero tolerance (in a form that avoids square roots where practical). Zero tolerance does not mean exact arithmetic |
+| `contains(Sphere \| Box \| Capsule, p, tolerance)` | `bool` | True if and only if the mathematical signed distance of `p` is `≤ tolerance` (inclusive). `tolerance` is absolute, in length units, chosen by the caller; a negative `tolerance` is permitted and shrinks the set | Evaluates with floating-point values |
+
+**[G-8, approved; ADR-033].** Numerical status of `contains` — UNVERIFIED. The
+mathematical contract above is the definition of `contains`; it is not
+weakened or made approximate by the following. How closely the floating-point
+result follows that contract has not been analysed: for points near the
+boundary, for degenerate shapes (G-5) and for extreme magnitudes the computed
+result may differ from the mathematical one, and no bound on that difference
+is given. `contains` is not a procedure of §8.5.6: none of the G-7
+certificates, uncertainty bands, rounding allowances or tolerance classes
+applies to it, and no G-7 guarantee may be inferred for it.
+
+Containment for lines, rays, segments, planes and triangles is "distance ≤
+caller tolerance" (inclusive); no dedicated `contains` predicate is provided
+for these measure-zero sets **[G-8, approved; ADR-033]**.
+
+##### 8.5.5.4 Intersections with planes and triangles
+
+**Typed result model [G-6, approved; ADR-028; result lists amended by G-7, ADR-029].**
+Each intersection operation returns its own `std::variant` alias whose
+alternatives are exactly the outcomes possible for that pair of primitives.
+There is no universal result structure with optional fields, and an
+intersection never reports a construction or validation failure (that is
+`std::optional`, §8.5.3). Outcomes chosen by a tolerance test are
+classifications within the configured tolerances (§8.5.6.2, P3); their meaning
+is defined in §8.5.6.10.
+
+Payload and tag types (all trivially copyable, allocation-free, in
+`arnsf::geometry`):
+
+| Type | Payload | Used by |
+|---|---|---|
+| `NoIntersection` | Empty tag. Returned only when a branch condition of §8.5.6.9 holds: the primitives are then certified disjoint, or the exact configuration lies in the quantified band of that decision (Lemma BC) | Ray/Segment vs. Plane; Ray/Segment vs. Triangle |
+| `ParametricPoint<T>` | `t` — parameter of the intersection on the line, ray or segment, in the parameterization of §8.5.4 (for `Line`/`Ray` a signed distance from `origin()`, because the direction is unit); `point` — the intersection point, in world units | Line/Ray/Segment vs. Plane |
+| `ContainedInPlane` | Empty tag: the line, ray or segment is parallel to the plane and its origin/start lies in the plane, both within tolerance (§8.5.6.10) | Line/Ray/Segment vs. Plane |
+| `ParallelWithinTolerance` | Empty tag: classified parallel, but neither in the plane nor coincident. It makes **no claim of disjointness** (§8.5.6.10) | Line/Ray/Segment vs. Plane; Plane vs. Plane; Ray/Segment vs. Triangle |
+| `Line<T>` | The validated `Line` type itself (§8.5.4), created internally with its invariants: `direction() = normalize(first.normal() × second.normal())` (order of the arguments, right-hand rule); `origin()` = the point of the line closest to the frame origin, computed without assuming unit normals (§8.5.6.8) | Plane vs. Plane |
+| `CoincidentPlanes` | `sameOrientation` — `dot(first.normal(), second.normal()) > 0` (certified, §8.5.6.5). The planes coincide within the configured tolerances, measured from the frame origin (Lemma J) | Plane vs. Plane |
+| `TriangleHit<T>` | `t` (ray/segment parameter), `point`, `barycentric` (`Barycentric<T>`, weights of `a`, `b`, `c`; range and sum per Lemma W, §8.5.6.10) | Ray/Segment vs. Triangle |
+| `CoplanarIntersection<T>` | `tEnter`, `tExit` — the set of parameter values `{t in the domain : the point at t lies in the closed triangle}` of the projected ray or segment; `0 ≤ tEnter ≤ tExit`, finite; a parameter interval, not a geometric length | Ray/Segment vs. Triangle |
+| `DegenerateTriangle` | Empty tag: the triangle is degenerate by the DEG procedure (§8.5.6.6) | Ray/Segment vs. Triangle |
+
+Operation-specific results:
+
+| Operation | Result type | Alternatives |
+|---|---|---|
+| `intersect(Line, Plane)` | `LinePlaneIntersection<T> = std::variant<ParallelWithinTolerance, ParametricPoint<T>, ContainedInPlane>` | `ParametricPoint`: the line is certified non-parallel and crosses the plane once (any `t`). `ContainedInPlane` / `ParallelWithinTolerance`: classified parallel, origin in / not in the plane. `NoIntersection` is not possible: a certified non-parallel line always meets the plane, and exact parallelism cannot be certified |
+| `intersect(Ray, Plane)` | `RayPlaneIntersection<T> = std::variant<NoIntersection, ParametricPoint<T>, ContainedInPlane, ParallelWithinTolerance>` | `NoIntersection`: not parallel and the ray points away from the plane (sign branch, §8.5.6.8). `ParametricPoint`: one crossing with `t ≥ 0` (the origin counts). `ContainedInPlane` / `ParallelWithinTolerance`: classified parallel |
+| `intersect(Segment, Plane)` | `SegmentPlaneIntersection<T>`, same four alternatives | `ParametricPoint`: one crossing with `t ∈ [0, 1]` (endpoints count). `NoIntersection`: both endpoints strictly on one side. `ContainedInPlane`: a segment of positive length classified parallel with its start in the plane. `ParallelWithinTolerance`: classified parallel, start not in the plane. A zero-length segment is a point: `ParametricPoint` with `t = 0` if it lies in the plane (criterion P), otherwise `NoIntersection`; it is never `ContainedInPlane` |
+| `intersect(Plane, Plane)` | `PlanePlaneIntersection<T> = std::variant<ParallelWithinTolerance, Line<T>, CoincidentPlanes>` | `Line`: certified non-parallel. `CoincidentPlanes`: classified parallel and coincident within tolerance. `ParallelWithinTolerance`: classified parallel, not coincident. `NoIntersection` is not possible (exact parallelism cannot be certified) |
+| `intersect(Ray, Triangle)` | `RayTriangleIntersection<T> = std::variant<NoIntersection, TriangleHit<T>, CoplanarIntersection<T>, DegenerateTriangle, ParallelWithinTolerance>` | Procedure T1–T7 of §8.5.6.8; double-sided; domain `t ≥ 0` |
+| `intersect(Segment, Triangle)` | `SegmentTriangleIntersection<T>`, same five alternatives | Procedure of §8.5.6.8 (Segment–Triangle); domain `t ∈ [0, 1]` |
+
+Every intersection operation also has an overload taking
+`IntersectionTolerances<T>` (§8.5.6.2); the overload without it uses the
+defaults (all zero).
+
+Variant usage rules: the first alternative is an empty tag —
+`NoIntersection` where it is possible, otherwise `ParallelWithinTolerance` — so
+a default-constructed result is valid. Library code inspects results only with
+`std::visit`, `std::holds_alternative` or `std::get_if` — never `std::get`,
+which throws (§6.5). Callers may use any `std::variant` access.
+
+Zero-length segments: Segment–Plane returns `ParametricPoint{t = 0}` for a
+point in the plane (G-6 convention); Segment–Triangle returns
+`CoplanarIntersection{0, 1}` for a point in the plane inside the closed
+triangle. The interval `{0, 1}` describes the set of parameter values, not a
+geometric length (the geometric length is `(tExit − tEnter)·‖end − start‖`).
+
+Intersections of rays, segments or planes with spheres, boxes and capsules, and
+overlap tests between solids, are **stage 4** (ray/shape casts, overlap
+queries; ROADMAP owner decision D3) and are not part of stage 2.
+
+##### 8.5.5.5 Triangle and plane helpers
+
+| Operation | Output | Behaviour |
+|---|---|---|
+| `isValid(Triangle)` | `bool` (wide contract) | All coordinates finite; zero-area triangles are valid |
+| `isDegenerate(Triangle, degeneracy = 0)` | `bool` | DEG procedure (§8.5.6.6); precondition `isValid` |
+| `tryNormal(Triangle, degeneracy = 0)` | `std::optional<Vector3<T>>` | `nullopt` ⇔ degenerate (PROVEN, §8.5.6.6); otherwise the unit normal (right-hand rule) with the error bound of Lemma U |
+| `tryBarycentric(Triangle, p, degeneracy = 0)` | `std::optional<{u, v, w}>` | Barycentric coordinates of the projection of `p` onto the triangle plane (§8.5.6.6, Lemma B); `nullopt` ⇔ degenerate under the CONDITIONAL range of §8.5.6.6, otherwise `nullopt` may also mean "not representable" |
+| `flipped(Plane)` / `flipped(Triangle)` | same type | Opposite orientation (`-normal, -distance`; vertex order `a, c, b`) |
+
+##### 8.5.5.6 Rigid transformation
+
+`transformed(const math::Transform<T>& T_AB, const Primitive& inB) →
+Primitive` (in frame A) for every primitive type: points via `apply`,
+directions and normals via `rotate`, plane `distance` recomputed, box `pose`
+composed (`T_AB * pose`), radii and extents unchanged. Rigid transforms
+preserve every invariant; no scaling is supported (§8.1).
+
+##### 8.5.5.7 Explicitly not in stage 2
+
+Bounding volumes and their construction, overlap between two solids,
+ray/shape casts against sphere/box/capsule, support functions, GJK/EPA/SAT,
+convex hulls, triangle meshes, contact points, volume/area/mass/inertia
+**[G-12]**, swept or continuous queries, spatial partitioning.
+
+#### 8.5.6 Numerical model and guarantees [G-7, approved; ADR-029]
+
+> **Status: APPROVED — NOT IMPLEMENTED.** This subsection records G-7
+> Revision 9, approved by the owner on 2026-11-22
+> ([ADR-029](DECISIONS.md#adr-029--numerical-accuracy-of-stage-2-geometry-tolerances-scaling-certificates-and-uncertainty-bands)), including the
+> clarification of regression tests Z-2 and E-1. No geometry code exists, and
+> none of the regression tests of §8.5.7 has been executed against a geometry
+> implementation. The labels **PROVEN**, **CONDITIONAL**, **UNVERIFIED** and
+> **NOT APPLICABLE** describe the status of the mathematical derivations, not
+> of an implementation:
+>
+> - **PROVEN** — complete derivation under the assumptions of §8.5.6.1.
+> - **CONDITIONAL** — proven under an additional, stated precondition.
+> - **UNVERIFIED** — not established; no guarantee is given.
+> - **NOT APPLICABLE** — does not apply.
+>
+> Parts of Revision 9 refer to earlier approved revisions for unchanged
+> content: the Plane–Plane procedure and Lemmas J and N (Revision 3), the line
+> and segment pair tests D1/D2 (Revision 2), and Lemma CL (Revision 6). They are
+> recorded here from those revisions without change.
+
+##### 8.5.6.0 General rules
+
+| Topic | Rule |
+|---|---|
+| Invalid input | `Line`, `Ray`, `Plane`, `Sphere`, `Box` and `Capsule` cannot hold invalid values (G-2, G-13): invalid input is rejected by their factories with `nullopt`. For `Segment`, `Triangle` and plain arguments (points, tolerances), violating the stated preconditions (non-finite values, negative tolerances where not allowed) is a precondition violation: asserted (§8.5.3); with assertions disabled the result is unspecified (may be NaN or meaningless) but never undefined behaviour. `isValid` lets callers check aggregates first |
+| Non-finite values | Never valid input. `try` factories return `nullopt` for non-finite input, like `tryNormalize` |
+| Near-zero vectors and directions | Directions are only created through `tryNormalize`-based factories (§8.4: `nullopt` only for zero or non-finite input; optional caller `minLength`). Operations never normalize internally where a clamped or unnormalized formula exists (segments, triangles) |
+| Degenerate segment | Exact `start == end` handled as a point; near-degenerate segments are handled by clamping without dividing by a near-zero length |
+| Boundary inclusion | Closed sets: endpoints, edges, surfaces included **[G-8, approved; ADR-033]** (§8.5.4). The procedures of §8.5.6.8 use this closed-set convention (a zero computed value counts as inside); their branch conditions, certificates, uncertainty bands and guarantees are those of G-7 and are not changed by G-8 |
+| Precision-sensitive computations | Closest points between segments, point–triangle closest point, signed distances to box and capsule use formulations that avoid cancellation where practical (region tests on unnormalized quantities, clamping before square roots); each such function documents its accuracy assumptions in the header and is tested near its degenerate configurations. Their accuracy is not covered by G-7 unless stated in §8.5.6 |
+| Determinism | Results depend only on the inputs; ties are broken by documented, deterministic rules, never by iteration order or addresses (§10.9); see also §8.5.6.11 |
+
+##### 8.5.6.1 Floating-point assumptions (FA) and notation
+
+**Assumptions:**
+
+- **FA1.** IEEE 754 binary32 or binary64 (`is_iec559`), round-to-nearest-even,
+  `FLT_EVAL_METHOD == 0`.
+- **FA2.** No reassociation and no finite-math assumptions: no `-ffast-math`,
+  `-fassociative-math`, `-ffinite-math-only` or `/fp:fast`.
+- **FA3.** `+ − × / sqrt` are correctly rounded; `ilogb` and `scalbn` are exact.
+- **FA4.** FMA contraction may or may not occur (it is off in ARNSF's own
+  builds, §10.9; header code compiled by a consumer may be contracted).
+
+**Enforcement:** public geometry headers `#error` on `__FAST_MATH__`, a nonzero
+`__FINITE_MATH_ONLY__`, or `_M_FP_FAST`, and
+`static_assert(std::numeric_limits<T>::is_iec559 && FLT_EVAL_METHOD == 0)`.
+
+**Notation:**
+
+- ε = `numeric_limits<T>::epsilon()`, u = ε/2, γₙ = nu/(1 − nu).
+- Ω = largest finite value; λ_min = 2^emin.
+- Double: p = 53, emin = −1022, emax = 1023. Float: p = 24, emin = −126,
+  emax = 127.
+- η = 2^(emin−p+5): the underflow allowance in scaled units.
+- A hat (^) marks a computed value. ⊕ ⊖ ⊗ ⊘ are rounded operations.
+- A subscript *s* marks a value scaled by S (§8.5.6.4). Values without it are in
+  world (original) units.
+
+**L0, rounding count [PROVEN].** Every bound is derived by counting the
+rounding factors (1 + δ), abs(δ) ≤ u, on each term. An FMA never increases any
+term's count, so every bound remains valid under FA4. No guarantee relies on a
+rounding being exact; in particular, a computed zero is never taken as
+evidence of an exact zero (§8.5.6.9).
+
+**Implemented `dot` [PROVEN].** `math::dot` is `a.x*b.x + a.y*b.y + a.z*b.z`
+(§8.4): ((x₁y₁ + x₂y₂) + x₃y₃), 5 rounded operations, at most 3 roundings on
+any term. So abs(fl(x·y) − x·y) ≤ γ₃·Σ abs(xᵢyᵢ) ≤ γ₃·‖x‖‖y‖. If one operand is
+a computed difference, the bound is γ₄.
+
+##### 8.5.6.2 Principles
+
+- **P1. Three tolerance classes.** `IntersectionTolerances<T>{angular,
+  degeneracy, distance}`, every field defaulting to 0. Preconditions: angular
+  ∈ [0, ½]; degeneracy ∈ [0, 1]; distance ≥ 0; all finite. `angular` is a
+  sine (dimensionless), `degeneracy` a shape ratio (dimensionless), `distance`
+  a length. There is no global epsilon (ADR-010); √ε appears only through
+  `isUnit` (G-13).
+- **P2. Allowances.** Each decision compares a computed quantity Q̂ with
+  (τ + R)·Ŝ, where τ is the caller's tolerance and R a rounding allowance
+  derived for that criterion (not configurable). Every criterion has three
+  guarantees:
+  - **G1 (completeness):** abs(Q) ≤ τ·S·(1 − 12u) ⇒ the result is "zero"
+    (parallel, in plane, degenerate or coincident).
+  - **G2 (certification):** a "nonzero" result ⇒ abs(Q) > τ·S·(1 − 12u),
+    Q ≠ 0, and the sign of Q is certified.
+  - **Soundness:** a "zero" result ⇒ abs(Q) ≤ τ·S·(1 + 12u) + R′·S.
+- **P3. Honesty.** Every decision that returns `NoIntersection` or
+  `TriangleHit` has a **branch condition** (what the algorithm tests) and a
+  **certificate** (a computable inequality or exact equality implying the
+  result is geometrically correct). When the branch condition holds but the
+  certificate does not, the exact configuration provably lies in the
+  quantified band of that decision (§8.5.6.9). `ContainedInPlane`,
+  `CoincidentPlanes`, `CoplanarIntersection` and `ParallelWithinTolerance` are
+  classifications within tolerance.
+- **P4. Sidedness.** Triangles are double-sided, with no culling. The
+  orientation convention is C = (b − a) × (c − a), right-handed; callers
+  derive facing from the sign of `dot(direction, normal)`.
+- **P5.** Inputs are treated as exact. Nothing is claimed about rounding that
+  happened before the call.
+
+##### 8.5.6.3 Supported input range
+
+- **Intersection queries** (Line/Ray/Segment–Plane, Plane–Plane,
+  Ray/Segment–Triangle): precondition that the largest absolute coordinate or
+  plane distance is ≤ B_T = 2^(emax−p), i.e. 2⁹⁷⁰ ≈ 1.0e292 for double and
+  2¹⁰³ ≈ 1.0e31 for float; checked by `ARNSF_ASSERT`, not in release builds.
+  Inside B_T every intermediate and result is finite (PROVEN for the mandatory
+  procedures of §8.5.6.8).
+- **Queries without that precondition:** `isDegenerate` and `tryNormal` accept
+  every finite input. `tryBarycentric`, `Plane::tryFromPoints`, `signedDistance`,
+  `distance` and `closestPoint(Plane)` have the conditional ranges stated in
+  their sections.
+- **All inputs are finite** (precondition or validated construction).
+
+##### 8.5.6.4 Scaling procedure S
+
+**S1. Exponent selection.** A *group* is a set of finite values scaled
+together. Let m = max abs over the group, computed exactly.
+
+- **m = 0 (zero branch):** `ilogb(0)` is never called. Each operation defines
+  its zero-branch result in the S5 table.
+- **m > 0** (normal or subnormal): e = `ilogb(m)` = ⌊log₂ m⌋, and each value
+  becomes x_s = `scalbn(x, −e)`, so max abs(x_s) ∈ [1, 2).
+- **Non-finite values:** excluded by the preconditions and never produced by
+  the proven intermediates; checked builds assert this.
+
+**S2. Exactness.** Scaling up (e < 0) is always exact, subnormal inputs
+included. Scaling down is exact unless a result falls below λ_min; such a
+component carries absolute error ≤ 2^(emin−p) in scaled units, which η covers.
+A nonzero component becomes zero only if abs(x) < m·2^(emin−p); its
+contribution is then below η and below every allowance. Precision lost before
+the call is not recovered.
+
+**S3. Overflow.** Scaled group values are < 2, so the intermediates are
+bounded. `scalbn(τd, −e)` can overflow to +∞ only when τd > Ω·2^e; treating the
+comparison as "within tolerance" is then exact. Underflow of τd_s is absorbed
+by η.
+
+**S4. Fast path.** Without overflow or underflow, scaling by a power of two
+commutes with every rounded operation, so an implementation may skip scaling;
+results are then bitwise identical under the same contraction pattern and
+otherwise satisfy the same bounds.
+
+**S5. Groups and zero branches**
+
+| Operation | Values scaled together | Zero branch |
+|---|---|---|
+| Norm of a non-unit vector v | v | ‖v‖ = 0 |
+| DEG (degeneracy, `tryNormal`, triangle queries) | e₁ = b − a, e₂ = c − a, e₃ = c − b (exponent k) | degenerate |
+| Criterion B | d̂ = end − start | zero-length segment, handled earlier |
+| Point vs. plane (criterion P, `signedDistance`, `closestPoint(Plane)`) | x, dist (τd with the same exponent in criterion P) | x = 0 and dist = 0 ⇒ signedDistance = 0 and closestPoint = x |
+| Segment–Plane endpoint sides | start, end, dist; τd | all zero ⇒ zero-length segment, handled earlier |
+| Line/Ray–Plane side and parameter | o, dist; d (unit) is not scaled | ĥ_s = 0 ⇒ t̂ = 0 |
+| Plane–Plane coincidence | d₁, d₂; τd | d₁ = d₂ = 0 ⇒ coincident, if parallel |
+| Triangle in-plane test and ray side test | o − a (exponent j_q); τd | o = a ⇒ ĥ_s = 0, and h(o) = 0 exactly (vertex coincidence) |
+| Segment–Triangle endpoint sides | start − a, end − a (exponent j_h); τd | not reachable |
+| Edge tests Tᵢ | {w₁, w₂, w₃} share exponent j_w (wᵢ = vᵢ − o); the edges gᵢ use the DEG exponent k; a segment's d̂ uses exponent j_d; a ray's unit direction is not scaled (j_d := 0) | wᵢ = 0 ⇒ T̂ᵢ = 0 exactly |
+| Coplanar clipping | each 2D edge vector, for its own normalization; all other T7 quantities in world units | not applicable |
+| Plane factor k̂ | none (the normal is approximately unit) | not applicable |
+
+**S6. Scale invariance [CONDITIONAL].** If every input of a query is
+multiplied by 2ᵐ and every scaled input is exactly representable, the scaled
+intermediates and the classification are bitwise identical, provided
+contraction is applied identically. Nothing is claimed for scale factors that
+are not powers of two, nor for rotations or translations.
+
+**S7. Units of results [PROVEN].** Every public length or position result is
+returned in world units: `signedDistance`, `distance`, `closestPoint`,
+`ParametricPoint` t and point for lines and rays, the `Line` origin,
+`TriangleHit` t and point, and `CoplanarIntersection` t for rays. A value
+computed in scaled units with group exponent e is returned as
+`scalbn(value_s, e)`; that step is exact unless the result is subnormal (then
+it adds ≤ 2^(emin−p)) or overflows (excluded by the stated ranges). Scale-free
+results are never rescaled: classifications, comparisons, sign tests, segment
+parameters t ∈ [0, 1], barycentric weights and ratios of quantities in the
+same scaled units. **Mixing rule:** every sum, difference or comparison
+combines only operands in the same units, and an error bound derived in
+scaled units is converted to world units with the same factor as the quantity
+it bounds.
+
+##### 8.5.6.5 Plane, plane operations and parallelism criteria
+
+**Representation (G-13 with the cached factor).** A `Plane` stores the normal
+n, validated by `isUnit`, so abs(m − 1) ≤ √ε/2 + ε where m = ‖n‖ [PROVEN]; the
+distance dist; and the private derived factor k̂ = 1 ⊘ fl(√fl(n·n)). k̂ is
+computed by one private helper from the **stored** normal in every factory,
+the normalizing ones included; it is never assumed to be 1. The default plane
+(normal (0, 0, 1), distance 0) has k̂ = 1, which equals that formula. Plane
+stays trivially copyable and standard-layout; `operator==` compares members,
+which is equivalent to comparing (n, dist) under FA with uniform contraction.
+No public accessor or normalization is added.
+
+**Lemma K [PROVEN].** abs(k̂·m − 1) ≤ 3.7u: fl(n·n) = m²(1 + θ) with
+abs(θ) ≤ γ₃; the square root contributes 1.5u + u and the reciprocal u, plus
+second-order terms.
+
+**Symbols.** For a point x, use the group {x, dist} with exponent e:
+h(x) = n·x − dist (positive on the normal side), h_E(x) = h(x)/m (Euclidean
+signed distance), Σ(x) = Σ abs(nᵢxᵢ); scaled counterparts
+h_s = 2^−e·h, h_E,s = 2^−e·h_E, Σ_s = 2^−e·Σ hold exactly.
+
+| Operation | Computation | Guarantee | Status |
+|---|---|---|---|
+| `signedDistance(P, x)` | ŝd_s = (fl(n·x_s) ⊖ dist_s) ⊗ k̂; ŝd = scalbn(ŝd_s, e) | abs(ŝd − h_E) ≤ 6u·abs(h_E) + 1.51ε·Σ/m + η·2^e + 2^(emin−p) | PROVEN |
+| | | Finite when every coordinate and dist ≤ Ω/4 (abs(ŝd) ≤ 2.75·max) | CONDITIONAL |
+| `distance(P, x)` | abs(ŝd) | Same bound | PROVEN |
+| `closestPoint(P, x)` | q_s,i = x_s,i ⊖ (ŝd_s ⊗ (nᵢ ⊗ k̂)); qᵢ = scalbn(q_s,i, e) | The distance from q̂ to the plane is ≤ 7ε·(‖x‖ + abs(h_E)) + 2η·2^e + 2^(emin−p+1) | PROVEN |
+| | | Finite when inputs ≤ Ω/4 (≤ 0.94Ω) | CONDITIONAL |
+| A: Line/Ray–Plane parallel | abs(fl(n·d)) ⊗ k̂ ≤ τa ⊕ 2ε | G1, G2; soundness σ ≤ τa(1+12u) + 3.6ε, where σ is the sine of the angle between the line and the plane | PROVEN |
+| B: Segment–Plane parallel | abs(fl(n·d̂_s)) ⊗ k̂ ≤ (τa ⊕ 4ε) ⊗ N̂(d̂_s) | G1, G2; soundness σ ≤ τa(1+12u) + 6.1ε | PROVEN |
+| P: point in plane | in scaled units: abs(ŝd_s) ≤ τd_s ⊕ 2ε ⊗ (Σ̂_s ⊗ k̂), where Σ̂_s = (abs(n_x x_s,x) + abs(n_y x_s,y)) + abs(n_z x_s,z) | G1 (an exact on-plane point is always "in plane"), G2; soundness abs(h_E) ≤ τd(1+12u) + 3.6ε·Σ/m + η·2^e | PROVEN |
+
+Derivations: every operation runs in scaled units, where the Revision 4
+analysis gives abs(ŝd_s − h_E,s) ≤ 6u·abs(h_E,s) + 1.51ε·Σ_s/m + η (underflow
+contributions ≤ 8·2^(emin−p) ≤ η); multiplying by 2^e converts exactly, and
+`scalbn(ŝd_s, e)` adds ≤ 2^(emin−p) only for a subnormal result.
+`closestPoint` uses only the scaled ŝd_s with the scaled x_s; in exact
+arithmetic q = x − h_E·n/m. For B, the dot product with a difference operand
+has error ≤ γ₄·m‖d‖; k̂ contributes 3.7u, N̂ 3.6u and the threshold rounding
+2u; G1 holds because σ(1 + 9.3u) + 2.01ε ≤ (τa + 4ε)(1 − 2u) whenever
+σ ≤ τa(1 − 12u).
+
+**Line and segment pair parallelism (Revision 2; used by `closestPoints`,
+whose parallel rule is G-10).** With L-cross (§8.5.6.7), and d₁, d₂ the
+directions (unit for lines, computed differences for segments, scaled by S):
+
+| Test | Condition for "parallel" | Rounding bound | Status |
+|---|---|---|---|
+| D1: Line–Line | fl‖d₁ × d₂‖ ≤ τa ⊕ 2ε | √2·γ₂ ≈ 1.42ε | PROVEN |
+| D2: pairs with a segment | fl‖d̂₁ × d̂₂‖ ≤ (τa ⊕ 4ε) ⊗ N̂(d̂₁) ⊗ N̂(d̂₂) | √2·γ₄ ≈ 2.83ε (√2·γ₃ ≈ 2.12ε for a mixed pair) | PROVEN |
+
+The solver for segment pairs uses ‖d̂₁ × d̂₂‖² as its denominator, not
+1 − cos². The classification semantics of D1/D2 for closest points is NOT
+APPLICABLE until G-10 is decided.
+
+**Plane–Plane (Revision 3).** Planes P₁ = {n₁·x = d₁} and P₂ = {n₂·x = d₂}.
+Exact quantities: mᵢ = ‖nᵢ‖, M = m₁m₂, C = n₁ × n₂, σ = ‖C‖/M (sine of the
+angle between the normals), V = d₂n₁ − d₁n₂, g = ‖V‖/M (distance between the
+planes' points nearest the frame origin), δᵢ = dᵢ/mᵢ, W = abs(d₂)m₁ + abs(d₁)m₂
+(W/M = abs(δ₁) + abs(δ₂)). The planes coincide exactly ⇔ C = 0 and V = 0; the
+test needs no orientation sign and is invariant under positive rescaling of
+either (nᵢ, dᵢ), so it does not assume unit normals.
+
+| Step | Computation |
+|---|---|
+| PAR | sᵢ = (nᵢx² + nᵢy²) + nᵢz²; m̂ᵢ = √sᵢ; M̂ = m̂₁·m̂₂; Ĉ = n₁ × n₂ (component formula of L-cross); N̂ = √((Ĉx² + Ĉy²) + Ĉz²); parallel ⇔ N̂ ≤ (τa ⊕ 2ε) ⊗ M̂ |
+| ORIENT (only if PAR) | ĉ = (n₁x·n₂x + n₁y·n₂y) + n₁z·n₂z; sameOrientation ⇔ ĉ > 0 |
+| COIN (only if PAR) | If d₁ = d₂ = 0: coincident. Otherwise group {d₁, d₂} with τd (exponent from max(abs(d₁), abs(d₂))): V̂j = d′₂·n₁j − d′₁·n₂j; P̂ = √((V̂x² + V̂y²) + V̂z²); Ŵ = abs(d′₂)·m̂₁ + abs(d′₁)·m̂₂; coincident ⇔ P̂ ≤ (τ′d ⊗ M̂) ⊕ (2ε ⊗ Ŵ) |
+| Line (if not PAR) | direction normalize(Ĉ); origin p₀ = (d₁(n₂ × C) − d₂(n₁ × C))/‖C‖², valid for non-unit normals (n₁·p₀ = d₁, n₂·p₀ = d₂, p₀·C = 0) |
+
+Guarantees (preconditions τa ∈ [0, ½], τd ≥ 0 finite):
+
+| Id | Statement | Status |
+|---|---|---|
+| P-G1 | σ ≤ τa(1 − 12u) ⇒ PAR (in particular exactly parallel normals) | PROVEN |
+| P-G2 | Not PAR ⇒ σ > max(τa(1 − 12u), 0.58ε): the planes truly intersect in a line | PROVEN |
+| P-S | PAR ⇒ σ ≤ τa(1 + 12u) + 3.5ε | PROVEN |
+| O | PAR ⇒ sameOrientation = sign(n₁·n₂) (σ < 0.51 gives abs(n₁·n₂) > 0.86·M; the dot-product error is ≤ γ₃·M) | PROVEN |
+| C-G1 | Exactly coincident ⇒ PAR and COIN for any tolerances; PAR and g ≤ τd(1 − 12u) ⇒ COIN | PROVEN |
+| C-G2 | PAR and not COIN ⇒ g > τd(1 − 12u) | PROVEN |
+| C-S | COIN ⇒ g ≤ τd(1 + 12u) + 3.1ε·(abs(δ₁) + abs(δ₂)) | PROVEN |
+| Range | `Line` origin finite inside B_T: ‖p₀‖ ≤ (abs(δ₁) + abs(δ₂))/σ < 0.86Ω | PROVEN |
+| Accuracy of the `Line` result | — | UNVERIFIED |
+
+**Lemma J (exact) [PROVEN].** For every x in P₁: dist(x, P₂) ≤ g + ‖x‖·σ, and
+symmetrically. **Lemma N (exact) [PROVEN].** g² = dist(foot₁, P₂)² + δ₁²σ², so
+any common point x satisfies ‖x‖ ≥ g/σ − min(abs(δ₁), abs(δ₂)).
+
+Underflow and overflow: normal components are ≤ 1.01, so PAR and ORIENT cannot
+overflow; underflowed products add ≤ 2√3·2^(emin−p), absorbed by the
+≥ 0.58ε·M slack. After scaling, the larger abs(d′) lies in [1, 2), so COIN
+cannot overflow; underflow of the smaller d′ and of τ′d is absorbed by the
+2ε·W′ slack; τ′d overflowing to +∞ gives COIN, which is then correct.
+
+##### 8.5.6.6 Triangles
+
+**`isValid(tri)`.** All coordinates finite; zero-area triangles are valid.
+
+**DEG(tri, τdeg) [PROVEN for every finite input].**
+
+1. Compute e₁, e₂, e₃. If a difference overflows, halve the vertices and
+   repeat (never needed inside B_T).
+2. Scale the edges with S, exponent k (zero branch: degenerate).
+3. Compute Ĉs = e₁s × e₂s, N̂ = ‖Ĉs‖ and L̂s² = max over i of ‖eᵢs‖².
+4. The triangle is degenerate ⇔ N̂ ≤ (τdeg ⊕ 4ε) ⊗ L̂s².
+
+Guarantees: ‖Ĉs − C_s‖ ≤ √2·γ₄·‖e₁s‖‖e₂s‖ + η; G1 and G2 hold for
+ρ = ‖C‖/L², with ½·sin θ_min ≤ ρ ≤ sin θ_min; a non-degenerate result ⇒ C ≠ 0,
+the angle between Ĉ and C is below 90°, and N̂ > 4ε(1 − 2u)·L̂s².
+
+**Lemma U [PROVEN].** With n̂ = Ĉs ⊘ N̂ and ν = C/‖C‖:
+‖n̂ − ν‖ ≤ δ̂_n := 6ε·L̂s²/N̂ + 2ε (from ‖a/‖a‖ − b/‖b‖‖ ≤ 2‖a − b‖/‖b‖,
+‖Ĉs − C_s‖ ≤ 2.83ε(1 + cu)L_s² + η, ‖Ĉs‖ ≥ N̂(1 − 2.6u),
+L_s² ≤ L̂s²(1 + γ₅), 3.6u from normalization, and 2η/N̂ ≪ ε).
+
+**`tryNormal(tri, τdeg)` [PROVEN].** Returns `nullopt` ⇔ DEG says degenerate.
+Otherwise it returns n̂: finite, satisfying `isUnit`, with ‖n̂ − ν‖ ≤ δ̂_n.
+
+**`Plane::tryFromPoints(a, b, c, τdeg)`.** normal = `tryNormal`,
+dist = fl(n̂·a), k̂ = f(n̂). `nullopt` ⇔ degenerate or dist not finite
+[PROVEN]. dist is finite when a's coordinates are ≤ Ω/2 (abs(fl(n̂·a)) ≤ 0.87Ω,
+partial sums ≤ 0.71Ω), so `nullopt` ⇔ degenerate under that condition
+[CONDITIONAL].
+
+**`tryBarycentric(tri, x, τdeg)`.**
+
+1. Run DEG; return `nullopt` if degenerate.
+2. rᵢ = x − vᵢ, scaled with exponent k.
+3. f̂ᵢ = fl(n̂ · fl(ĝᵢs × rᵢs)) for the edges gᵢ ∈ (b − a, c − b, a − c).
+4. The weight of the vertex opposite edge i is λ̂ᵢ = f̂ᵢ ⊘ N̂ (not
+   renormalized).
+5. Return `nullopt` if any intermediate is not finite.
+
+- `nullopt` ⇔ degenerate [CONDITIONAL] on coordinates ≤ Ω/2 and
+  ‖x − a‖ ≤ 2^⌊emax/4⌋·L; outside these conditions `nullopt` may also mean
+  "not representable" (callers distinguish with `isDegenerate`).
+- **Lemma B [PROVEN].** abs(λ̂ᵢ − λᵢ) ≤ E_λ,i := (E_f,i/N̂ + abs(λ̂ᵢ)(κ + u))/(1 − κ),
+  κ = δ̂_n/2 + 1.4ε (< 0.76), E_f,i = (δ̂_n + 5ε)·Ĝᵢ·N̂(rᵢ)·(1 + 8u) + η.
+- Σλ = 1 in exact arithmetic; abs(Σλ̂ − 1) ≤ Σ E_λ,i. Lemma B applies only to
+  this function, not to `TriangleHit`.
+
+**`closestPoint(Triangle, x)`.** Behaviour as in §8.5.5.1. Accuracy and range
+are **UNVERIFIED**.
+
+##### 8.5.6.7 Common lemmas
+
+| Lemma | Statement | Status |
+|---|---|---|
+| L-cross | Each cross-product component has error ≤ γ₂(abs(p) + abs(q)), or γ₄ for difference operands; the error vector is ≤ √2·γ·‖a‖‖b‖ (because ‖w‖ ≤ √2·‖a‖‖b‖) | PROVEN |
+| L-norm | A norm computed under S equals ‖v‖(1 + θ) with abs(θ) ≤ 2.6u, plus η relative | PROVEN |
+| L-ratio (R) | If abs(â − a) ≤ E_a, abs(b̂ − b) ≤ E_b < abs(b̂) and x̂ = â ⊘ b̂, then sign(b) = sign(b̂) and abs(x̂ − a/b) ≤ (E_a/abs(b̂) + abs(x̂)(β + u′))/(1 − β), with β = E_b/abs(b̂) and u′ = u/(1 − u) | PROVEN |
+| L-plane | With A_E := 4ε + 8ε·L̂s²/N̂, s = ν·d and h(x) = ν·(x − a), each evaluated in its S5 group: abs(ŝ − s) ≤ A_E·N̂_d and abs(ĥ − h) ≤ A_E·N̂(x − a), both sides in the same scaled units | PROVEN |
+
+**L-scale (exact) [PROVEN].** In world units let wᵢ = vᵢ − o,
+gᵢ = v_{i+1} − vᵢ, d the ray's unit direction or end − start for a segment,
+and Tᵢ := d · (wᵢ × gᵢ). With w_{i,s} = 2^(−j_w)·wᵢ, g_{i,s} = 2^(−k)·gᵢ,
+d_s = 2^(−j_d)·d and **J := j_w + k + j_d** (j_d := 0 for Ray–Triangle):
+T_{i,s} := d_s·(w_{i,s} × g_{i,s}) = 2^(−J)·Tᵢ exactly, and s_s = 2^(−j_d)·s.
+J is the same for all three edges; 2^J > 0, so signs are preserved.
+
+**L-identity [PROVEN].** Let s = ν·d ≠ 0, p* = o + t*·d with t* = −h(o)/s,
+and fᵢ(x) := ν·(gᵢ × (x − vᵢ)). Then (i) Tᵢ = s·fᵢ(p*) in world units, and
+(ii) T_{i,s} = 2^(−J)·s·fᵢ(p*) = s_s·2^(−(j_w+k))·fᵢ(p*) in scaled units.
+fᵢ(x) = ‖gᵢ‖ × the signed in-plane distance from x to edge line i, positive
+inside; Σfᵢ = ‖C‖ in the plane; the barycentric weight of the opposite vertex
+is fᵢ/‖C‖. Units: fᵢ is [L²]; for a ray s is dimensionless and Tᵢ is [L²]; for
+a segment s is [L] and Tᵢ is [L³].
+
+**L-triple [PROVEN].** T6 computes T̂ᵢ = fl(d̂_s · fl(ŵ_{i,s} × ĝ_{i,s})). In
+scaled units: abs(T̂ᵢ − T_{i,s}) ≤ E_T,i := 6ε·N̂_{d,s}·N̂_{w_i,s}·N̂_{g_i,s} + η,
+with N̂_{d,s} := 1 for a ray (actual error ≤ 4.33ε for a ray, 4.83ε for a
+segment, times the norms). In world units:
+abs(2^J·T̂ᵢ − Tᵢ) ≤ 2^J·E_T,i ≤ 6ε(1 + 12u)·‖d‖·‖wᵢ‖·‖gᵢ‖ + 2^(J+1)·η.
+(2^J·T̂ᵢ is never computed in floating point; the conversion is a statement
+about real numbers.)
+
+**Lemma SC, side certificates [PROVEN].** For a point x and the S5 group
+containing x − a, write E_x := A_E·N̂(x − a)_s, in the same scaled units as
+ĥ_s(x).
+
+1. **Certified sign.** If abs(ĥ_s(x)) > E_x, then sign(h(x)) = sign(ĥ_s(x))
+   and h(x) ≠ 0 (L-plane; h_s = 2^(−j)·h(x) with 2^(−j) > 0).
+2. **Certified zero.** If x equals one of the vertices a, b or c in every
+   component (exact floating-point equality), then h(x) = 0 exactly: every
+   vertex lies in its own triangle's plane. In particular x = a ⇔ the group
+   {x − a} is zero.
+3. **Uncertain.** Otherwise the side of x is not certified; a computed zero
+   ĥ_s(x) = 0 belongs here. Band: abs(h(x)) ≤ 2.01·A_E·‖x − a‖ (world units;
+   the 2.01 covers N̂(x − a)_s·2^j ≤ ‖x − a‖(1 + 3.7u) and the underflow in
+   L-plane).
+4. **Along the line.** With direction d and s ≠ 0, x + τ·d meets the plane at
+   τ = −h(x)/s, at world distance abs(h(x))/sin θ from x, where θ is the angle
+   between the line and the plane. In case 3 the crossing lies within
+   2.01·A_E·‖x − a‖/sin θ of x.
+
+No exact zero other than vertex coincidence can be certified under FA without
+exact predicates (§8.5.6.12).
+
+##### 8.5.6.8 Intersection procedures
+
+Steps run in this order: degeneracy (triangles only), zero-length segments,
+the parallel test, then the branches. ĥ_s is the computed signed height in its
+S5 group, positive on the normal side: fl(n·o_s) ⊖ dist_s for planes,
+n̂·(o − a)_s for triangles.
+
+**Line–Plane.** Criterion A parallel: P(origin) → `ContainedInPlane`,
+otherwise `ParallelWithinTolerance`. Not parallel: ŝ = fl(n·d),
+t̂ = scalbn(−ĥ_s ⊘ ŝ, e), point o ⊕ t̂ ⊗ d → `ParametricPoint`. Inside B_T,
+abs(t̂) ≤ 1.4·2^(emax−1) and the point is finite [PROVEN]; the error of t̂ is
+bounded by L-ratio, a posteriori [PROVEN].
+
+**Ray–Plane.**
+
+1. Parallel branch: as Line–Plane.
+2. Not parallel, branch condition: sign(ĥ_s)·sign(ŝ) > 0 (the ray moves away
+   from the plane) → `NoIntersection`.
+3. Otherwise t̂ = +0 if ĥ_s = 0, else scalbn(−ĥ_s ⊘ ŝ, e) with −0 normalized
+   to +0 → `ParametricPoint{t̂, o ⊕ t̂ ⊗ d}`, t̂ ≥ 0 by construction. The
+   branch never inspects the sign of the computed t̂, which can underflow to
+   −0.
+
+**Segment–Plane.**
+
+1. Zero length (end equals start in every component): P(start) →
+   `ParametricPoint{0, start}`, otherwise `NoIntersection` (always certified
+   by G2 of P).
+2. Criterion B parallel: P(start) → `ContainedInPlane`, otherwise
+   `ParallelWithinTolerance`.
+3. Not parallel: ŝd₀,s and ŝd₁,s in the common group {start, end, dist}. Both
+   strictly positive or both strictly negative → `NoIntersection`. Otherwise
+   t̂ = 0 if ŝd₀,s = 0; else 1 if ŝd₁,s = 0; else ŝd₀,s ⊘ (ŝd₀,s ⊖ ŝd₁,s)
+   ∈ (0, 1) → `ParametricPoint{t̂, start ⊕ t̂ ⊗ (end ⊖ start)}`. Never 0/0.
+
+**Plane–Plane.** PAR, ORIENT, COIN and the `Line` result of §8.5.6.5.
+
+**Ray–Triangle (mandatory procedure).**
+
+1. **T1.** DEG says degenerate → `DegenerateTriangle`.
+2. **T2.** Compute n̂, A_E and δ̂_n.
+3. **T3.** ŝ = n̂·d (d unit, not scaled; j_d = 0). Parallel ⇔
+   abs(ŝ) ≤ τa ⊕ A_E.
+4. **T4 (parallel).** In the group {o − a} with τd:
+   abs(ĥ_s) ≤ τd_s ⊕ A_E ⊗ N̂_q,s → T7; otherwise `ParallelWithinTolerance`.
+5. **T5 (not parallel).** Branch condition: sign(ĥ_s)·sign(ŝ) > 0 →
+   `NoIntersection`; otherwise continue to T6. Certificates: §8.5.6.9
+   (Lemma SC).
+6. **T6 (not parallel), edge tests.** For the edges i ∈ (a→b, b→c, c→a), in
+   the edge-test group (exponents j_w and k; j_d = 0):
+   T̂ᵢ = fl(d · fl(ŵ_{i,s} × ĝ_{i,s})), σ_e = sign(ŝ) = sign(s). Branch
+   condition: σ_e·T̂ᵢ < 0 for some i → `NoIntersection`. Otherwise
+   `TriangleHit` with payload:
+   - t̂ = scalbn(−ĥ_s ⊘ ŝ, j_q), or +0 if ĥ_s = 0;
+   - p̂ = o ⊕ t̂ ⊗ d, in world units;
+   - weights wᵢ = abs(T̂ᵢ), Ŝ = (w₁ ⊕ w₂) ⊕ w₃; if Ŝ > 0 the weight of the
+     vertex opposite edge i is wᵢ ⊘ Ŝ, if Ŝ = 0 all three weights are
+     fl(1/3). Every T̂ᵢ carries the same factor 2^(−J), so these ratios are the
+     same in scaled and world units;
+   - all values are finite inside B_T; the scaled T̂ ≤ 41.6 [PROVEN].
+
+   The hit point is never used to choose the branch.
+7. **T7 (coplanar clipping).** Projection axis = argmax abs(Ĉs component),
+   ties x < y < z (dropping a coordinate is an exact projection). Orientation
+   σ_o = sign(Ĉs[axis]), certified [PROVEN]: abs(Ĉ_ax − C_ax) ≤ 2.0001ε·L²
+   while abs(Ĉ_ax) ≥ 2.309ε·L²(1 − 7u). All T7 quantities are in world units:
+   projected vertices vᵢ₂, origin o₂, direction D₂, unit outward normals ν̂ᵢ
+   (each from its own scaled normalization), numᵢ = ν̂ᵢ·(o₂ − vᵢ₂),
+   denᵢ = ν̂ᵢ·D₂. Constraint numᵢ + t·denᵢ ≤ 0: denᵢ = 0 and numᵢ > 0 → empty;
+   denᵢ < 0 → lower bound −numᵢ/denᵢ; denᵢ > 0 → upper bound −numᵢ/denᵢ. Ray
+   domain [0, ∞), upper bound clamped to
+   T_max = (scalbn(N̂_q,s, j_q) ⊕ scalbn(max(Ĝ₁,s, Ĝ₂,s), k)) ⊗ (1 + 8ε)
+   (finite, ≤ 10.5·B_T; valid because any triangle point x satisfies
+   ‖x − o‖ ≤ ‖q‖ + max‖eᵢ‖). lo ≤ hi → `CoplanarIntersection{lo, hi}`,
+   otherwise `NoIntersection`. ±∞ values are only compared; NaN is impossible
+   [PROVEN].
+
+**Segment–Triangle.** As Ray–Triangle, with these changes:
+
+- After T1, a zero-length segment is a point: not in plane (T4) →
+  `NoIntersection` (always certified); in plane and inside (all f̂ᵢ ≥ 0,
+  §8.5.6.6) → `CoplanarIntersection{0, 1}`; in plane and outside →
+  `NoIntersection`.
+- T3: d̂_s = 2^(−j_d)·d̂; parallel ⇔ abs(ŝ) ≤ (τa ⊕ A_E) ⊗ N̂_{d,s}.
+- T5 (endpoint sides): ĥ₀,s = n̂·(start − a)_s and ĥ₁,s = n̂·(end − a)_s in one
+  group (exponent j_h). Branch condition: both strictly positive or both
+  strictly negative → `NoIntersection`. Otherwise t̂ = 0 if ĥ₀,s = 0; else 1
+  if ĥ₁,s = 0; else ĥ₀,s ⊘ (ĥ₀,s ⊖ ĥ₁,s).
+- T6 runs with o = start and the same d̂_s as T3, so J = j_w + k + j_d; the
+  payload is as for a ray, with p̂ = start ⊕ t̂ ⊗ d̂.
+- T7 uses the domain [0, 1].
+
+**Lemma CL, coplanar certificate (Revision 6) [PROVEN].** Per constraint:
+E_num,i = 5ε·N̂(o₂ − vᵢ₂) + η and E_den,i = 5ε·N̂(D₂) + η (actual errors
+≤ 4.3ε: 2.8ε from the unit normal, 0.5ε from the difference, 1ε from the
+2-term dot product). A constraint's type (lower or upper bound) is certified
+when abs(den̂ᵢ) > E_den,i; L-ratio then gives each bound t̂ᵢ to within Δᵢ.
+Emptiness is certified when every type is certified and lo⁻ > hi⁺, with
+lo⁻ = max(domain lower bound, max over lower bounds of (t̂ᵢ − Δᵢ)) and
+hi⁺ = min(domain upper bound, T_max, min over upper bounds of (t̂ᵢ + Δᵢ)).
+Because the projection is exact and bijective on the plane (C_ax ≠ 0
+certified) and the only possible meeting point of the actual ray with the
+triangle projects to itself, an empty exact clip means the primitives are
+disjoint, even if the ray is not exactly coplanar.
+
+##### 8.5.6.9 Branch conditions, certificates and bands
+
+**Lemma BC [PROVEN].** Every `NoIntersection` or `TriangleHit` produced by a
+branch is either **certified** — the result is geometrically correct
+(disjoint, respectively intersecting) — or **uncertified**, in which case the
+exact configuration satisfies the stated band inequality, in world units.
+There is no third case.
+
+`NoIntersection` decisions:
+
+| Decision | Branch condition | Certificate | Certified ⇒ | Branch holds, certificate fails ⇒ band (world units) |
+|---|---|---|---|---|
+| Ray–Plane side | sign(ĥ_s)·sign(ŝ) > 0 | abs(ŝd_s(o)) > 2ε·Σ̂_s·k̂ | t* < 0, so disjoint | abs(h_E(o)) ≤ 3.6ε·Σ(o)/m + η·2^e |
+| Segment–Plane sides | both ŝd_j,s strictly on the same side | each abs(ŝd_j,s) > 2ε·Σ̂_j,s·k̂ | disjoint | some endpoint has abs(h_E) ≤ 3.6ε·Σ_j/m + η·2^e |
+| Segment–Plane, zero length, off plane | P fails | identical to the branch condition (G2 of P) | point not on the plane | none |
+| Triangle T5 (ray) | sign(ĥ_s)·sign(ŝ) > 0 | abs(ĥ_s) > A_E·N̂_q,s (Lemma SC.1) | t* < 0, so disjoint | abs(h(o)) ≤ 2.01·A_E·‖o − a‖ (Lemma SC.3) |
+| Triangle T5 (segment) | both ĥ_j,s strictly on the same side | each abs(ĥ_j,s) > A_E·N̂_j,s | disjoint | some endpoint within 2.01·A_E·‖x_j − a‖ of the plane |
+| Triangle T6 | σ_e·T̂ᵢ < 0 for some i | σ_e·T̂ⱼ < −E_T,j for some j (scaled units) | fⱼ(p*) < 0: p* outside the triangle, so disjoint | for every i with σ_e·T̂ᵢ < 0: dist(p*, edge line i) ≤ 12ε(1 + 12u)·‖o − vᵢ‖/sin θ + 2^(J+2)·η/(abs(s)·‖gᵢ‖) |
+| Zero-length segment, in plane, outside | some f̂ᵢ < 0 | f̂ⱼ < −E_f,j for some j | point outside the triangle | for every i with f̂ᵢ < 0: within 2E_f,i/‖gᵢ‖ (converted with 2^k) of edge line i |
+| T7 clipping | lo > hi | Lemma CL margin | exact clip empty, so disjoint | a constraint type is uncertain (abs(den̂ᵢ) ≤ E_den,i), or lo* − hi* ≤ (lo − hi) + Δ_lo + Δ_hi (a posteriori) |
+
+In the T6 row θ is the angle between the line and the plane
+(abs(s) = ‖d‖·sin θ); J = j_w + k for a ray and j_w + k + j_d for a segment;
+o = start for a segment.
+
+T6 proofs:
+
+- **Certified case:** σ_e·T̂ⱼ < −E_T,j and abs(T̂ⱼ − T_{j,s}) ≤ E_T,j give
+  σ_e·T_{j,s} < 0; by L-scale σ_e·Tⱼ < 0; σ_e = sign(s) is certified by the
+  non-parallel classification, so s·Tⱼ < 0; by L-identity (i)
+  s·Tⱼ = s²·fⱼ(p*), hence fⱼ(p*) < 0. A non-parallel line meets the plane only
+  at p*, so the primitives are disjoint.
+- **Uncertified case:** abs(T̂ᵢ) ≤ E_T,i ⇒ abs(T_{i,s}) ≤ 2E_T,i ⇒
+  abs(Tᵢ) ≤ 2·2^J·E_T,i ⇒ dist(p*, edge line i) = abs(Tᵢ)/(abs(s)·‖gᵢ‖)
+  ≤ 12ε(1 + 12u)·‖o − vᵢ‖/sin θ + 2^(J+2)·η/(abs(s)·‖gᵢ‖). If p* is in fact
+  outside the triangle, the `NoIntersection` is correct anyway.
+
+The branch conditions stay strict sign tests rather than "≤ −E": the algorithm
+must return exactly one result for every input and there is no "uncertain"
+result type. With a −E threshold, inputs with −E ≤ σ_e·T̂ᵢ < 0 would have to be
+returned as `TriangleHit`, weakening `TriangleHit` without strengthening
+`NoIntersection`.
+
+**`TriangleHit`.** Branch condition: T5 did not reject and σ_e·T̂ᵢ ≥ 0 for every
+i. A **certified hit** means the primitives intersect, at p* with t* in the
+domain and p* in the closed triangle.
+
+| Query | Certificate (any one suffices) | What it proves |
+|---|---|---|
+| Ray | **V (vertex coincidence):** o equals a, b or c in every component | o lies on the triangle, so the intersection includes t = 0 (Lemma SC.2) |
+| Ray | **R (side and edges):** sign(ĥ_s) = −sign(ŝ), abs(ĥ_s) > A_E·N̂_q,s, and σ_e·T̂ᵢ > E_T,i for every i | h(o)·s < 0 (Lemma SC.1, sign(s) certified by T3), so t* = −h(o)/s > 0; fᵢ(p*) > 0 for every i (L-triple, L-scale, L-identity) |
+| Segment | **V:** start or end equals a, b or c in every component | that endpoint is a common point |
+| Segment | **S (crossing and edges):** one endpoint certified positive (ĥ_j,s > E_j), the other certified negative (ĥ_k,s < −E_k), and σ_e·T̂ᵢ > E_T,i for every i | h₀·h₁ < 0, so t* = h₀/(h₀ − h₁) ∈ (0, 1) exactly; fᵢ(p*) > 0 |
+
+Endpoint-side classification for segments (Lemma SC): each endpoint x_j is
+exactly one of (a) certified positive, ĥ_j,s > E_j; (b) certified negative,
+ĥ_j,s < −E_j; (c) certified on the plane, x_j equals a vertex (exact); (d)
+uncertain — anything else, including ĥ_j,s = 0 when x_j is not a vertex.
+
+| Combination | Meaning |
+|---|---|
+| (a) and (b) | certified crossing, t* ∈ (0, 1) |
+| (c) for either endpoint | certified common point; covered by certificate V |
+| both (a), or both (b) | certified to be on one side; T5 returns a certified `NoIntersection` |
+| any endpoint (d) and no (c) | crossing not certified: the segment may cross, may touch, or may lie entirely on one side with the uncertain endpoint within its band |
+
+Failing to trigger the same-side branch does **not** prove a crossing; it
+only means the computed signs differ or one is zero.
+
+**Uncertified `TriangleHit` [PROVEN].** If no certificate holds, every
+applicable condition below is satisfied (world units):
+
+- **Ray, side uncertain** (ĥ_s = 0 with o not a vertex, or
+  abs(ĥ_s) ≤ A_E·N̂_q,s): abs(h(o)) ≤ 2.01·A_E·‖o − a‖, and the crossing p* lies
+  within 2.01·A_E·‖o − a‖/sin θ of o, so if t* < 0 the hit lies behind the
+  origin by at most that distance (Lemma SC.3, SC.4).
+- **Segment, endpoint j uncertain:** abs(h_j) ≤ 2.01·A_E·‖x_j − a‖ and p* lies
+  within 2.01·A_E·‖x_j − a‖/sin θ of x_j along the line; if the segment does
+  not actually reach the plane, it misses by at most that distance beyond x_j.
+- **Edge i with failed certificate** (0 ≤ σ_e·T̂ᵢ ≤ E_T,i): abs(T_{i,s}) ≤ 2E_T,i
+  and dist(p*, edge line i) ≤ 12ε(1 + 12u)·‖o − vᵢ‖/sin θ
+  + 2^(J+2)·η/(abs(s)·‖gᵢ‖), with o = start for a segment.
+
+If every side and edge inequality were strict and certified, certificate R or
+S would hold; so an uncertified hit has at least one failed component, and
+each failed component yields its band.
+
+##### 8.5.6.10 Meaning of each result
+
+| Result | Meaning |
+|---|---|
+| `NoIntersection` | Returned exactly when a branch condition of §8.5.6.9 holds. If that decision's certificate holds, the primitives are disjoint; otherwise the exact configuration satisfies that decision's band inequality (Lemma BC). |
+| `ParametricPoint` | The computed crossing, in world units. Existence is certified when the deciding test is certified; the accuracy of t follows from L-ratio. For rays, t̂ ≥ 0. Zero-length segments follow the G-6 convention. |
+| `ContainedInPlane` | Parallel within τa and start within τd, both plus allowances: dist(x(t), plane) ≤ [τd(1+12u) + 3.6ε·Σ/m] + abs(t)·‖d‖·[τa(1+12u) + R′]. |
+| `CoincidentPlanes` | Lemma J: for every x in either plane, dist(x, other plane) ≤ [τd(1+12u) + 3.1ε(abs(δ₁) + abs(δ₂))] + ‖x‖·[τa(1+12u) + 3.5ε]. "Coincident within the configured tolerances, measured from the frame origin"; exact coincidence always yields it (C-G1). |
+| `CoplanarIntersection` | Parallel and in plane within tolerance; {lo, hi} in the units of t. Accuracy CONDITIONAL on every constraint type being certified: abs(lo − lo*) ≤ the largest Δᵢ among the lower bounds, and likewise for hi. |
+| `ParallelWithinTolerance` | Classified parallel, not in plane or coincident. **No claim of disjointness.** For planes, Lemma N: common points satisfy ‖x‖ ≥ g/σ − min(abs(δᵢ)). For lines, rays, segments and triangles: any crossing satisfies abs(t) ≥ abs(h)/abs(s), with abs(s) ≤ (τa(1+12u) + R′)‖d‖. |
+| `DegenerateTriangle` | DEG says degenerate. |
+| `TriangleHit` | Returned when the branch condition of §8.5.6.9 holds. **Certified** (V, R or S): the primitives intersect. **Uncertified:** the exact configuration satisfies every applicable band of §8.5.6.9 — the side band (the intersection may lie just behind the ray origin or just beyond an uncertain segment endpoint) and/or the edge bands. A computed zero height never certifies by itself. The payload is unchanged: t̂ ≥ 0 for rays and t̂ ∈ [0, 1] for segments by construction; weights follow Lemma W; the accuracy of individual weights is UNVERIFIED. |
+
+**Lemma W, weights of `TriangleHit` [PROVEN].**
+
+1. **Range.** For nonnegative a, b, fl(a + b) ≥ max(a, b) (monotone rounding,
+   max representable), so Ŝ ≥ wᵢ and λ̂ᵢ = wᵢ ⊘ Ŝ ∈ [0, 1].
+2. **Sum.** With W = w₁ + w₂ + w₃, Ŝ = W(1 + θ), (1 − u)² ≤ 1 + θ ≤ (1 + u)²
+   (nonnegative terms; subnormal additions are exact);
+   λ̂ᵢ = (wᵢ/Ŝ)(1 + δᵢ) + ζᵢ, abs(δᵢ) ≤ u, abs(ζᵢ) ≤ 2^(emin−p) only on
+   quotient underflow. Hence abs(Σλ̂ − 1) ≤ 3u/(1 − 4u) + 3·2^(emin−p), the sum
+   taken exactly. (The bound 3u alone is not proven: the upper limit is
+   3u + O(u²).) No multiplications are involved, so contraction does not
+   matter.
+3. **Fallback.** Ŝ = 0 ⇔ every T̂ᵢ = 0. Then every edge certificate fails and
+   the hit is uncertified unless certificate V holds; p* lies within
+   6ε(1 + 12u)·‖o − vᵢ‖/sin θ + 2^(J+1)·η/(abs(s)·‖gᵢ‖) of all three edge
+   lines; the fallback weights 3·fl(1/3) sum to within u/2 of 1.
+
+Items 1 and 2 are independent of scaling, because every wᵢ carries the same
+factor 2^(−J).
+
+##### 8.5.6.11 Determinism and contraction
+
+- **D1** (same binary, run twice, §10.9) holds for these procedures
+  [CONDITIONAL on FA and on following the mandatory procedures].
+- **Bit-identical results across call sites**, including k̂ and therefore
+  `operator==` on planes built from identical inputs, require uniform
+  contraction [CONDITIONAL]. Whether these numerics are compiled under ARNSF's
+  own flags depends on the module form **[G-9, approved; ADR-030]**: they are
+  compiled in `arnsf_geometry` with ARNSF's flags (§8.5.2), which does not
+  change the CONDITIONAL status.
+- Exact cancellation of identical products (Revision 3, L4) is not a
+  guarantee [NOT APPLICABLE].
+
+##### 8.5.6.12 Limitations and guarantee status
+
+Limitations that must stay visible:
+
+1. Every band is forward and per decision. No backward-error guarantee is
+   given.
+2. Band growth: triangle side bands scale as (1/ρ̂)·‖x − a‖, along the line as
+   ‖x − a‖/(ρ̂·sin θ); edge bands as ‖o − vᵢ‖/sin θ; the coplanar band is a
+   posteriori only.
+3. **UNVERIFIED:** the accuracy of the Plane–Plane `Line`; the accuracy and
+   representable range of `closestPoint(Triangle)`; the accuracy of individual
+   `TriangleHit` weights.
+4. B_T is not checked in release builds. Queries without that precondition
+   have the conditional ranges stated above.
+5. FA must hold where the code is compiled; contraction affects bit-equality
+   only.
+6. G-10 remains open (and G-12, which this subsection does not decide; G-8
+   is decided by ADR-033, G-9 by ADR-030, G-11 by ADR-032).
+7. An exact zero height is certified only by vertex coincidence. A ray origin
+   or segment endpoint lying exactly on the plane, but not at a vertex, is
+   always treated as uncertain; certifying it would need exact predicates,
+   which are outside stage 2.
+
+Guarantee status (derivations only; nothing has been implemented or tested):
+
+| # | Guarantee | Status |
+|---|---|---|
+| 1 | All bounds hold with or without FMA contraction (L0) | PROVEN |
+| 2 | γ₃ bound for the implemented `dot` | PROVEN |
+| 3 | `isUnit` ⇒ abs(m − 1) ≤ √ε/2 + ε | PROVEN |
+| 4 | Lemma K | PROVEN |
+| 5 | Bit-equality of k̂ and `operator==` across call sites | CONDITIONAL (uniform contraction) |
+| 6 | S1–S3: no `ilogb(0)`, exact scaling, no overflow, underflow within η | PROVEN |
+| 7 | S4 fast path is bitwise identical | CONDITIONAL |
+| 8 | S6 scale invariance for powers of two | CONDITIONAL |
+| 9 | S7: every public length or position is in world units | PROVEN |
+| 10 | `signedDistance` and `distance` bound | PROVEN |
+| 11 | `signedDistance` and `closestPoint(Plane)` finiteness | CONDITIONAL (≤ Ω/4) |
+| 12 | `closestPoint(Plane)` bound | PROVEN |
+| 13 | Criteria A, B, P | PROVEN |
+| 14 | DEG: G1, G2, correct half-space, for all finite inputs | PROVEN |
+| 15 | Lemma U | PROVEN |
+| 16 | `tryNormal` returns `nullopt` ⇔ degenerate | PROVEN |
+| 17 | `tryFromPoints`: `nullopt` ⇒ degenerate or dist not finite | PROVEN |
+| 18 | `tryFromPoints`: `nullopt` ⇔ degenerate | CONDITIONAL (≤ Ω/2) |
+| 19 | `tryBarycentric` accuracy (Lemma B) | PROVEN |
+| 20 | `tryBarycentric`: `nullopt` ⇔ degenerate | CONDITIONAL |
+| 21 | `closestPoint(Triangle)` accuracy and range | UNVERIFIED |
+| 22 | L-plane, L-scale, L-identity, L-triple | PROVEN |
+| 23 | Coplanar projection orientation certified | PROVEN |
+| 24 | Finiteness of every intersection query inside B_T, including T_max | PROVEN |
+| 25 | Every branch maps to exactly one alternative; every alternative is reachable | PROVEN |
+| 26 | Zero-length conventions | PROVEN |
+| 27 | Lemma BC for Ray–Plane (sign branch) and Segment–Plane | PROVEN |
+| 28 | Lemma BC for triangle T5 | PROVEN |
+| 29 | Lemma BC for triangle T6 (band in world units with J) | PROVEN |
+| 30 | Lemma BC for T7 (Lemma CL, a posteriori) | PROVEN |
+| 31 | An a-priori coplanar band | UNVERIFIED (not claimed) |
+| 32 | `TriangleHit` certificates V/R (ray) and V/S (segment) ⇒ the primitives intersect | PROVEN |
+| 32a | Lemma SC: certified sign, certified zero by vertex coincidence, band for the uncertain case | PROVEN |
+| 32b | Uncertified `TriangleHit` ⇒ side band(s) and/or edge band(s), in world units | PROVEN |
+| 32c | Certifying an exact zero height other than by vertex coincidence | UNVERIFIED (not claimed) |
+| 33 | Lemma W: range and sum | PROVEN |
+| 34 | Lemma W: fallback (uncertified unless V; band in world units) | PROVEN |
+| 35 | Accuracy of individual `TriangleHit` weights | UNVERIFIED |
+| 36 | `CoplanarIntersection` accuracy | CONDITIONAL |
+| 37 | A backward-error band | UNVERIFIED |
+| 38 | `ParallelWithinTolerance` and its radius statements | PROVEN |
+| 39 | Tolerance meaning of `ContainedInPlane`, `CoincidentPlanes`, `CoplanarIntersection` | PROVEN |
+| 40 | Plane–Plane guarantees and Lemmas J and N | PROVEN |
+| 41 | Plane–Plane `Line` is representable | PROVEN |
+| 42 | Plane–Plane `Line` accuracy | UNVERIFIED |
+| 43 | `ParametricPoint` t accuracy; t̂ ≥ 0 for rays | PROVEN |
+| 44 | Classification does not depend on winding, outside the bands | PROVEN |
+| 45 | D1 determinism | CONDITIONAL |
+| 46 | Exact cancellation of identical products (Revision 3, L4) | NOT APPLICABLE |
+| 47 | Parallel tests D1/D2 for line and segment pairs | PROVEN (bounds); semantics NOT APPLICABLE (G-10) |
+
+#### 8.5.7 Tests and benchmarks (stage 2)
+
+For each type and operation, for `float` and `double`, following §10.3–§10.5 and
+the tolerance-justification rule of §8.4:
+
+- Reference values for hand-computable cases (axis-aligned, right angles,
+  unit primitives).
+- Property tests with the deterministic RNG: symmetry where it holds
+  (`distance(s1, s2) == distance(s2, s1)`), **rigid-motion invariance**
+  (transforming all inputs by the same `Transform` transforms results and
+  preserves distances), closest-point optimality (no sampled point of the
+  primitive is closer), consistency between `distance`, `signedDistance`,
+  `closestPoint` and `contains`.
+- Degenerate and boundary coverage: zero-length segments, collinear triangle
+  vertices, zero radii and extents, points exactly on boundaries, parallel and
+  nearly parallel configurations around the certificate and band boundaries
+  of §8.5.6, non-finite inputs to `try` factories, termination tests for
+  violated preconditions (§10.4).
+- **G-7 regression tests** (below): exact-arithmetic checks use the
+  independent oracle of §10.6a. A test that recomputes a decision must use the
+  specified operation order of §8.5.6 to identify which branch fired, and must
+  check the band in exact arithmetic.
+- Micro-benchmark baselines for the main queries (Phase 1 exit criterion),
+  recorded per §9.8; no targets.
+
+**G-7 regression test catalogue [G-7, approved; ADR-029].** All tests below
+are **proposed; none has been executed**, because no geometry implementation
+exists. Each line gives the setup, the expected result and the guarantee
+checked. The origin of each test is the approved revision named in brackets
+(`#n` is the test's number in that revision); expected results are stated in
+the final (Revision 9) semantics, and a row says so where a later revision
+changed an expected result. Tests from different revisions are kept as
+separate rows; the only merged entries are SD-1 and SD-2, because Revision 5's
+K4 is defined as a re-run of exactly Revision 4's tests #8 and #9 with the same
+expected results.
+
+Plane, scaling and construction:
+
+| Id | Setup | Expected | Checks |
+|---|---|---|---|
+| PS-1 [R7] | Plane n = (1, 0, 0), dist = 0; x = (8, 0, 0) | `signedDistance` = 8 exactly, `distance` = 8, `closestPoint` = (0, 0, 0) exactly (an unscaled bug would give 1 and (7, 0, 0)) | S7 |
+| PS-2 [R7] | Same plane; x = (−8, 0, 0) | −8 and (0, 0, 0) | sign after unscaling |
+| PS-3 [R7] | n = (1, 0, 0), dist = 2; x = (8, 3, −5) | `signedDistance` = 6 exactly; `closestPoint` = (2, 3, −5) exactly | common group {x, dist} |
+| PS-4 [R7] | double: n = (1, 0, 0), dist = 2⁵⁹⁹, x = (2⁶⁰⁰, 0, 0); float: the analogue with powers 2⁵⁰ | 2⁵⁹⁹ (float analogous) | large exponents |
+| PS-5 [R7] | x = (2^(emin+1), 0, 0), dist = 0 | 2^(emin+1) exactly | subnormal boundary, scaling up |
+| PS-6 [R7] | Fast path versus the fully scaled path on PS-1 … PS-3 | bitwise identical (ARNSF build without contraction) | S4 |
+| SD-1 [R4 #8; R5 K4] | float: c = 1 + 2⁻¹³ (passes `isUnit`), n = (c, 0, 0), dist = c (the plane x = 1), p = (1000, 0, 0) | `signedDistance` within the §8.5.6.5 bound of 999 (the uncorrected formula gives ≈ 999.122) | Euclidean semantics with non-unit normals |
+| SD-2 [R4 #9; R5 K4] | Same plane, p = (1000, 5, 5) | `closestPoint` within 7ε·(‖p‖ + 999) of (1, 5, 5) (the uncorrected formula is 0.244 off the plane) | `closestPoint` bound |
+| CR-1 [R4 #10] | Criteria A and P with non-unit normals, both sides of each threshold: σ = τa(1 − 16u) and abs(h_E) = τd(1 − 16u) inside; soundness bound plus margin outside | "parallel"/"in plane" inside; the opposite outside | G1, G2, soundness of A and P |
+| K1 [R5] | Planes from every factory, including the default | k̂ == f(stored n) bit for bit; default k̂ == 1 | k̂ initialization |
+| K2 [R5] | `tryFromPointNormal(n, p)` versus `tryFromNormalDistance(n, fl(n·p))` | identical k̂; `operator==` true. **Assumes uniform contraction** (§8.5.6.11, row 5 of the guarantee matrix: CONDITIONAL); valid in ARNSF's own test builds, where k̂ is computed by the one compiled function under ARNSF's flags (§8.5.2) | determinism under FA |
+| K3 [R5] | Copy, assign and move a Plane | equal to the original; `signedDistance` bit-identical | invariant preserved |
+| PF-1 [R4 #12] | Planes with the same (n, dist) built by different factories | bitwise-identical k̂, so `operator==` holds. **Assumes uniform contraction** (§8.5.6.11, row 5 of the guarantee matrix: CONDITIONAL); valid in ARNSF's own test builds, where k̂ is computed by the one compiled function under ARNSF's flags (§8.5.2) | k̂ determinism across factories |
+| S-zero [R6] | Segments, planes and triangle origins with o = a, d₁ = d₂ = 0, or start = end | the zero-branch results of the S5 table; `ilogb(0)` never called | S1 |
+| S-sub [R6] | Triangle with edges 2^(emin+1) | not degenerate; a hit near the centroid | S2 |
+| S-mix [R6] | One group containing 2^emax/4 and 2^emin | no overflow; the small component's error ≤ η | S2, S3 |
+| FP1 [R5] | Configure-time compile test of a geometry header with `-ffast-math` | `#error` | FA enforcement |
+| FP2 [R5] | G-7 property tests with floating-point contraction enabled (`-ffp-contract=fast` and FMA, Clang/GCC). Because `arnsf_geometry` is compiled with ARNSF's own flags (§8.5.2), this requires a dedicated, isolated test configuration/build of ARNSF itself in which the geometry sources are compiled with contraction on — a narrowly scoped testing exception (ADR-031). The production configuration is unchanged: contraction stays disabled (ADR-015) and production guarantees are not weakened. Not implemented yet | all bounds hold | L0 |
+| B_T-1 [R4 #11] | A coordinate of 1e300 (double) in an intersection query | `ARNSF_ASSERT` fires (termination test) | B_T precondition |
+
+Line, ray, segment and plane intersections:
+
+| Id | Setup | Expected | Checks |
+|---|---|---|---|
+| LP1 [R5] | Plane z = 0; line through (0, 0, 1) with direction (1, 0, 0) | `ParallelWithinTolerance` | honesty; criterion A |
+| LP2 [R5] | The same line in the plane z = 0 | `ContainedInPlane` | criterion P |
+| RP1 [R5] | Plane z = 0; ray from (0, 0, 1), direction (0, 0, 1) | `NoIntersection` | certified t < 0 |
+| BC-1 [R7] | Plane z = 0; ray from (0, 0, 1), direction (0, 0, 1) | `NoIntersection`, and the Ray–Plane certificate abs(ŝd_s(o)) > 2ε·Σ̂_s·k̂ holds | Ray–Plane sign branch with its certificate (Lemma BC) |
+| RP2 [R5] | Ray from (0, 0, 1), direction (1, 0, 0) | `ParallelWithinTolerance` | honesty |
+| RP3 [R4 #4] | Ray certified non-parallel, pointing away from the plane | `NoIntersection` | Ray–Plane `NoIntersection` alternative |
+| RP4 [R4 #5] | Ray parallel to the plane and off it | `ParallelWithinTolerance` | honesty |
+| BC-2 [R7] | Plane with a general normal, built so the exact h(o) has magnitude < 2^(emin−p) and the pair is not parallel (search in exact arithmetic) | `NoIntersection` if sign(ĥ_s)·sign(ŝ) > 0; never `ParametricPoint{−0}` | sign branch |
+| SP1 [R5] | Non-unit normal (c = 1 + 2⁻¹³, float); segment crossing at t = 0.5 with s about 2× the allowance | `ParametricPoint`, t ≈ 0.5 | endpoint rule |
+| SP2 [R5] | Coordinates about 2⁵⁰ (double); segment of length 1; both ĥ = 0; classified non-parallel | `ParametricPoint{t = 0}`, no NaN | zero rule |
+| SP3 [R5] | Zero-length segment off / on the plane | `NoIntersection` / `ParametricPoint{0}` | zero-length convention |
+| SP4 [R4 #6] | Segment–Plane: crossing outside [0, 1]; parallel and off the plane; zero-length segment off / on the plane | `NoIntersection`; `ParallelWithinTolerance`; `NoIntersection` / `ParametricPoint{0}` | Segment–Plane alternatives |
+| LP3 [R4 #3] | Line nearly (not exactly) parallel to a plane, off the plane, within τa | `ParallelWithinTolerance`, never `NoIntersection` | honesty |
+| BC-7 [R7] | Segment whose endpoints lie on one side within the band | uncertified `NoIntersection`, and the band holds | Lemma BC, segment sides |
+| PP1 [R5] | n₁ = (0, 0, 1), d₁ = 0; n₂ = normalize(0, 1e-12, 1), d₂ = 1e-3 | `Line`; its point satisfies both plane equations to rounding level | far intersection representable |
+| PP2 [R5] | PP1 with τa = 1e-9 | `ParallelWithinTolerance`; the exact intersection line lies at ≥ g/σ − min abs(δ) (≈ 1e6) | Lemma N |
+| PP3 [R5] | abs(d) = B_T; σ just above the parallel threshold | `Line`, ‖p₀‖ finite | B_T for Plane–Plane |
+| PP4 [R5] | Planes z = 0 and z = 1 | `ParallelWithinTolerance`, returned by the function | variant completeness |
+| PP6 [R4 #1] | Exactly parallel planes z = 0 and z = 1 | `ParallelWithinTolerance`; a `static_assert` checks that `PlanePlaneIntersection` and `LinePlaneIntersection` contain no `NoIntersection` | removal of `NoIntersection` from those variants |
+| PP5 [R4 #2] | Nearly parallel, distinct planes (σ ≈ 1e-17, double) | `ParallelWithinTolerance`; Lemma N radius checked in exact arithmetic | honesty, Lemma N |
+| PC-1 [R3 #1] | n₁ = (1, 0, 0), d₁ = 1; n₂ = c·n₁ = (c, 0, 0), d₂ = c with c = fl(1 + 1e-10), zero tolerances (the same plane, normals scaled differently and equally oriented); and n₂ = (−c, 0, 0), d₂ = −c | `CoincidentPlanes{sameOrientation = true}` and `CoincidentPlanes{sameOrientation = false}`; regression: the superseded Revision 2 criterion abs(d₁ − s·d₂) ≤ distance would not classify them as coincident | coincidence despite differently scaled normal representations |
+| PC-2 [R3 #2] | n₂ = λn₁, d₂ = λd₁ exactly representable and passing `isUnit`, λ = ±(1 + j·2⁻²⁸) (double) / ±(1 + j·2⁻¹³) (float); abs(d) at 2^±40, 2^±300, 2¹⁰⁰⁰ and subnormal 2⁻¹⁰⁶⁰ | always `CoincidentPlanes`, orientation = sign of λ | C-G1, O |
+| PC-3 [R3 #3] | Exactly parallel, **distinct** planes (gap g > 0); not the coincident case of PC-1 | `ParallelWithinTolerance` when τd < g(1 − 12u); `CoincidentPlanes` when τd ≥ g(1 + 12u) + band | C-G2, C-S. Revision 3 expected `NoIntersection` in the first case; Revision 4 removed `NoIntersection` from the Plane–Plane result (ADR-029), so the expected alternative is `ParallelWithinTolerance` |
+| PC-4 [R3 #4] | σ = τa(1 − 16u) and σ = τa(1 + 12u) + 3.5ε + margin; the same pattern for g against τd | PAR, respectively `Line`; analogous for COIN | threshold bands |
+| PC-5 [R3 #5] | d₁ = d₂ = 0; d₁ = 0 with d₂ subnormal; abs(d) ≈ Ω; abs(d₁)/abs(d₂) = 2⁻¹⁰⁰⁰; τd = 1e308 with tiny d | the specified results; no overflow; COIN when PAR on the τd overflow path | extreme distances |
+| PC-6 [R3 #6] | τa = ½, planes at 29°; τa > ½ | correct orientation; assertion on τa > ½ (termination test) | O, precondition |
+| PC-7 [R3 #7] | Exactly translated exactly parallel planes; a nearly parallel pair translated far from the origin | classification unchanged; respectively changed consistently with Lemma J | frame dependence |
+| PC-8 [R3 #8] | `Line` origin with non-unit normals | residuals of both plane equations at rounding level relative to abs(d) + ‖p₀‖ | non-unit-safe origin formula |
+| PC-9 [R3 #9] | Two identical runs of the Plane–Plane tests | bitwise-identical results | D1 |
+
+Triangles:
+
+| Id | Setup | Expected | Checks |
+|---|---|---|---|
+| RT1 [R5] | Triangle (0,0,0), (1,0,0), (0,1,0); ray from (−1000, 0.25, 1.00025e-3), direction normalize(1, 0, −1e-6) | `TriangleHit`, t ≈ 1000.25, barycentric ≈ (0.5, 0.25, 0.25) | nearly parallel ray with a real hit |
+| RT2 [R5] | RT1 with τa = 1e-5 | `ParallelWithinTolerance` (not `NoIntersection`) | honesty |
+| ST1 [R5] | Segment from (−1000, 0.25, z₀) to (1000, 0.25, z₀ − 2e-3), z₀ = 1.00025e-3 | `TriangleHit` at t ≈ 0.500125 | nearly parallel segment |
+| BT1 [R5] | Triangle with edges 2⁹³⁰ near coordinates ±2⁹⁶⁹ (double; float analogous); ray from −B_T | `TriangleHit` or `NoIntersection`; all values finite | B_T for the procedure |
+| BT2 [R5] | Segment of length about 3.4·B_T (float, coordinates about 1e31) | N̂_d finite; correct classification | requirement S |
+| BT3 [R5] | Exactly coplanar ray near B_T, nearly parallel to one edge | finite interval with tExit ≤ T_max, or `NoIntersection` | T_max clamp |
+| PS-7 [R7] | Coplanar ray; triangle with side 2⁻⁴⁰ far from the ray origin (‖o − a‖ ≈ 2⁴⁰) | T_max ≥ the exact tExit; finite interval or `NoIntersection` | T_max units |
+| RT3 [R4 #7] | Ray/Segment–Triangle classified parallel and off the plane | `ParallelWithinTolerance`, never `NoIntersection` | honesty |
+| DEG-scale [R2] | Triangles scaled by exact powers of two (double 2⁻⁶⁶⁴ and 2⁴⁹⁸; float 2^±60) | identical degeneracy classification | S6 (conditional) |
+| UF1 [R5] | Triangle with edges 2^(emin+1); ray aimed at its centroid | `TriangleHit` | DEG scaling, underflow |
+| UF2 [R5] | Segment of length 2^emin crossing a plane | `ParametricPoint` | S, underflow |
+| UF3 [R5] | Point at subnormal coordinates, exactly on a plane through the origin | in-plane classification | S for criterion P |
+| ZT1 [R5] | Zero-length segment against a triangle: off the plane / in the plane inside / in the plane outside / degenerate triangle | `NoIntersection` / `CoplanarIntersection{0, 1}` / `NoIntersection` / `DegenerateTriangle` | zero-length convention, check order |
+| ET-band [R6] | Ray at sin θ ≈ 10⁻¹⁰ crossing near an edge | if uncertified, the exact distance of p* from the edge ≤ the T6 band, checked in exact arithmetic | T6 band |
+| ET-cert [R6] | Ray passing at 10⁶ × that bound outside an edge | `NoIntersection` with the certificate holding | T6 certificate |
+| Bary-far [R6] | ‖x − a‖ = 2^⌊emax/4⌋·L | finite λ̂; error within E_λ | `tryBarycentric` conditional range |
+| TFP-big [R6] | Coordinates of a at 0.6Ω | `nullopt` allowed although not degenerate; `isDegenerate` reports false | `tryFromPoints` conditional range |
+| Orient [R6] | Sliver with ρ̂ just above 4ε, coplanar ray | orientation sign correct; clipping consistent | T7 orientation |
+| BC-3 [R7] | Triangle (0,0,0), (1,0,0), (0,1,0); ray at (2, 2, 0) | `NoIntersection`, T6 certificate holds | T6 certified |
+| BC-4 [R7] | Same triangle; ray at (0.5, 0, 0), exactly on an edge | `TriangleHit` (closed sets), uncertified | T6 boundary (G-8) |
+| BC-5 [R7] | Same triangle; ray at (0.5, −1e-17, 0) with o at distance ≈ 1 | if `NoIntersection`: certificate fails and the world-unit T6 band holds (exact check); if `TriangleHit`: uncertified | Lemma BC, T6 |
+| BC-6 [R7] | Ray origin 1e-300 above the triangle plane, direction upward at 45° | `NoIntersection` from T5; if uncertified, abs(h(o)) ≤ 2.01·A_E·‖o − a‖ | Lemma BC, T5 |
+| BC-8 [R8] | Ray–Triangle with all exponents different and nonzero (edges ≈ 2⁻³⁰, ‖o − a‖ ≈ 2³⁰); segment variant with length ≈ 2¹⁰ | for every i, abs(2^J·T̂ᵢ − Tᵢ) ≤ 2^J·E_T,i (exact, with the exact J); sign(T̂ᵢ) = sign(Tᵢ) whenever abs(T̂ᵢ) > E_T,i | L-scale, L-triple |
+| BC-9 [R8] | BC-5 with every input multiplied by 2⁴⁰ and by 2⁻⁴⁰; segment variant | classification and certificate decisions identical (S6, uniform contraction); if uncertified the world-unit band holds and the computed band scales by exactly 2^(±40) | units of the T6 band |
+| BC-10 [R8] | Segment–Triangle crossing near an edge, d̂ scaled (j_d ≠ 0), start far from the triangle | if uncertified, dist(p*, edge line) ≤ 12ε(1 + 12u)·‖start − vᵢ‖/sin θ + 2^(J+2)·η/(abs(s)·‖gᵢ‖) (exact check) | j_d in J |
+| BW-1 [R7] | Hit with exact weights (0.25, 0.25, 0.5) | each λ̂ᵢ ∈ [0, 1]; abs(Σλ̂ − 1) ≤ 3u/(1 − 4u) + 3·2^(emin−p), exact sum | Lemma W, sum |
+| BW-2 [R7] | Random hits, 10⁶ per type, checked in exact arithmetic | the same bounds; no weight −0 | Lemma W |
+| BW-3 [R7] | Weight normalization with input (0, 0, 0); a searched end-to-end fallback input (tiny triangle, distant grazing ray) | (fl(1/3), fl(1/3), fl(1/3)), sum within u/2; every fallback is uncertified unless V, and the fallback band of Lemma W holds for all three edges | Lemma W, fallback |
+| Z-1 [R9] | Ray with o = a exactly, pointing into the triangle (not parallel) | `TriangleHit` with t̂ = +0, certified by V | exact zero by vertex coincidence |
+| Z-2 [R9, clarified] | Ray origin o = b exactly (the group {o − a} is not zero); the direction is one that T3 classes as non-parallel | (a) `TriangleHit` certified by V (the accuracy of t̂ is not part of this test); or (b) `NoIntersection`, where the test recomputes the deciding values with the specified operation order (ĥ_s, ŝ for T5; T̂ᵢ for T6) to identify the decision, which must be **uncertified** with its band holding in exact arithmetic: T5 rejection — abs(ĥ_s) ≤ A_E·N̂_q,s and abs(h(o)) ≤ 2.01·A_E·‖o − a‖; T6 rejection at edge i — −E_T,i ≤ σ_e·T̂ᵢ < 0 and dist(p*, edge line i) ≤ 12ε(1 + 12u)·‖o − vᵢ‖/sin θ + 2^(J+2)·η/(abs(s)·‖gᵢ‖), J = j_w + k. A certified `NoIntersection` is a failure; the rejection need not come from T5 | V; Lemma BC for T5 and T6; an exact intersection is never certified disjoint |
+| Z-3 [R9] | Triangle in the plane z = 0; o = (0.2, 0.2, 0); non-parallel direction | `TriangleHit`, uncertified (side), even if ĥ_s = 0 | a computed zero does not certify |
+| Z-4 [R9] | Tilted triangle; exact h(o) < 0 tiny and s > 0 (t* < 0), built so T5 passes (search in exact arithmetic) | if `TriangleHit`, it is uncertified and abs(t*)·‖d‖ ≤ 2.01·A_E·‖o − a‖/sin θ | band behind the origin |
+| Z-5 [R9] | o at height ±10⁻²⁰·‖o − a‖ above the plane, pointing toward it | uncertified hit or `NoIntersection`; the band holds | uncertain side |
+| E-1 [R9, clarified] | Segment with start = b exactly, end ≠ start; the direction d̂ is one that T3 classes as non-parallel | (a) `TriangleHit` certified by V; or (b) `NoIntersection`, where the test recomputes the deciding values (ĥ₀,s, ĥ₁,s for T5; T̂ᵢ for T6), and the decision must be **uncertified** with its band holding in exact arithmetic: T5 rejection — the certificate fails, at least because abs(ĥ₀,s) ≤ A_E·N̂₀,s for the start, and some endpoint lies within 2.01·A_E·‖x_j − a‖ of the plane (at least the start, where h₀ = 0); T6 rejection at edge i — −E_T,i ≤ σ_e·T̂ᵢ < 0 and dist(p*, edge line i) ≤ 12ε(1 + 12u)·‖start − vᵢ‖/sin θ + 2^(J+2)·η/(abs(s)·‖gᵢ‖), J = j_w + k + j_d. A certified `NoIntersection` is a failure; the rejection need not come from T5 | segment V; Lemma BC for T5 and T6; an exact intersection is never certified disjoint |
+| E-2 [R9] | Segment from height +1 to −1 through the interior | `TriangleHit` certified by S | certified crossing |
+| E-3 [R9] | One endpoint certified negative; the other at exact height +10⁻²⁰·‖x − a‖ with the same sign as the first but ĥ of opposite sign or zero (search in exact arithmetic) | uncertified `TriangleHit` (if the edges pass); the uncertain endpoint satisfies abs(h) ≤ 2.01·A_E·‖x − a‖; the segment truly lies on one side | "entirely on one side within the band" |
+| E-4 [R9] | Both endpoints uncertain (short segment far from vertex a, nearly at the plane, classed non-parallel) | uncertified; both endpoint bands hold | (d) for both endpoints |
+| E-5 [R9] | Both ĥ have the same sign but are uncertain | `NoIntersection`, uncertified; the T5 band holds | segment branch |
+| E-6 [R9] | Endpoint exactly on an axis-aligned plane (z = 0), not a vertex, with ĥ = 0 | never "certified on plane"; the hit is uncertified | limitation 7 |
+| VAR [R5] | A test matrix linking each variant alternative to a test above that returns it | every alternative returned at least once by an actual function | completeness |
+
+Why Z-2 and E-1 cannot be certified disjoint (from proven statements):
+h(b) = 0 exactly (Lemma SC.2), so the T5 certificate (abs(ĥ_s) > A_E·N̂_s)
+cannot hold; the line meets the plane at p* = b, so fᵢ(b) ≥ 0 for every i and
+the T6 certificate (some fⱼ(p*) < 0) cannot hold.
+
+#### 8.5.8 Later-stage content of the module (not stage 2)
+
+Recorded here only to keep the module boundary visible; specified in later
+stages:
+
+- Stage 3 (Phase 2): mass properties of `Sphere`, `Box`, `Capsule` for a given
+  density — mass, center of mass, inertia tensor — using the stage 2 types
+  without redefining them. Mesh mass properties use the divergence-theorem
+  formulation for closed meshes; open meshes are rejected.
+- Stage 4 (Phase 3): bounding volumes (AABB, bounding sphere), convex hull and
+  static triangle-mesh collision shapes, support functions, GJK distance,
+  EPA/SAT penetration, ray/shape casts and overlap queries; collision-specific
+  use of `Sphere`, `Box`, `Capsule` through the stage 2 types.
+
+#### 8.5.9 Open design decisions (owner approval required)
+
+| Id | Question | Status | Decision / proposal | Alternatives |
+|---|---|---|---|---|
+| G-1 | Representation of points and directions | **APPROVED** (owner, 2026-11-21; ADR-026) | Plain `math::Vector3<T>` with roles defined by contracts and parameter names; no `Point3`/`Direction3` wrappers | Strong wrapper types |
+| G-2 | Line/ray direction | **APPROVED with refinement** (owner, 2026-11-21; ADR-026) | Unit direction guaranteed by construction; no silent normalization: explicit factories `tryNormalizing` / `tryFromPoints` returning `std::optional`; non-aggregate with private members (§8.5.4) | Arbitrary non-zero direction; aggregates with the invariant as a precondition |
+| G-3 | Box representation | **APPROVED** (owner, 2026-11-21; ADR-026) | One general-purpose oriented `Box` (OBB) = `Transform` pose + half-extents (finite, `≥ 0`); no stage 2 AABB; axis-aligned and collision bounds are stage 4 | A stage 2 `AlignedBox` |
+| G-4 | Capsule representation | **APPROVED** (owner, 2026-11-21; ADR-026) | `Segment` + radius (finite, `≥ 0`); no redundant endpoint or orientation state | Pose + half height + radius |
+| G-5 | Zero radius / zero extents | **APPROVED** (owner, 2026-11-21; ADR-026) | Valid degenerate states (point, segment, rectangle); negative dimensions invalid; operation-specific behaviour in §8.5.4 | Require strictly positive values |
+| G-6 | Reporting intersection outcomes | **APPROVED** (owner, 2026-11-21; ADR-028) | Typed, operation-specific `std::variant` results listing only the outcomes possible for each pair of primitives, with named payload structures (§8.5.5.4); `std::optional` stays for construction/validation failures | `std::optional` only; one universal result structure |
+| G-7 | Numerical thresholds, degeneracy, triangle sidedness and intersection classification | **APPROVED — NOT IMPLEMENTED** (owner, 2026-11-22; [ADR-029](DECISIONS.md#adr-029--numerical-accuracy-of-stage-2-geometry-tolerances-scaling-certificates-and-uncertainty-bands); Revision 9 with the clarification of tests Z-2 and E-1) | §8.5.6: IEEE floating-point model FA; three tolerance classes with default 0 plus derived rounding allowances; power-of-two scaling S1–S7; cached plane factor `k̂`; certificates and quantified uncertainty bands (Lemma BC, Lemma SC); double-sided triangles; `CoplanarIntersection`, `DegenerateTriangle` and `ParallelWithinTolerance` results (amending the result lists of ADR-028); regression tests of §8.5.7 specified, none executed | Superseded draft: `√ε` defaults, coplanar overlap and degenerate triangles reported as no hit; single-sided triangle test; caller-supplied thresholds only |
+| G-8 | Boundary inclusion | **APPROVED** (owner, 2026-11-22; [ADR-033](DECISIONS.md#adr-033--boundary-inclusion-semantics-closed-sets-g-8)) — not implemented | Approach A: every primitive is a closed set (§8.5.4); boundary contact is intersection through the existing G-6/G-7 alternatives; the G-7 tie rule (a computed zero counts as included) and all §8.5.6 procedures, certificates and bands are unchanged; `contains` has a mathematical contract (closed set; tolerance overload inclusive, absolute, may be negative) separate from its floating-point implementation, whose numerical status is UNVERIFIED and outside G-7 (§8.5.5.3); no new API, classification, flag or tolerance. Watertight-mesh rules and solid–solid tangency are deferred to stage 4 | Open sets; half-open (tie-breaking) conventions; three-way inside/on/outside classification; a certification flag on `contains` |
+| G-9 | Module form | **APPROVED** (owner, 2026-11-22; [ADR-030](DECISIONS.md#adr-030--geometry-module-form-hybrid-static-library), clarified by [ADR-031](DECISIONS.md#adr-031--g-9-clarifications-procedure-placement-scalar-types-and-fp2)) — not implemented | Hybrid static library `arnsf_geometry` (§8.5.2): class templates, layouts, trivial accessors, tolerance and result types and declarations in public headers; every G-7 procedure and the computation of `k̂` in compiled sources built with ARNSF's floating-point flags, explicitly instantiated for `float` and `double` only; G-7 guarantees unchanged | Header-only templates like `math` (the earlier draft: consumer flags would compile the G-7 procedures); fully compiled with every member out of line (no benefit for trivial members) |
+| G-10 | Tie-breaking for parallel segment pairs | OPEN | Deterministic rule of §8.5.5.2 | Return the midpoint of the overlap interval |
+| G-11 | API shape | **APPROVED** (owner, 2026-11-22; [ADR-032](DECISIONS.md#adr-032--geometry-public-api-shape-g-11)) — not implemented | §8.5.5: free function templates for every operation; static member factories and member accessors; canonical argument order without reversed overloads; tolerances last (separate `IntersectionTolerances<T>` overloads for intersections); `try…` for every `std::optional` return (`barycentric` renamed `tryBarycentric`), `is…` for predicates; `transformed`, `flipped` kept; read-only internal access to private state through `detail::PlaneAccess` | Member functions on primitives; a mixed member/free style; reversed-order overloads; a public or `detail/` header accessor for `k̂` |
+| G-12 | Surface variants and measures | OPEN | Not in stage 2 (closest point/distance refer to solids; volume/area belong with stage 3 mass properties) | Add surface closest points and volume/area as general geometry in stage 2 |
+| G-13 | Construction form of `Plane`, `Sphere`, `Box`, `Capsule` (raised while applying G-2) | **APPROVED with refinement** (owner, 2026-11-21; ADR-027) | Validated construction: private members, read-only accessors, no setters, `std::optional` factories, valid default states; `Segment` and `Triangle` stay aggregates. No factory normalizes silently: `Plane::tryFromPointNormal` validates a unit normal, normalization only through `tryNormalizingFromPointNormal`; unit length checked with the `isUnit` rule (§8.5.4) | Aggregates with invariants as preconditions plus `isValid` |
 
 ### 8.6 `dynamics` module (rigid bodies, Phase 2+)
 
@@ -866,6 +2159,23 @@ framework (§10.4, §6.5).
   job excludes them (`ctest -LE alloc`), because replacing `operator new`
   bypasses part of the sanitizer's allocator checks; they run in all other jobs.
 
+### 10.6a Exact arithmetic oracle (test support, stage 2)
+
+- Lives in `tests/support/` (`arnsf_test/exact.hpp`) and is linked **only into
+  test executables**. It is the independent oracle that geometry regression
+  tests use wherever G-7 requires exact arithmetic (exact signs, exact
+  heights and triple products, band inequalities).
+- Every finite `float`/`double` is converted exactly to a rational; sums,
+  differences, products and quotients are exact (unreduced fractions of
+  arbitrary-precision integers); comparisons are exact. Square roots are
+  bounded rigorously from below and above (`sqrtLowerBound`, `sqrtUpperBound`).
+- It shares no code with `libs/` and performs no floating-point arithmetic after
+  the exact conversion of its inputs.
+- Self-tests check it against constants (powers of two, factorials, the binary
+  value of `0.1`) and against the IEEE error-free transformations TwoSum and
+  TwoProduct, which are theorems of round-to-nearest arithmetic without FP
+  contraction and do not involve the oracle.
+
 ### 10.7 Verification test catalogue (Phase 2+)
 
 | Test | Reference | Checks |
@@ -954,7 +2264,9 @@ Rules supporting D1/D2:
   header self-containment check. This is the **only** implementation of that
   check.
 - `arnsf_core` is a static library; `arnsf_math` is an INTERFACE (header-only)
-  library linking `arnsf::core`.
+  library linking `arnsf::core`. `arnsf_geometry`, when implemented, is a
+  static library with public headers and compiled sources linking
+  `arnsf::math` and `arnsf::core` (§8.5.2, ADR-030); it does not exist yet.
 - **Consumption in M0:** `add_subdirectory` is supported and tested by
   `tests/consumer`, a separate CMake project that adds ARNSF as a
   subdirectory and links `arnsf::core` and `arnsf::math`. `FetchContent` works
@@ -1133,3 +2445,5 @@ Summary — details and licensing in [DEPENDENCIES.md](DEPENDENCIES.md):
 | O-12 | Audit notes not yet incorporated: convergence-order tests must avoid integrators that are exact for the reference solution; exact large-angle pendulum reference; "numerical stability" as its own category in §10.1; ω_max estimate and XPBD wording in §8.9; calibration-vs-verification separation for the axial bar; plasticity strain definition; rigid–deformable coupling risks; D2 chunking in the task interface (ADR-016); CCD for vehicles; float/GPU implications of ADR-009; scaling-benchmark methodology | OPEN | Before the phase each note concerns (Phase 2–7) |
 | O-13 | Stage of solid primitive shapes (sphere, box, capsule) and of shape mass properties | **RESOLVED** — owner decision D5 (ROADMAP.md): primitives in stage 2, mass properties in stage 3, collision-shape use in stage 4; types defined once | — |
 | O-14 | Whether verified CI build artifacts are appropriate at Master stage 1 | **RESOLVED** — owner decision D4 (ROADMAP.md): not required at stage 1; may be revisited on concrete need; releases/packaging/installation stay in stage 9 | — |
+| O-15 | Stage 2 general-purpose geometry design decisions G-1 … G-12 (§8.5.9) | **PARTLY RESOLVED** — G-1 … G-5 (ADR-026) and G-6 (ADR-028) approved 2026-11-21; G-7 (ADR-029), G-8 (ADR-033), G-9 (ADR-030, clarified by ADR-031) and G-11 (ADR-032) approved 2026-11-22, not implemented; G-10, G-12 OPEN | Before stage 2 geometry is implemented |
+| O-16 | Construction form of `Plane`, `Sphere`, `Box`, `Capsule` — decision G-13 (§8.5.9) | **RESOLVED** — approved with refinement 2026-11-21 (ADR-027): validated construction, no silent normalization | — |

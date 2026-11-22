@@ -16,8 +16,9 @@ phases and status in [ROADMAP.md](ROADMAP.md). This document records decisions o
 revision is noted in the record and **does not change its status**. Accepted
 ADRs are never rewritten; they are superseded by new ADRs.
 
-Accepted (all on 2026-11-21): ADR-001, 002, 003, 005, 008, 009, 010, 011, 012,
-013, 014, 015, 017, 018, 022, 023, 025. Every other ADR keeps its status. The
+Accepted on 2026-11-21: ADR-001, 002, 003, 005, 008, 009, 010, 011, 012,
+013, 014, 015, 017, 018, 022, 023, 025, 026, 027, 028. Accepted on 2026-11-22:
+ADR-029, 030, 031, 032, 033. Every other ADR keeps its status. The
 disposition record is in [Owner disposition record](#owner-disposition-record).
 
 **Decision history**
@@ -29,6 +30,14 @@ disposition record is in [Owner disposition record](#owner-disposition-record).
 | 2026-11-21 | v0.2: post-audit revisions of ADR-003, 007, 008, 010, 011, 012, 014, 015, 017 (statuses unchanged); root namespace `arnsf` confirmed by the owner; ADR-025 (GitHub Actions, Clang + libc++ required) accepted by the owner |
 | 2026-11-21 | v0.3: ADR-001, 002, 009, 010, 011, 014 (Catch2 v3), 015, 018, 023 accepted by the owner, including their v0.2 clarifications |
 | 2026-11-21 | v0.4: ADR-003, 005, 008, 012, 013 accepted by the owner (previously Proposed), including their v0.2 clarifications; ADR-017 accepted with owner constraints (Google Benchmark optional, build-time only) |
+| 2026-11-21 | ADR-026 (stage 2 geometry primitives, decisions G-1 … G-5) accepted by the owner |
+| 2026-11-21 | ADR-027 (validated construction for Plane, Sphere, Box, Capsule, decision G-13) accepted by the owner |
+| 2026-11-21 | ADR-028 (typed intersection results, decision G-6) accepted by the owner |
+| 2026-11-22 | ADR-029 (stage 2 geometry numerical-accuracy specification, decision G-7 Revision 9) accepted by the owner; not implemented |
+| 2026-11-22 | ADR-030 (geometry module form: hybrid static library, decision G-9) accepted by the owner; not implemented |
+| 2026-11-22 | ADR-031 (G-9 clarifications: procedure placement, scalar types, FP2) accepted by the owner; supplements ADR-030, which is unchanged; not implemented |
+| 2026-11-22 | ADR-032 (geometry public API shape, decision G-11) accepted by the owner; not implemented |
+| 2026-11-22 | ADR-033 (boundary inclusion semantics: closed sets, decision G-8) accepted by the owner; G-7 unchanged; not implemented |
 
 | ADR | Title | Status |
 |---|---|---|
@@ -57,6 +66,14 @@ disposition record is in [Owner disposition record](#owner-disposition-record).
 | 023 | Dependency acquisition: `find_package` → pinned `FetchContent` | **Accepted** (2026-11-21) |
 | 024 | Configuration as validated plain structs | Proposed |
 | 025 | CI on GitHub Actions; Clang + libc++ required | **Accepted** (owner, 2026-11-21) |
+| 026 | Stage 2 geometry primitives: representation and construction (G-1 … G-5) | **Accepted** (owner, 2026-11-21) |
+| 027 | Validated construction for Plane, Sphere, Box, Capsule; no silent normalization (G-13) | **Accepted** (owner, 2026-11-21) |
+| 028 | Typed, operation-specific intersection results with `std::variant` (G-6) | **Accepted** (owner, 2026-11-21) |
+| 029 | Numerical accuracy of stage 2 geometry: tolerances, scaling, certificates and uncertainty bands (G-7 Revision 9) | **Accepted** (owner, 2026-11-22) — not implemented |
+| 030 | Geometry module form: hybrid static library (G-9) | **Accepted** (owner, 2026-11-22) — not implemented |
+| 031 | G-9 clarifications: procedure placement, scalar types and FP2 (supplements ADR-030) | **Accepted** (owner, 2026-11-22) — not implemented |
+| 032 | Geometry public API shape (G-11) | **Accepted** (owner, 2026-11-22) — not implemented |
+| 033 | Boundary inclusion semantics: closed sets (G-8) | **Accepted** (owner, 2026-11-22) — not implemented |
 
 ---
 
@@ -487,3 +504,488 @@ Tier-1 configuration stays required).
 **Consequences.** C++23 library features must work with libc++ before use
 (ADR-001 allowlist). Workflows live in `.github/workflows/`. Third-party actions
 are pinned by commit SHA (DEPENDENCIES §2.4).
+
+## ADR-026 — Stage 2 geometry primitives: representation and construction
+
+**Status.** Accepted by the project owner, 2026-11-21 (decisions G-1 … G-5 of
+TECHNICAL_SPECIFICATION §8.5.9).
+
+**Context.** Stage 2 adds general-purpose geometry (owner decisions D3, D5 in
+ROADMAP.md). The representation of its primitives fixes API conventions that
+later stages (mass properties, collision) build on, and one choice (G-2)
+refines the aggregate policy of ADR-010 for types with invariants.
+
+**Decision.**
+- **G-1:** points and directions are `math::Vector3<T>`; roles come from
+  contracts and parameter names. No `Point3`/`Direction3` wrapper types.
+- **G-2:** `Line` and `Ray` have unit directions guaranteed by construction.
+  Construction never normalizes silently: explicit factories (`tryNormalizing`,
+  `tryFromPoints`) validate finite, non-zero input, normalize explicitly and
+  report failure with `std::optional`. The types are non-aggregates with private
+  members (the `Matrix3` form of ADR-010), so no invalid instance can be created
+  through the public API.
+- **G-3:** one general-purpose oriented `Box` (OBB): `Transform` pose plus
+  finite, non-negative half-extents. No stage 2 AABB; axis-aligned and other
+  collision bounds belong to stage 4.
+- **G-4:** `Capsule` = `Segment` + finite, non-negative radius; no redundant
+  endpoint or orientation state.
+- **G-5:** zero radius and zero half-extents are valid degenerate forms
+  (point, segment, rectangle); negative dimensions are invalid; behaviour is
+  specified per operation (TECHNICAL_SPECIFICATION §8.5.4).
+
+**Consequences.** ADR-010 is unchanged: its aggregate policy for `Vector3` and
+`Transform` and the non-aggregate form of `Matrix3`/`Quaternion` remain;
+ADR-026 chooses the non-aggregate form for `Line` and `Ray`. The construction
+form of `Plane`, `Sphere`, `Box` and `Capsule` is not decided here (open G-13);
+the remaining geometry choices G-6 … G-12 stay open.
+
+## ADR-027 — Validated construction for Plane, Sphere, Box, Capsule; no silent normalization
+
+**Status.** Accepted by the project owner, 2026-11-21 (decision G-13 of
+TECHNICAL_SPECIFICATION §8.5.9, approved with refinement).
+
+**Context.** ADR-026 (G-2) made `Line` and `Ray` guarantee their unit direction
+by construction. Applying it showed that `Plane`, `Sphere`, `Box` and `Capsule`
+carry invariants too, and that the draft `Plane::tryFromPointNormal` would have
+normalized its input silently. ADR-026 is left unchanged; this record extends
+its construction policy.
+
+**Decision.**
+- `Plane` (finite unit normal, finite signed distance), `Sphere` (finite
+  center, finite radius `≥ 0`), `Box` (valid `Transform`: finite translation
+  and finite unit rotation quaternion; finite half-extents `≥ 0`) and `Capsule`
+  (valid `Segment`, finite radius `≥ 0`) guarantee their invariants at
+  construction: private data members, read-only accessors, no public setters,
+  factories that fail through `std::optional`, and a valid default state.
+- `Segment` and `Triangle` remain aggregates.
+- No factory normalizes silently. A factory taking a direction or normal
+  validates unit length with the existing `isUnit` rule (`|‖v‖² − 1| ≤ √ε`);
+  normalization is offered only through separately and explicitly named
+  factories (for example `Plane::tryNormalizingFromPointNormal`), the same
+  principle ADR-026 applies to `Line` and `Ray`. No new global epsilon.
+
+**Consequences.** Every stage 2 primitive except `Segment` and `Triangle` is
+valid by construction, so operations need no validity preconditions for them.
+Factory details are specified in TECHNICAL_SPECIFICATION §8.5.4. Geometry
+decisions G-6 … G-12 remain open.
+
+## ADR-028 — Typed, operation-specific intersection results with `std::variant`
+
+**Status.** Accepted by the project owner, 2026-11-21 (decision G-6 of
+TECHNICAL_SPECIFICATION §8.5.9).
+
+**Context.** Stage 2 geometry intersections can have geometrically distinct
+outcomes (no intersection, a point, a line, containment, coincidence).
+`std::optional` alone would merge them, and a universal result structure with
+optional fields would allow meaningless combinations.
+
+**Decision.**
+- Each intersection operation returns its own `std::variant` alias whose
+  alternatives are exactly the outcomes mathematically possible for that pair
+  of primitives; outcomes such as "contained" or "coincident" are defined per
+  operation and appear only where they can occur.
+- Payloads are small named structures (for example a parameter and point, or
+  barycentric coordinates); a line result is the validated `Line` type itself.
+- `std::optional` remains the convention for construction and validation
+  failures (ADR-026, ADR-027); intersection results never encode them.
+- Library code reads variants with `std::visit`, `std::holds_alternative` or
+  `std::get_if`, never `std::get` (which throws; ADR-011).
+
+**Consequences.** The concrete result types are specified in
+TECHNICAL_SPECIFICATION §8.5.5.4. Thresholds, boundary handling, triangle
+sidedness and coplanar overlap remain with the open decisions G-7 and G-8; if
+G-7 decides to report coplanar overlap, the affected result types gain a
+named alternative. ADR-026 and ADR-027 are unchanged.
+
+## ADR-029 — Numerical accuracy of stage 2 geometry: tolerances, scaling, certificates and uncertainty bands
+
+**Status.** Accepted by the project owner, 2026-11-22 (decision G-7 of
+TECHNICAL_SPECIFICATION §8.5.9, Revision 9, including the clarification of
+regression tests Z-2 and E-1). **Not implemented**: no geometry code exists and
+none of the specified regression tests has been executed.
+
+**Context.** Stage 2 geometry decides questions such as "parallel", "in the
+plane", "degenerate" and "inside the triangle" with floating-point arithmetic.
+The earlier draft of G-7 used built-in `√ε` defaults and reported coplanar
+overlap and degenerate triangles as no hit. Review showed that such fixed
+thresholds have no rounding-error justification, that a computed result could
+claim disjointness for primitives that intersect, and that formulas assuming
+exactly unit normals were wrong for normals accepted by the `isUnit` rule
+(ADR-027). G-7 went through nine revisions; Revision 9 is the approved result.
+
+**Decision.** [TECHNICAL_SPECIFICATION §8.5.6](TECHNICAL_SPECIFICATION.md#856-numerical-model-and-guarantees-g-7-approved-adr-029)
+(numerical model and guarantees),
+§8.5.5 (operations and result types) and §8.5.7 (regression tests) are the
+binding numerical-accuracy specification for stage 2 geometry. In summary:
+
+- **Floating-point model.** IEEE binary32/binary64, round-to-nearest,
+  `FLT_EVAL_METHOD == 0`, no reassociation or finite-math modes, correctly
+  rounded basic operations and square root; FMA contraction may or may not
+  occur and every bound holds either way. Public geometry headers reject
+  fast-math modes at compile time.
+- **Tolerances.** Three separate classes — angular, degeneracy, distance — in
+  `IntersectionTolerances<T>`, all defaulting to 0. Each decision adds a
+  rounding allowance derived for that criterion; there is no global epsilon
+  (ADR-010).
+- **Scaling.** A power-of-two scaling procedure (S1–S7) with an explicit zero
+  branch keeps intermediates in range; public lengths and positions are
+  returned in world units.
+- **Planes.** `Plane` caches a private derived factor `k̂ = 1/‖normal‖`,
+  computed from the stored normal by every factory, so signed distances,
+  closest points and parallel tests are Euclidean without normalizing or
+  mutating the stored normal. This extends ADR-027 (private members) without
+  changing it.
+- **Certificates and bands.** Every decision that returns `NoIntersection` or
+  `TriangleHit` has a branch condition and a certificate. A result is either
+  certified or lies in a quantified uncertainty band (Lemma BC). Ray/segment–
+  triangle side certificates follow Lemma SC; an exact zero height is
+  certified only by vertex coincidence.
+- **Results.** Triangles are double-sided. The result lists of ADR-028 are
+  amended: `ParallelWithinTolerance` replaces `NoIntersection` wherever the
+  primitives are only classified parallel (so `NoIntersection` is removed from
+  Line–Plane and Plane–Plane, where disjointness cannot be certified), and
+  Ray/Segment–Triangle gain `CoplanarIntersection` and `DegenerateTriangle`.
+  ADR-028's principle — alternatives are exactly the possible outcomes — is
+  unchanged; ADR-028 anticipated these named alternatives. The first variant
+  alternative is an empty tag (`NoIntersection` where possible, otherwise
+  `ParallelWithinTolerance`).
+- **Input range.** Intersection queries require coordinates and plane
+  distances within `B_T = 2^(emax−p)`; other operations state their conditional
+  ranges.
+
+**Why these procedures are required.** Ordinary textbook formulas give no
+statement about what a computed answer means near the decision boundaries:
+they can report disjointness for intersecting primitives, divide by quantities
+that are zero only after rounding, overflow inside the supported range, or
+mix scaled and world units. The specified procedures make every reported
+outcome either provably correct or provably within a stated distance of the
+true configuration, under the stated floating-point model.
+
+**Relationship to the implementation.** The geometry implementation must
+follow the mandatory procedures of §8.5.6 (operation order, scaling groups,
+branch conditions); the allowance constants are tied to that order, and a
+different formula requires a new derivation and an ADR. The module form
+(G-9), API shape (G-11), boundary inclusion (G-8), the segment-pair rule
+(G-10) and surface variants (G-12) are **not** decided by this ADR and remain
+open.
+
+**Specification approval is not implementation verification.** This ADR
+approves the mathematics. The status labels in §8.5.6 (PROVEN, CONDITIONAL,
+UNVERIFIED, NOT APPLICABLE) describe derivations, not code. The regression
+tests of §8.5.7 are specified but have **not** been executed against any
+geometry implementation; G-7 counts as implemented only when code following
+§8.5.6 exists and those tests pass in CI. The exact-arithmetic test oracle
+(§10.6a) is test infrastructure for that verification, not part of the
+decision.
+
+**Remaining limitations (recorded in §8.5.6.12).**
+- Bands are forward and per decision; no backward-error guarantee is given.
+- Band growth with sliver triangles, distant origins and grazing angles; the
+  coplanar band is a posteriori only.
+- **UNVERIFIED:** the accuracy of the Plane–Plane `Line`, the accuracy and
+  representable range of `closestPoint(Triangle)`, the accuracy of individual
+  `TriangleHit` weights, an a-priori coplanar band, and any backward-error
+  band; certifying an exact zero height other than by vertex coincidence is not
+  claimed.
+- The `B_T` precondition is not checked in release builds.
+- Bit-identical results across call sites need uniform FP contraction
+  (depends on G-9).
+
+**Consequences.** TECHNICAL_SPECIFICATION §8.5.5.4 lists the amended result
+types, §8.5.6 the procedures and guarantees, and §8.5.7 the regression test
+catalogue. ROADMAP records G-7 as approved and not implemented. ADR-026,
+ADR-027 and ADR-028 are not rewritten; this record extends them as described.
+
+## ADR-030 — Geometry module form: hybrid static library
+
+**Status.** Accepted by the project owner, 2026-11-22 (decision G-9 of
+TECHNICAL_SPECIFICATION §8.5.9). **Not implemented**: no `arnsf_geometry`
+target, header or source exists yet.
+
+**Context.** ARNSF applies its compiler flags `PRIVATE` to its own targets;
+consumers keep their own flags (`cmake/ArnsfCompilerFlags.cmake`). Code in a
+header-only module such as `arnsf::math` is therefore compiled with the
+consumer's flags, while compiled ARNSF sources are built with ARNSF's
+floating-point flags (`-ffp-contract=off`, MSVC `/fp:precise`; §10.9, checked
+by `test_fp_contraction`). The approved numerical specification of geometry
+(ADR-029, TECHNICAL_SPECIFICATION §8.5.6) states its bounds under the
+floating-point model FA, allows FMA contraction (every bound holds either way),
+and leaves bit-identity of the cached `Plane` factor `k̂` and of `Plane`
+`operator==` across call sites CONDITIONAL on uniform contraction. With a
+header-only form, the G-7 procedures, including the computation of `k̂`, would
+be compiled into each consumer translation unit under that consumer's flags.
+
+**Decision.** `arnsf_geometry` is a **static library** (ADR-018) with public
+headers and compiled sources (TECHNICAL_SPECIFICATION §8.5.2):
+
+- **Public headers** contain class templates and their data layouts, trivial
+  accessors and default states, tolerance types, result tags, payloads and
+  variant aliases, declarations of the numerical procedures, and the
+  floating-point model guards required by G-7.
+- **Compiled `.cpp` sources** contain every procedure governed by G-7 and all
+  associated numerical calculations — scaling, degeneracy checks, distances,
+  parallelism, in-plane tests, intersections and certificates — and the
+  computation of the private `Plane` factor `k̂`. Public headers contain no
+  definition of these procedures.
+- **Scalar types.** All G-7 numerical procedures are explicitly instantiated
+  for `float` and `double` only. Other scalar types are rejected with a
+  `static_assert` (consistent with FA1 of ADR-029: IEEE binary32/binary64).
+- **`k̂`.** Computed through a single out-of-line function in the compiled
+  sources, used by every `Plane` factory, and stored as a private member. The
+  helper may be marked non-inlinable if implementation-level verification
+  justifies it; no other numerical procedure is required to be non-inlinable.
+- **Floating-point flags.** The geometry component is built with ARNSF's
+  floating-point compiler flags.
+
+**Numerical guarantees are not strengthened.** This ADR makes the G-7
+computations use ARNSF's compiled implementation; it changes no guarantee of
+ADR-029. Bit-identity of `k̂` and of `Plane` `operator==` across call sites
+remains **CONDITIONAL on uniform contraction** (§8.5.6.11). No bit-identity
+across compilers or platforms is introduced (determinism level D3 is not a
+goal, ADR-015). Regression tests K2 and PF-1 state the uniform-contraction
+condition they assume.
+
+**IPO/LTO.** Geometry builds currently use no interprocedural or link-time
+optimization. Enabling it in the future requires a separate verification of
+the floating-point guarantees, because it can move compiled code across the
+boundary at which ARNSF's flags apply.
+
+**Test FP2.** The G-7 bounds must be tested with floating-point contraction
+enabled. Because the geometry sources are compiled with ARNSF's flags, this
+must be implemented later as an isolated test configuration/build of ARNSF
+itself; it must not change the normal production floating-point
+configuration. It is not implemented by this ADR.
+
+**Alternatives considered.**
+- *Header-only templates, like `arnsf::math`* (the earlier G-9 draft): maximal
+  inlining and the simplest build, but the G-7 procedures and `k̂` would be
+  compiled with each consumer's flags, possibly differently in different
+  translation units; ARNSF cannot portably force its floating-point flags onto
+  consumer code without changing the consumers' flags; and every consumer
+  translation unit would compile the full procedures.
+- *Fully compiled, every member out of line*: the same flag control as the
+  hybrid, but trivial accessors and default states, which involve no
+  floating-point computation, would lose inlining for no benefit.
+
+**Consequences and trade-offs.**
+- The G-7 procedures are not inlined across the library boundary; calls to
+  small queries cost a function call. Performance is measured with the stage 2
+  micro-benchmarks; batched interfaces, if needed, are a later decision.
+- The G-7 procedures cannot be instantiated for scalar types other than
+  `float` and `double`.
+- Both instantiations are compiled in every build and CI configuration of the
+  library, including warnings-as-errors, no-exceptions and sanitizer jobs.
+- The header/source split must be maintained when operations are added: a
+  procedure governed by G-7 belongs in the compiled sources.
+- Tests and benchmarks link `arnsf::geometry`; the consumer project links it
+  once it exists.
+- **Not decided here:** API shape (G-11), boundary inclusion (G-8), parallel
+  segment pairs (G-10), surface variants and measures (G-12), shared libraries
+  (ADR-018) and C++20 modules (ADR-005). `arnsf::math` stays header-only
+  (ADR-018).
+- ADR-005, ADR-015, ADR-018 and ADR-029 are unchanged; ADR-029's reference to
+  G-9 as open is resolved by this record.
+
+## ADR-031 — G-9 clarifications: procedure placement, scalar types and FP2
+
+**Status.** Accepted by the project owner, 2026-11-22. Supplements ADR-030
+(decision G-9), which remains accepted and unchanged. **Not implemented.**
+
+**Context.** An independent review of ADR-030 found three points that its text
+leaves open: where numerical procedures outside G-7 belong, whether the
+`float`/`double` restriction applies to every geometry template, and how the
+contraction-enabled test FP2 relates to ADR-015. Accepted ADRs are never
+rewritten, so the owner's clarifications are recorded here. They do not
+change the hybrid architecture of ADR-030, any guarantee of ADR-029 (G-7), or
+ADR-015.
+
+**Decision.**
+
+- **A. Numerical procedures not governed by G-7.** Every procedure governed
+  by G-7 has its implementation in the compiled sources (ADR-030). Numerical
+  procedures **not** governed by G-7 may reside in public headers or in
+  compiled sources. Their placement is decided individually when an operation
+  is implemented, considering API requirements, performance, implementation
+  dependencies and template-instantiation requirements. There is no blanket
+  requirement that every numerical procedure is compiled. G-9 does not
+  prescribe the placement of individual operations such as `closestPoint` or
+  `transformed`; the API shape remains with G-11.
+- **B. Scalar types.** All public `arnsf::geometry` templates support only
+  `float` and `double`; any other scalar type is rejected at compile time with
+  an appropriate `static_assert`, so no geometry type is partially supported.
+  This restriction applies only to `arnsf::geometry`; `arnsf::math` retains
+  its broader `std::floating_point` template support. It is consistent with
+  FA1 of ADR-029 (IEEE binary32/binary64).
+- **C. FP2 and ADR-015.** Production builds keep floating-point contraction
+  disabled under ADR-015, with ARNSF's normal compiler flags unchanged. Test
+  FP2 may use a dedicated, isolated test build of ARNSF with contraction
+  enabled. This is a narrowly scoped testing exception to verify the G-7
+  bounds under contraction; it must not alter the production configuration or
+  weaken production guarantees. The exact FP2 configuration is reviewed when
+  FP2 is implemented.
+
+**Consequences.** TECHNICAL_SPECIFICATION §8.5.2 and the FP2 entry of §8.5.7
+state these rules and reference this ADR. ADR-015, ADR-029 and ADR-030 are
+unchanged; the bit-identity of `k̂` and of `Plane` `operator==` across call
+sites remains CONDITIONAL on uniform contraction. G-8, G-10, G-11 and G-12
+remain open.
+
+## ADR-032 — Geometry public API shape (G-11)
+
+**Status.** Accepted by the project owner, 2026-11-22 (decision G-11 of
+TECHNICAL_SPECIFICATION §8.5.9). **Not implemented**: no geometry code exists.
+
+**Context.** `arnsf::math` uses free functions for operations and static
+member factories. G-2 and G-13 (ADR-026, ADR-027) fix static factories,
+read-only accessors and validated construction. G-6 (ADR-028) establishes
+operation-specific `std::variant` results for intersections; construction and
+validation failures use `std::optional` according to the approved
+conventions; G-7 (ADR-029) separately specifies `std::optional` results for
+certain numerical operations, including `tryNormal` and `tryBarycentric`,
+leaves the signatures to G-11, and gives the cached `Plane` factor `k̂` no
+public accessor. G-9 (ADR-030, ADR-031) places the G-7 procedures in compiled
+sources and restricts geometry templates to `float` and `double`.
+
+**Decision.** TECHNICAL_SPECIFICATION §8.5.5 ("API shape") records the
+decision in full. In summary:
+
+- **Free functions.** Every geometry operation is a free function template in
+  `arnsf::geometry`; factories remain static member functions and accessors
+  remain member functions; no geometry operation is a member function.
+- **Scalar type.** Function templates support `float` and `double`, with the
+  scalar type deduced from the arguments (ADR-031); G-7-governed procedures
+  follow the compiled-source and explicit-instantiation architecture of
+  ADR-030 and ADR-031.
+- **Argument order.** Point queries take (primitive, point). Pair operations
+  take first the primitive whose parameter the result reports, following the
+  order of §8.5.4 (line, ray, segment, plane, triangle). Same-type pairs keep
+  the caller's order; the payload's "first" and "second" fields refer to
+  argument positions. `transformed(T_AB, primitive)` takes the transform
+  first. There are no reversed-order overloads.
+- **Tolerances.** Tolerance parameters come last. Every intersection
+  operation has a separate overload taking `IntersectionTolerances<T>`, as G-7
+  requires; other operations take their trailing tolerance parameters as
+  specified in §8.5.5.
+- **Naming.** Every function that returns `std::optional` is named `try…`;
+  predicates are named `is…`; `transformed` and `flipped` keep their names.
+  The function `barycentric` is renamed `tryBarycentric` — a naming change
+  only; its return type and the G-7 mathematics are unchanged. The line-pair
+  closest-points operation is named `tryClosestPoints` only if it returns
+  `std::optional`; its return type and parallel-pair semantics remain
+  undecided. Struct fields named `barycentric` are unchanged. The `try` rule is
+  a naming convention, not permission to introduce new operations that
+  return `std::optional`.
+- **Internal access to private state.** The public `Plane` header contains
+  only a forward declaration of `detail::PlaneAccess` and a friend
+  declaration; its definition exists only in a private header under
+  `libs/geometry/src/`. It provides read-only access to the private state that
+  compiled procedures need, such as `k̂`; it exposes no mutation, no
+  construction and no public accessor, does not bypass validated construction,
+  and is an internal implementation mechanism, not supported public API.
+
+**Alternatives considered.**
+- *Member functions for every operation:* asymmetric for pairs, class headers
+  grow with every new pair, and unlike `arnsf::math`.
+- *A mixed member/free style:* two conventions to learn and maintain.
+- *Reversed-order overloads:* duplicated API surface and explicit
+  instantiations, and ambiguous references to "first" and "second" in
+  payloads.
+- *A public or `detail/` header accessor for `k̂`:* visible to consumers,
+  contrary to ADR-029's "no public accessor".
+
+**Consequences.**
+- IDE discovery is weaker than with member functions; documentation uses
+  qualified calls (`geometry::intersect(…)`) to avoid argument-dependent
+  lookup clashes with user templates.
+- One friend declaration per type whose private state compiled procedures
+  need (today only `Plane`).
+- The function name `barycentric` is updated to `tryBarycentric` in the G-7
+  text of TECHNICAL_SPECIFICATION (wording only).
+- ADR-026 … ADR-031 are unchanged; this record supplements them. G-2, G-6,
+  G-7, G-9 and G-13 are unchanged.
+- **Not decided here:** boundary inclusion (G-8); parallel segment-pair and
+  line-pair behaviour, including the return type of the line-pair
+  closest-points operation (G-10 or a separate owner decision); surface
+  variants and measures (G-12).
+
+## ADR-033 — Boundary inclusion semantics: closed sets (G-8)
+
+**Status.** Accepted by the project owner, 2026-11-22 (decision G-8 of
+TECHNICAL_SPECIFICATION §8.5.9, Approach A). **Not implemented**: no geometry
+code exists.
+
+**Context.** §8.5.4 already describes every stage 2 primitive as a closed set,
+and G-7 (ADR-029) specifies how the procedures of §8.5.6 treat a computed
+zero: it counts as included, and each procedure states its branch conditions,
+certificates and uncertainty bands. The specification marked boundary
+inclusion as open (G-8) and noted that G-8 might change how ties within the
+uncertainty bands are resolved. The draft text also described `contains` as
+using "exact comparisons", which mixed its mathematical meaning with a
+floating-point implementation that has not been analysed.
+
+**Decision.** TECHNICAL_SPECIFICATION §8.5.4, §8.5.5.3 and §8.5.6.0 record the
+decision in full. In summary:
+
+- **Closed sets.** Every stage 2 primitive is a closed set: the origin of a
+  ray, both endpoints of a segment, the edges and vertices of a triangle and
+  the surface of a sphere, box or capsule belong to it. Degenerate shapes of
+  G-5 are closed lower-dimensional sets without interior. Boundary contact
+  counts as intersection and is reported through the result alternatives
+  already defined by G-6 and G-7.
+- **G-7 is unchanged.** The G-7 tie rule is kept exactly: a computed zero
+  counts as included. The procedures of §8.5.6 keep their branch conditions,
+  certificates, uncertainty bands and guarantees. G-8 does not change how ties
+  within the uncertainty bands are resolved, and changes nothing in G-7.
+- **`contains`: contract and implementation are separate.**
+  `contains(Sphere | Box | Capsule, p)` is true if and only if `p` belongs to
+  the closed set of §8.5.4 (boundary included); the implementation evaluates
+  the defining inequality on floating-point values with zero tolerance, and
+  zero tolerance does not mean exact arithmetic.
+  `contains(Sphere | Box | Capsule, p, tolerance)` is true if and only if the
+  mathematical signed distance of `p` is `≤ tolerance` (inclusive);
+  `tolerance` is absolute, in length units, and may be negative, which shrinks
+  the set; the implementation evaluates with floating-point values.
+  Containment for lines, rays, segments, planes and triangles remains
+  "distance ≤ caller tolerance", with no dedicated predicate.
+- **Numerical status of `contains`: UNVERIFIED.** The mathematical contract is
+  the definition of `contains` and is not weakened or made approximate. How
+  closely the floating-point result follows it has not been analysed: near the
+  boundary, for degenerate shapes (G-5) and for extreme magnitudes the
+  computed result may differ from the mathematical one, and no bound is
+  given.
+- **G-7 guarantees do not apply to `contains`.** `contains` is not a procedure
+  of §8.5.6; none of the G-7 certificates, uncertainty bands, rounding
+  allowances or tolerance classes applies to it, and no G-7 guarantee may be
+  inferred for it.
+- **No new API.** No new operation, overload, result alternative, three-way
+  (inside/on/outside) classification, certification flag, tolerance class or
+  epsilon is introduced.
+- **Deferred to stage 4.** Watertight rules for triangle meshes (shared edges
+  and vertices counted once) and solid–solid tangency semantics.
+
+**Alternatives considered.**
+- *A — closed sets, G-7 tie rule unchanged (chosen):* matches §8.5.4 and the
+  approved G-7 procedures; no change to proven or conditional guarantees.
+- *B — open sets:* boundary contact would not be intersection; contradicts the
+  approved primitive definitions and G-5 degenerate shapes (which would
+  become empty), and would require new G-7 branches.
+- *C — half-open or tie-breaking conventions (for example, watertight edge
+  ownership):* useful for meshes, but requires an exact or certified
+  orientation scheme that stage 2 does not have; deferred to stage 4.
+- *D — three-way classification or a certification flag on `contains`:* new
+  API surface and new numerical analysis; not needed for stage 2.
+
+**Consequences.**
+- TECHNICAL_SPECIFICATION §8.5.4 states the closed-set rule; §8.5.5.3 gives
+  each `contains` overload a mathematical contract and an implementation
+  note and marks its numerical status UNVERIFIED; §8.5.6.0 no longer says that
+  G-8 may change tie resolution. The §8.5.6 procedures are unchanged.
+- Callers that need robust containment near a boundary or for degenerate
+  shapes use the tolerance overload, as G-5 already advises; its result is
+  likewise not covered by a G-7 guarantee.
+- Any future numerical analysis of `contains` requires a separate owner
+  decision.
+- ADR-026 … ADR-032 are unchanged; this record supplements them. G-5, G-6,
+  G-7, G-11 and G-13 are unchanged.
+- **Not decided here:** parallel segment-pair and line-pair behaviour (G-10);
+  surface variants and measures (G-12).
