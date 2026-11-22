@@ -5,8 +5,9 @@
 
 include(ArnsfTesting)
 
-# Crash-dialog suppression, abort observer, deterministic RNG, approximate helpers.
-add_library(arnsf_test_support STATIC src/crash_handling.cpp)
+# Crash-dialog suppression, abort observer, deterministic RNG, approximate helpers,
+# exact arithmetic oracle (G-7 regression tests).
+add_library(arnsf_test_support STATIC src/crash_handling.cpp src/exact.cpp)
 target_include_directories(arnsf_test_support PUBLIC include)
 target_link_libraries(arnsf_test_support PUBLIC arnsf::core arnsf::math)
 arnsf_apply_build_flags(arnsf_test_support)
@@ -24,7 +25,7 @@ target_compile_features(arnsf_alloc_counter PUBLIC cxx_std_23)
 arnsf_apply_build_flags(arnsf_alloc_counter)
 
 arnsf_add_catch_test(arnsf_support_tests
-    SOURCES tests/test_rng.cpp
+    SOURCES tests/test_rng.cpp tests/test_exact.cpp
     LABELS support)
 
 arnsf_add_catch_test(arnsf_alloc_counter_tests
