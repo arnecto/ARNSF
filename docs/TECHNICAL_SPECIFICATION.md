@@ -587,8 +587,8 @@ C++26).
 > specifies the stage 2 (Math Core) part of the `geometry` module. Design
 > choices are marked **[G-n]** and collected in §8.5.9: G-1 … G-5 (ADR-026),
 > G-6 (ADR-028), G-7 (ADR-029), G-8 (ADR-033), G-9 (ADR-030, ADR-031),
-> G-11 (ADR-032) and G-13 (ADR-027) are **approved** by the owner; G-10 and
-> G-12 are still **open**.
+> G-10 (ADR-034), G-11 (ADR-032) and G-13 (ADR-027) are **approved** by the
+> owner; G-12 is still **open**.
 > Nothing here is implemented yet: approval of a specification is not
 > implementation or verification.
 
@@ -880,8 +880,9 @@ Not implemented yet.
   `barycentric` is named **`tryBarycentric`** (a rename only: its return type
   and the G-7 mathematics are unchanged). The line-pair closest-points
   operation is named `tryClosestPoints` only if it returns `std::optional`;
-  its return type and parallel-pair semantics remain undecided (G-10 or a
-  separate owner decision). Struct fields named `barycentric` are unchanged.
+  its return type and parallel-pair semantics were left to G-10, which
+  decides them (ADR-034): it returns `std::optional` and is therefore named
+  `tryClosestPoints` (§8.5.5.2). Struct fields named `barycentric` are unchanged.
 - **Internal access to private state.** Compiled procedures read private state
   that has no public accessor (such as the `Plane` factor `k̂`) only through
   `detail::PlaneAccess`. The public `Plane` header contains only a forward
@@ -919,9 +920,85 @@ not part of stage 2 **[G-12]**.
 | `distance(Plane, p)` | `T ≥ 0` | `abs(signedDistance)` |
 | `signedDistance(Sphere \| Box \| Capsule, p)` | `T` | Negative inside, zero on the surface, positive outside (exact Euclidean signed distance) |
 | `distance(Sphere \| Box \| Capsule, p)` | `T ≥ 0` | Distance to the solid: `max(signedDistance, 0)` |
-| `closestPoints(Segment, Segment)` | `{pointOnFirst, pointOnSecond, s, t}` | Clamped closest-point pair. Segments classified parallel by test D2 of §8.5.6.5 have no unique pair: the result is deterministic — `s` is chosen first as the clamped projection of the second segment's `start` onto the first, then `t` from `s` **[G-10, open]**. Degenerate segments reduce to point–segment |
-| `closestPoints(Line, Line)` (draft) | `std::optional<{pointOnFirst, pointOnSecond, s, t}>` (draft) | Draft: `nullopt` for lines classified parallel by test D1 of §8.5.6.5 (every point has a partner at the same distance); `distance(Line, Line)` is still defined for them. **Undecided:** the return type and parallel-pair semantics (G-10 or a separate owner decision); if the operation returns `std::optional`, it is named `tryClosestPoints` (G-11) |
-| `distance(Segment, Segment)`, `distance(Line, Line)` | `T ≥ 0` | Distance of the pair above (defined also when parallel) |
+| `closestPoints(Segment, Segment)` | `ClosestPointPair<T>{pointOnFirst, pointOnSecond, s, t}`, `s, t ∈ [0, 1]` | See "Segment and line pairs" below **[G-10, approved; ADR-034]** |
+| `distance(Segment, Segment)` | `T ≥ 0` | ‖pointOnFirst − pointOnSecond‖ of the pair returned by `closestPoints(Segment, Segment)`, computed with the scaled norm of the S5 row "Norm of a non-unit vector" (§8.5.6.4), never from unscaled component squares. When D2 returns `non-parallel`, SS-A is used and the distance equals D* in exact arithmetic. When D2 returns `parallel`, R2 is used and the distance is at least D* and exceeds it by at most 2σ‖Q₁ − Q₀‖ in exact arithmetic. It can be > 0 for segments that touch. Rounding: UNVERIFIED **[G-10, approved; ADR-034]** |
+| `tryClosestPoints(Line, Line)` | `std::optional<ClosestPointPair<T>>`; `s`, `t` are signed lengths in world units | See "Segment and line pairs" below **[G-10, approved; ADR-034]** |
+| `distance(Line, Line)` | — | **Deferred from stage 2** **[G-10, approved; ADR-034]** |
+
+**Segment and line pairs [G-10, approved; [ADR-034](DECISIONS.md#adr-034--closest-points-for-segment-and-line-pairs-g-10-d1d2-evaluation-clarification)].**
+Not implemented. Notation: the first segment is `P₀ = first.start`,
+`P₁ = first.end`, the second `Q₀ = second.start`, `Q₁ = second.end`; D* is the
+exact minimum distance; σ is the sine of the angle between the two directions.
+The numerical procedures are specified in §8.5.6.13.
+
+*Contract of `closestPoints(Segment, Segment)`:*
+
+- *Mathematical minimum.* The minimum distance D* between the two closed
+  segments always exists. The minimizing pair is unique except when the
+  segments are exactly parallel and their projections overlap with positive
+  length. The parameter on a zero-length segment is never unique.
+- *Numerical classification.* The pair is classified by test D2 with τa = 0
+  (§8.5.6.5). "Non-parallel" certifies σ > 0, so the pair is unique.
+  - D2 is a numerical classification, not an exact-parallelism test. An
+    exactly parallel pair is always classified as parallel.
+  - The guarantees are one-way: a `parallel` result implies σ ≤ 6.8285ε; a
+    `non-parallel` result implies σ > 1.1715ε.
+  - Between these bounds, no classification outcome is guaranteed by the
+    derived bounds alone.
+- *Non-parallel branch.* Procedure SS-A yields, in exact arithmetic, the
+  unique minimizing pair.
+- *Parallel branch: a representative.*
+  - For exactly parallel segments, R2 attains D*.
+  - For non-parallel segments routed to R2, R2 returns a representative pair
+    and does not guarantee that it is the minimizing pair; it may coincide
+    with the minimizer in particular configurations.
+  - In exact arithmetic, its distance satisfies
+    D* ≤ d_R2 ≤ D* + 2σ‖Q₁ − Q₀‖.
+  - When the minimizing set is not unique, the pair R2 returns is the
+    midpoint of the overlap.
+- *Zero-length segments* get parameter 0 (G-5).
+- *Range.* Results are finite when every input coordinate satisfies
+  abs ≤ Ω/4 (CONDITIONAL). This is **not** an asserted precondition: outside
+  it, results are unspecified but never undefined behaviour (§8.5.6.0).
+- *Floating-point accuracy:* UNVERIFIED.
+
+*Contract of `tryClosestPoints(Line, Line)`:*
+
+- `nullopt` is returned exactly when test D1 classifies the directions as
+  parallel.
+  - This is a numerical classification, not an exact-parallelism test. An
+    exactly parallel pair is always classified as parallel.
+  - The one-way guarantees are: a `parallel` result implies σ ≤ 3.4159ε; a
+    `non-parallel` result implies ‖d₁ × d₂‖ ≥ 0.5852ε.
+  - These are separate bounds on different quantities. They do not define a
+    single interval for σ or fully characterize the classification in terms
+    of σ alone.
+- A value means the lines are certified non-parallel, so the pair is unique.
+- *Precondition:* every coordinate of `first.origin()` and
+  `second.origin()` satisfies abs ≤ B_T/2 (§8.5.6.3), checked by
+  `ARNSF_ASSERT`, not in release builds. Under the precondition the exact
+  result is representable (PROVEN).
+- Finiteness of the computed result: UNVERIFIED. The formula and its bound
+  on computed magnitudes are a separate pre-implementation item; the
+  operation is not implemented before that item is recorded.
+- Accuracy: UNVERIFIED; the problem is inherently ill-conditioned.
+
+*Other rules:*
+
+- No caller-configurable angular tolerance (τa = 0); the derived rounding
+  allowances still apply.
+- Free function templates for `float` and `double` only (ADR-031). Both
+  operations use D1/D2 and are therefore G-7-governed procedures in the
+  compiled sources, explicitly instantiated (ADR-030, ADR-031).
+- B_T remains the precondition of the intersection queries (§8.5.6.3).
+- `closestPoint(Segment, p)` (§8.5.5.1) is not modified by G-10. R2's c₀ and
+  c₁ equal its results mathematically; no bitwise relation is claimed.
+- **F9 symmetry criterion.** Assume a rule φ that returns a pair from the
+  minimizing set M, depends only on M, and commutes with proper rigid
+  motions. Then φ must return the midpoint pair, because of the π-rotation
+  about the axis that lies in the plane of the lines, is perpendicular to
+  them and passes through the centre of M. Without the second assumption,
+  other rules exist. This is a design criterion, not a uniqueness theorem.
 
 ##### 8.5.5.3 Containment
 
@@ -1187,6 +1264,8 @@ otherwise satisfy the same bounds.
 | Edge tests Tᵢ | {w₁, w₂, w₃} share exponent j_w (wᵢ = vᵢ − o); the edges gᵢ use the DEG exponent k; a segment's d̂ uses exponent j_d; a ray's unit direction is not scaled (j_d := 0) | wᵢ = 0 ⇒ T̂ᵢ = 0 exactly |
 | Coplanar clipping | each 2D edge vector, for its own normalization; all other T7 quantities in world units | not applicable |
 | Plane factor k̂ | none (the normal is approximately unit) | not applicable |
+| D1 (Line–Line parallel test) **[G-10, ADR-034]** | none: the unit directions are not scaled | not applicable |
+| D2 and the segment-pair procedure (§8.5.6.13) **[G-10, ADR-034]** | û = P₁ ⊖ P₀, v̂ = Q₁ ⊖ Q₀ and r̂ = P₀ ⊖ Q₀ each form their own group (exponents e_u, e_v, e_r); in a mixed pair only the segment direction is scaled | û = 0 ⇔ P₀ = P₁: zero-length segment, handled before D2 (likewise v̂); r̂ = 0 ⇒ r_s = 0 and e_r := 0 |
 
 **S6. Scale invariance [CONDITIONAL].** If every input of a query is
 multiplied by 2ᵐ and every scaled input is exactly representable, the scaled
@@ -1260,8 +1339,42 @@ directions (unit for lines, computed differences for segments, scaled by S):
 | D2: pairs with a segment | fl‖d̂₁ × d̂₂‖ ≤ (τa ⊕ 4ε) ⊗ N̂(d̂₁) ⊗ N̂(d̂₂) | √2·γ₄ ≈ 2.83ε (√2·γ₃ ≈ 2.12ε for a mixed pair) | PROVEN |
 
 The solver for segment pairs uses ‖d̂₁ × d̂₂‖² as its denominator, not
-1 − cos². The classification semantics of D1/D2 for closest points is NOT
-APPLICABLE until G-10 is decided.
+1 − cos². The classification semantics of D1/D2 for closest points is
+decided by G-10 (§8.5.5.2, ADR-034).
+
+**D1/D2 evaluation clarification [G-10, approved; ADR-034; supplements
+ADR-029].** The D1/D2 formulas, thresholds and rounding bounds above are
+unchanged. Their evaluation is specified as follows:
+
+- **K1 (scaling groups).** As in the S5 rows for D1 and D2 (§8.5.6.4): D1
+  does not scale the unit directions; D2 scales û, v̂ (and, in the
+  segment-pair procedure, r̂) each by its own exponent.
+- **K2 (norms).** fl‖Ĉ‖ and N̂(·) in D1/D2 are computed by the S5 row "Norm of
+  a non-unit vector".
+- **K3 (underflow).** The D1/D2 cross products carry the η underflow
+  allowance (S2).
+- **K4 (range).** Segment-pair operations: conditional finiteness range
+  abs ≤ Ω/4 for every input coordinate (not an asserted precondition). Line
+  pairs: asserted precondition abs ≤ B_T/2 on the origins (§8.5.5.2).
+  Intersection queries: B_T, unchanged (§8.5.6.3).
+- **K5 (derived one-way guarantees, τa = 0).** Recorded with conservative
+  constants valid for binary32 and binary64:
+
+  | Test | `parallel` implies | `non-parallel` implies |
+  |---|---|---|
+  | D2 | σ ≤ 6.8285ε | σ > 1.1715ε |
+  | D1 | σ ≤ 3.4159ε | ‖d₁ × d₂‖ ≥ 0.5852ε |
+
+  σ is the sine of the angle between the exact directions. The D1 lower
+  bound is a bound on ‖d₁ × d₂‖, not on σ: the two D1 bounds are separate
+  bounds on different quantities and do not define a single interval for σ.
+  None of these guarantees is bidirectional. G1 holds for both tests: exactly
+  parallel nonzero directions are classified `parallel`. Exact values of the
+  derived bounds (binary64 / binary32): 6.8284271ε / 6.8284303ε,
+  1.1715729ε / 1.1715697ε, 3.4142136ε / 3.4158828ε, 0.5857864ε / 0.5852973ε;
+  the recorded constants are rounded outward. Derivation: §8.5.6.13, P7.
+  Status: CONDITIONAL on K1–K4; PROVEN with K1–K4 recorded here
+  (guarantee rows 50–51).
 
 **Plane–Plane (Revision 3).** Planes P₁ = {n₁·x = d₁} and P₂ = {n₂·x = d₂}.
 Exact quantities: mᵢ = ‖nᵢ‖, M = m₁m₂, C = n₁ × n₂, σ = ‖C‖/M (sine of the
@@ -1659,8 +1772,8 @@ Limitations that must stay visible:
    have the conditional ranges stated above.
 5. FA must hold where the code is compiled; contraction affects bit-equality
    only.
-6. G-10 remains open (and G-12, which this subsection does not decide; G-8
-   is decided by ADR-033, G-9 by ADR-030, G-11 by ADR-032).
+6. G-12 remains open (this subsection does not decide it); G-8 is decided by
+   ADR-033, G-9 by ADR-030, G-10 by ADR-034, G-11 by ADR-032.
 7. An exact zero height is certified only by vertex coincidence. A ray origin
    or segment endpoint lying exactly on the plane, but not at a vertex, is
    always treated as uncertain; certifying it would need exact predicates,
@@ -1719,7 +1832,179 @@ Guarantee status (derivations only; nothing has been implemented or tested):
 | 44 | Classification does not depend on winding, outside the bands | PROVEN |
 | 45 | D1 determinism | CONDITIONAL |
 | 46 | Exact cancellation of identical products (Revision 3, L4) | NOT APPLICABLE |
-| 47 | Parallel tests D1/D2 for line and segment pairs | PROVEN (bounds); semantics NOT APPLICABLE (G-10) |
+| 47 | Parallel tests D1/D2 for line and segment pairs | PROVEN (bounds); semantics G-10 (ADR-034); constants rows 50–51 |
+| 48 | R2 lemma (u, v ≠ 0) | PROVEN |
+| 49 | SS-A yields the minimizer in exact arithmetic | PROVEN (conditional on row 50) |
+| 50 | D2: σ ≤ 6.8285ε for `parallel`, σ > 1.1715ε for `non-parallel`, G1 | PROVEN under K1–K4 (recorded by ADR-034; CONDITIONAL without them) |
+| 51 | D1: σ ≤ 3.4159ε for `parallel`, ‖d₁ × d₂‖ ≥ 0.5852ε for `non-parallel`, G1 | PROVEN under K1–K4 (recorded by ADR-034; CONDITIONAL without them) |
+| 52 | MS: no overflow, exact zero and sign, relative error ≤ u + 2λ | PROVEN |
+| 53 | QC/CQ: exact BELOW, no false ABOVE, value within one rounding, no overflow | PROVEN |
+| 54 | Both branches agree at every branch boundary (exact arithmetic) | PROVEN |
+| 55 | Δ̂_s ≥ 16ε² (separate groups) | PROVEN |
+| 56 | Correct branch for mathematical values within accumulated rounding of 0 or 1 | UNVERIFIED (no band) |
+| 57 | Segment-pair outputs finite | CONDITIONAL (abs ≤ Ω/4) |
+| 58 | Floating-point accuracy of segment-pair parameters, points and distance | UNVERIFIED |
+| 59 | Line pair: exact result representable under B_T/2 | PROVEN |
+| 60 | Line pair: computed result finite | UNVERIFIED (pre-implementation item) |
+| 61 | Line pair: accuracy | UNVERIFIED |
+| 62 | Bit-identical pair results across call sites | CONDITIONAL (uniform contraction) |
+| 63 | Reversal invariance of pair results | PROVEN in exact arithmetic; bitwise not guaranteed in general |
+
+Rows 48–63 are recorded by G-10 (ADR-034); their procedures and proofs are in
+§8.5.6.13.
+
+##### 8.5.6.13 Segment-pair and line-pair procedures [G-10, approved; ADR-034]
+
+Not implemented. Notation as in §8.5.5.2 ("Segment and line pairs"); ε, u, λ,
+η, Ω and B_T as in §8.5.6.1–§8.5.6.3. Exact quantities: u = P₁ − P₀,
+v = Q₁ − Q₀, r = P₀ − Q₀, a = u·u, b = u·v, c = v·v, d = u·r, e = v·r,
+Δ = ac − b² = ‖u × v‖².
+
+**Scaled quantities.** With the S5 groups for D2 (û, v̂, r̂ with exponents
+e_u, e_v, e_r):
+
+- a_s = u_s·u_s, b_s = u_s·v_s, c_s = v_s·v_s, d_s = u_s·r_s, e_s = v_s·r_s
+  (implemented `dot`, §8.5.6.1).
+- Δ̂_s = N̂_C ⊗ N̂_C, using D2's own N̂_C (separate groups).
+- num_s = Ĉ·(v_s × r_s).
+- World identities (exact in exact arithmetic): a = 2^(2e_u)·a_s,
+  b = 2^(e_u+e_v)·b_s, c = 2^(2e_v)·c_s, d = 2^(e_u+e_r)·d_s,
+  e = 2^(e_v+e_r)·e_s, Δ = 2^(2e_u+2e_v)·Δ_s,
+  be − cd = 2^(e_u+2e_v+e_r)·num_s.
+- **Conversions:** s_world = 2^(e_r−e_u)·s_scaled and
+  t_world = 2^(e_r−e_v)·t_scaled. Scaled clamp intervals:
+  s_scaled ∈ [0, 2^(e_u−e_r)] and t_scaled ∈ [0, 2^(e_v−e_r)]. All clamps are
+  performed in world parameters through QC/CQ, so neither 2^(e_u−e_r) nor an
+  unclamped world parameter is ever formed.
+
+**MS(x, p, y, q)** represents S = 2^p·x + 2^q·y as 2^m·N (x, y finite; p, q
+integers):
+
+1. x = y = 0 → (0, 0).
+2. Exactly one term is zero, say x = 0 → (scalbn(y, −ilogb(y)), q + ilogb(y)).
+   This scaling is exact.
+3. Otherwise compute E_x = p + ilogb(x), E_y = q + ilogb(y),
+   m = max(E_x, E_y), X = scalbn(x, p − m) and Y = scalbn(y, q − m). The
+   dominant term lies in [1, 2) and is exact, subnormal coefficients
+   included. The other term is exact unless its magnitude relative to the
+   dominant one is below 2^emin; it then carries an absolute error ≤ λ or
+   becomes 0.
+4. N = X ⊕ Y; return (N, m).
+
+**QC(n, d, k)** (d > 0 and normal) classifies x = 2^k·n/d:
+
+1. n < 0 → BELOW; n = 0 → value 0.
+2. j_n = ilogb(n), j_d = ilogb(d), ρ̂ = scalbn(n, −j_n) ⊘ scalbn(d, −j_d),
+   E = j_n − j_d + k.
+3. E ≥ 1 → ABOVE.
+4. E ≤ −1 → value scalbn(ρ̂, E).
+5. E = 0 → ABOVE if ρ̂ > 1, otherwise value ρ̂.
+
+**CQ(n, d, k)** is QC clamped: BELOW → 0, ABOVE → 1, otherwise the value.
+
+**Procedure SP** (`closestPoints(Segment, Segment)`):
+
+- **Z (zero-length segments).**
+  - P₀ = P₁ and Q₀ = Q₁ → (0, 0).
+  - P₀ = P₁ only → s = 0, t = CQ(e_s, c_s, e_r − e_v).
+  - Q₀ = Q₁ only → t = 0, s = CQ(−d_s, a_s, e_r − e_u).
+- **D.** Run D2 (§8.5.6.5). `non-parallel` → SS-A; `parallel` → R2.
+- **SS-A.**
+  - A1: s₁ = CQ(num_s, Δ̂_s, e_r − e_u).
+  - A2: (N, m) = MS(b_s ⊗ s₁, e_u, e_s, e_r), then q = QC(N, c_s, m − e_v);
+    this is t₁ = (b·s₁ + e)/c.
+  - A3: q is a value → (s₁, q). q = BELOW → (CQ(−d_s, a_s, e_r − e_u), 0).
+    q = ABOVE → (M, m′) = MS(b_s, e_v, −d_s, e_r), then
+    (CQ(M, a_s, m′ − e_u), 1).
+- **R2.**
+  - c₀ = CQ(−d_s, a_s, e_r − e_u).
+  - c₁ = CQ(M, a_s, m′ − e_u), with (M, m′) as in A3.
+  - s_R = (c₀ ⊕ c₁) ⊗ ½.
+  - (N_R, m_R) = MS(b_s ⊗ s_R, e_u, e_s, e_r), then
+    t_R = CQ(N_R, c_s, m_R − e_v).
+- **Points.** P̂ = P₀ ⊕ (s ⊗ û) and Q̂ = Q₀ ⊕ (t ⊗ v̂), componentwise in world
+  units.
+- **Distance.** The S5 scaled norm of P̂ ⊖ Q̂ (zero branch 0).
+
+**Uncertainty near branch boundaries.** MS and QC are exact or tightly bounded
+for the values they receive; those values already carry rounding. When the
+mathematical s₀, t₁, k(0) or k(1) lies within the accumulated rounding of 0 or
+1, the computed branch may differ from the exact one. No band is derived
+(UNVERIFIED, row 56). At a boundary, both branches give the same pair in exact
+arithmetic (P2), so a misclassification is an accuracy question, not a jump
+in the result.
+
+**Proofs.**
+
+- **P1 — R2 lemma [PROVEN, exact arithmetic].** *Scope:* nonzero segment
+  directions u, v ≠ 0. Zero-length segments never reach R2: they are handled
+  by the Z branch, whose result is the clamped projection, or (0, 0) when both
+  segments are points.
+  - Let v′ be the projection of v onto u's direction, and S₂′ = Q₀ + t·v′ the
+    straightened auxiliary segment. The Hausdorff distance between S₂ and S₂′
+    is at most σ‖v‖.
+  - Both segments give the same c₀, c₁, because v − v′ is perpendicular to u.
+  - Applied to (S₁, S₂′), R2 attains the minimum. S₂′ is either exactly
+    parallel to S₁ or, when v ⊥ u, collapses to a point; that collapse is a
+    step of this proof, not an input case of R2. The axial-interval cases are:
+    overlapping, entirely below, entirely above.
+  - Hence D* ≤ d_R2 ≤ D* + 2σ‖v‖ for u, v ≠ 0, with or without overlap and
+    with either endpoint order.
+- **P2 — SS-A [PROVEN in exact arithmetic; conditional on D2 certifying
+  Δ > 0].** f(s, t) = ‖r + s·u − t·v‖² is strictly convex, so the box minimizer
+  is unique and characterized by the KKT conditions. Let h(s) = (bs + e)/c,
+  k(t) = (bt − d)/a and (s₀, t₀) = ((be − cd)/Δ, (ae − bd)/Δ).
+  - *t₁ ∈ [0, 1]:* ∂f/∂t = 0, and ∂f/∂s = (2Δ/c)(s₁ − s₀) has the required
+    sign.
+  - *t₁ < 0:* s₂ = clamp(k(0)) satisfies the s-condition. The t-condition
+    needs h(s₂) ≤ 0. If t₀ < 0: h(k(0)) = t₀Δ/(ac) < 0 and s₂ lies between
+    k(0) and s₁; h is affine, so h(s₂) ≤ max(t₀Δ/(ac), t₁) < 0 for every sign
+    of b. If t₀ ≥ 0: s₁ is the endpoint nearest s₀; b > 0 gives s₁ = 1 and
+    h(s₂) ≤ h(1) < 0; b < 0 gives s₁ = 0 and h(s₂) ≤ h(0) < 0; b = 0 gives
+    h ≡ t₁ < 0.
+  - *t₁ > 1:* reverse the second segment (b′ = −b, d′ = d − b, e′ = c − e,
+    s₀′ = s₀, t₁′ = 1 − t₁) and apply the previous case.
+  - *Boundary agreement:* if t₁ = 0, (s₁, 0) is the global minimizer, so s₁
+    minimizes f(·, 0), which forces s₁ = clamp(k(0)); likewise at t₁ = 1 and
+    at the clamp boundaries of s₀.
+  - *Zero-length:* the free parameter is set to 0 and the other is the clamped
+    projection.
+- **P3 — MS [PROVEN].** With N the exact value S·2^(−m), for the
+  floating-point inputs x and y: (i) abs(N̂) < 4, so no overflow; (ii) S = 0 ⇒
+  N̂ = 0, and sign(N̂) = sign(S); (iii) abs(N̂ − N) ≤ (u + 2λ)·abs(N).
+  - (i) abs(X), abs(Y) ≤ 2 − 2^(1−p), and 4 − 2^(2−p) is representable, so
+    rounding cannot reach 4.
+  - (ii) S = 0 ⇒ E_x = E_y and X = −Y exactly, so the sum is 0.
+  - Opposite signs with abs(Y) ≥ abs(X)/2: the subtraction is exact
+    (Sterbenz). Otherwise abs(X + Y) ≥ ½, a normal number, so one rounding:
+    relative error ≤ u. An underflowed Y means abs(Y) < 2^emin with error
+    ≤ λ, while abs(X + Y) ≥ 1 − 2^emin: relative error ≤ 2λ.
+  - MS does not recover precision already lost in x or y.
+- **P4 — QC [PROVEN].** For its floating-point inputs: BELOW ⇔ n < 0 (exact);
+  ABOVE ⇒ x > 1 (exact; ρ̂ > 1 implies ρ > 1 by monotone rounding); a value
+  implies x ≤ 1 + u and lies within one rounding (plus λ if subnormal) of
+  min(x, 1); no intermediate exceeds 2. *Limitation:* x in (1, 1 + u] may be
+  returned as the value 1 rather than ABOVE; CQ's result is the same either
+  way, and for QC in A2 the two branches agree at the boundary (P2).
+- **P5 — Conversions [PROVEN].** Substituting s = 2^(e_r−e_u)·σ and
+  t = 2^(e_r−e_v)·τ turns the world normal equations exactly into the scaled
+  ones.
+- **P6 — Finiteness [CONDITIONAL: abs ≤ Ω/4].** û, v̂, r̂ ≤ Ω/2;
+  a_s, c_s ∈ [1, 12]; abs(b_s), abs(d_s), abs(e_s) ≤ 12; abs(num_s) ≤ 192;
+  abs(N), abs(M) < 4; abs(P̂ⱼ) ≤ (Ω/4)(1 + 5.2u), since P is a convex
+  combination; ‖P̂ − Q̂‖ ≤ (√3/2)·Ω·(1 + cu) < Ω with the scaled norm.
+- **P7 — K5 constants and Δ̂_s [PROVEN under K1–K4].** The derivation combines
+  threshold rounding, scaled norms with θ_N = (1 + u)^2.5·(1 + 3λ)^½ − 1,
+  computed differences, L-cross √2·γ₄ + η, and ‖dᵢ,s‖ ≥ 1/(1 + u); for D1 the
+  isUnit bound μ = √ε/2 + ε on the line directions. The recorded constants are
+  rounded outward. Δ̂_s ≥ 16ε² **for separate groups only:** N̂_u, N̂_v ≥ 1, so
+  the threshold is ≥ 4ε and N̂_C > 4ε; this bound is not claimed for a common
+  scaling group.
+
+**Line pairs.** `tryClosestPoints(Line, Line)` uses D1 (τa = 0) for
+classification. Its formula and the bound on computed magnitudes are a
+separate pre-implementation item; the operation is not implemented before
+that item is recorded (rows 59–61).
 
 #### 8.5.7 Tests and benchmarks (stage 2)
 
@@ -1865,6 +2150,22 @@ h(b) = 0 exactly (Lemma SC.2), so the T5 certificate (abs(ĥ_s) > A_E·N̂_s)
 cannot hold; the line meets the plane at p* = b, so fᵢ(b) ≥ 0 for every i and
 the T6 certificate (some fⱼ(p*) < 0) cannot hold.
 
+**G-10 test requirements [G-10, approved; ADR-034].** Proposed; none has
+been written or executed. Exact-arithmetic checks use the oracle of §10.6a.
+
+| Group | Tests |
+|---|---|
+| Exact oracle | R2-LEM (the R2 lemma, u, v ≠ 0); SB-1 (exact derived constants ≤ the recorded bounds of K5); SSA-EX (SS-A against exhaustive exact minimization: b > 0, b < 0, b = 0, all edges and corners); BND-1 (branch agreement at t₁ ∈ {0, 1}) |
+| MS / QC | MS-1: zero terms, subnormal coefficients, exponent gaps up to the full range, exact and near cancellation; asserts row 52 against the oracle. MS-2: p = 1000, x = 2⁻¹⁰⁷⁴, q = −100, y = 1 (scaling both terms by max(p, q) fails it). QC-1: E ∈ {−1, 0, 1}, x ∈ (1, 1 + u], n = 0, subnormal n |
+| Classification | D2-G1 (exactly parallel → `parallel`), D2-SB (`parallel` ⇒ oracle σ ≤ 6.8285ε), D2-CERT (`non-parallel` ⇒ oracle σ > 1.1715ε); NP-4 (D1 recomputed in the specified order); LR-3 (D1 `nullopt` for directions that are not exactly parallel) |
+| Exact-parallel R2 | SS-1 to SS-12, SS-16, each compared with the oracle |
+| SS-8 (reversal) | (a) Oracle: in exact arithmetic, reversing the second segment leaves s and both points unchanged and gives t′ = 1 − t. (b) Bitwise assertion only for verified cases: the test replays every floating-point operation of procedure SP for both runs and checks each rounded result against its exact value; only if all are exact does it assert s, pointOnFirst and pointOnSecond bitwise equal and t′ = 1 − t exactly. SS-8's inputs pass this check by hand; the test must re-verify them mechanically. (c) All other cases: observation only (UNVERIFIED) |
+| Near-parallel representative | CE-1 (binary64: (0,0,0)–(1,0,0) vs (0,0,0)–(1,2⁻⁵³,0): `parallel`, s = t = 0.5, distance 2⁻⁵⁴, D* = 0; binary32 analogue with 2⁻²⁴: distance 2⁻²⁵), CE-1×2⁶⁰ (distance 64, D* = 0), CE-2 ((0,0,0)–(1,0,0) vs (0,−2⁻⁵⁵,0)–(1,3·2⁻⁵⁵,0): `parallel`, R2 distance 2⁻⁵⁵, D* = 0 at s* = t* = ¼) |
+| Range | RG-1: coordinates near ±Ω/4 with large differences between e_u, e_v, e_r → finite results |
+| Line pairs | LR-1 (origin coordinates 2⁹⁷⁴ violate the B_T/2 precondition → `ARNSF_ASSERT` termination test); LR-2 (asserted only after the pre-implementation item); LL-1 to LL-6 (`nullopt` cases only) |
+| Accuracy | Observation only, no assertion: NP-1(b), NP-2(c), SS-17 under general rotations |
+| Consistency | DC-1 (`distance` is bitwise equal to the length of the returned pair); DET-1 (two identical runs) |
+
 #### 8.5.8 Later-stage content of the module (not stage 2)
 
 Recorded here only to keep the module boundary visible; specified in later
@@ -1892,7 +2193,7 @@ stages:
 | G-7 | Numerical thresholds, degeneracy, triangle sidedness and intersection classification | **APPROVED — NOT IMPLEMENTED** (owner, 2026-11-22; [ADR-029](DECISIONS.md#adr-029--numerical-accuracy-of-stage-2-geometry-tolerances-scaling-certificates-and-uncertainty-bands); Revision 9 with the clarification of tests Z-2 and E-1) | §8.5.6: IEEE floating-point model FA; three tolerance classes with default 0 plus derived rounding allowances; power-of-two scaling S1–S7; cached plane factor `k̂`; certificates and quantified uncertainty bands (Lemma BC, Lemma SC); double-sided triangles; `CoplanarIntersection`, `DegenerateTriangle` and `ParallelWithinTolerance` results (amending the result lists of ADR-028); regression tests of §8.5.7 specified, none executed | Superseded draft: `√ε` defaults, coplanar overlap and degenerate triangles reported as no hit; single-sided triangle test; caller-supplied thresholds only |
 | G-8 | Boundary inclusion | **APPROVED** (owner, 2026-11-22; [ADR-033](DECISIONS.md#adr-033--boundary-inclusion-semantics-closed-sets-g-8)) — not implemented | Approach A: every primitive is a closed set (§8.5.4); boundary contact is intersection through the existing G-6/G-7 alternatives; the G-7 tie rule (a computed zero counts as included) and all §8.5.6 procedures, certificates and bands are unchanged; `contains` has a mathematical contract (closed set; tolerance overload inclusive, absolute, may be negative) separate from its floating-point implementation, whose numerical status is UNVERIFIED and outside G-7 (§8.5.5.3); no new API, classification, flag or tolerance. Watertight-mesh rules and solid–solid tangency are deferred to stage 4 | Open sets; half-open (tie-breaking) conventions; three-way inside/on/outside classification; a certification flag on `contains` |
 | G-9 | Module form | **APPROVED** (owner, 2026-11-22; [ADR-030](DECISIONS.md#adr-030--geometry-module-form-hybrid-static-library), clarified by [ADR-031](DECISIONS.md#adr-031--g-9-clarifications-procedure-placement-scalar-types-and-fp2)) — not implemented | Hybrid static library `arnsf_geometry` (§8.5.2): class templates, layouts, trivial accessors, tolerance and result types and declarations in public headers; every G-7 procedure and the computation of `k̂` in compiled sources built with ARNSF's floating-point flags, explicitly instantiated for `float` and `double` only; G-7 guarantees unchanged | Header-only templates like `math` (the earlier draft: consumer flags would compile the G-7 procedures); fully compiled with every member out of line (no benefit for trivial members) |
-| G-10 | Tie-breaking for parallel segment pairs | OPEN | Deterministic rule of §8.5.5.2 | Return the midpoint of the overlap interval |
+| G-10 | Parallel segment pairs and closest-points semantics | **APPROVED** (owner, 2026-11-24; [ADR-034](DECISIONS.md#adr-034--closest-points-for-segment-and-line-pairs-g-10-d1d2-evaluation-clarification)) — not implemented | §8.5.5.2 and §8.5.6.13: `closestPoints(Segment, Segment)` returns `ClosestPointPair<T>`; D2 (τa = 0) selects SS-A (`non-parallel`: the minimizer in exact arithmetic) or R2 (`parallel`: the overlap midpoint, a representative within 2σ‖Q₁ − Q₀‖ of D* when not exactly parallel); one-way D1/D2 guarantees (K5); `distance(Segment, Segment)` is the length of the returned pair; `tryClosestPoints(Line, Line)` returns `nullopt` exactly for D1 `parallel`, with an asserted B_T/2 precondition; `distance(Line, Line)` deferred; separate scaling groups, MS, QC/CQ and procedure SP; segment-pair finiteness conditional on abs ≤ Ω/4; floating-point accuracy UNVERIFIED; no caller angular tolerance | The draft rule (s from the second segment's start only); renaming or a tagged result; better-of-candidates; a common scaling group; `distance(Line, Line)` via the distance from `second.origin()`; scaling a mixed sum by max(p, q) |
 | G-11 | API shape | **APPROVED** (owner, 2026-11-22; [ADR-032](DECISIONS.md#adr-032--geometry-public-api-shape-g-11)) — not implemented | §8.5.5: free function templates for every operation; static member factories and member accessors; canonical argument order without reversed overloads; tolerances last (separate `IntersectionTolerances<T>` overloads for intersections); `try…` for every `std::optional` return (`barycentric` renamed `tryBarycentric`), `is…` for predicates; `transformed`, `flipped` kept; read-only internal access to private state through `detail::PlaneAccess` | Member functions on primitives; a mixed member/free style; reversed-order overloads; a public or `detail/` header accessor for `k̂` |
 | G-12 | Surface variants and measures | OPEN | Not in stage 2 (closest point/distance refer to solids; volume/area belong with stage 3 mass properties) | Add surface closest points and volume/area as general geometry in stage 2 |
 | G-13 | Construction form of `Plane`, `Sphere`, `Box`, `Capsule` (raised while applying G-2) | **APPROVED with refinement** (owner, 2026-11-21; ADR-027) | Validated construction: private members, read-only accessors, no setters, `std::optional` factories, valid default states; `Segment` and `Triangle` stay aggregates. No factory normalizes silently: `Plane::tryFromPointNormal` validates a unit normal, normalization only through `tryNormalizingFromPointNormal`; unit length checked with the `isUnit` rule (§8.5.4) | Aggregates with invariants as preconditions plus `isValid` |
@@ -2445,5 +2746,5 @@ Summary — details and licensing in [DEPENDENCIES.md](DEPENDENCIES.md):
 | O-12 | Audit notes not yet incorporated: convergence-order tests must avoid integrators that are exact for the reference solution; exact large-angle pendulum reference; "numerical stability" as its own category in §10.1; ω_max estimate and XPBD wording in §8.9; calibration-vs-verification separation for the axial bar; plasticity strain definition; rigid–deformable coupling risks; D2 chunking in the task interface (ADR-016); CCD for vehicles; float/GPU implications of ADR-009; scaling-benchmark methodology | OPEN | Before the phase each note concerns (Phase 2–7) |
 | O-13 | Stage of solid primitive shapes (sphere, box, capsule) and of shape mass properties | **RESOLVED** — owner decision D5 (ROADMAP.md): primitives in stage 2, mass properties in stage 3, collision-shape use in stage 4; types defined once | — |
 | O-14 | Whether verified CI build artifacts are appropriate at Master stage 1 | **RESOLVED** — owner decision D4 (ROADMAP.md): not required at stage 1; may be revisited on concrete need; releases/packaging/installation stay in stage 9 | — |
-| O-15 | Stage 2 general-purpose geometry design decisions G-1 … G-12 (§8.5.9) | **PARTLY RESOLVED** — G-1 … G-5 (ADR-026) and G-6 (ADR-028) approved 2026-11-21; G-7 (ADR-029), G-8 (ADR-033), G-9 (ADR-030, clarified by ADR-031) and G-11 (ADR-032) approved 2026-11-22, not implemented; G-10, G-12 OPEN | Before stage 2 geometry is implemented |
+| O-15 | Stage 2 general-purpose geometry design decisions G-1 … G-12 (§8.5.9) | **PARTLY RESOLVED** — G-1 … G-5 (ADR-026) and G-6 (ADR-028) approved 2026-11-21; G-7 (ADR-029), G-8 (ADR-033), G-9 (ADR-030, clarified by ADR-031) and G-11 (ADR-032) approved 2026-11-22, not implemented; G-10 (ADR-034) approved 2026-11-24, not implemented; G-12 OPEN | Before stage 2 geometry is implemented |
 | O-16 | Construction form of `Plane`, `Sphere`, `Box`, `Capsule` — decision G-13 (§8.5.9) | **RESOLVED** — approved with refinement 2026-11-21 (ADR-027): validated construction, no silent normalization | — |
