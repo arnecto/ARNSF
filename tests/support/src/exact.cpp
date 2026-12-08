@@ -192,7 +192,7 @@ BigInt BigInt::shiftedLeft(int k) const {
         oracleFailure();
     }
     if (m_limbs.empty()) {
-        return *this;
+        return {};
     }
     const auto limbShift = static_cast<std::size_t>(k / 32);
     const auto bitShift = static_cast<unsigned>(k % 32);
