@@ -1,6 +1,6 @@
 # ARNSF Roadmap
 
-Version 0.16 — 2026-11-24 (geometry decision G-10 approved — not implemented, ADR-034; G-7, G-8, G-9 and G-11 approved 2026-11-22 — not implemented, ADR-029/030/031/032/033; G-1 … G-6 and G-13 approved 2026-11-21, ADR-026/027/028).
+Version 0.17 — 2026-11-24 (Stage 2 scope closed, ADR-035: G-12 not in Stage 2, Math Core scope, `tryClosestPoints(Line, Line)` deferred, UNVERIFIED sign-off policy; geometry decision G-10 approved — not implemented, ADR-034; G-7, G-8, G-9 and G-11 approved 2026-11-22 — not implemented, ADR-029/030/031/032/033; G-1 … G-6 and G-13 approved 2026-11-21, ADR-026/027/028).
 
 Phases are ordered by dependency, not by calendar. Each phase has **exit
 criteria** that are checkable; a phase is done when they pass, not when a date
@@ -155,22 +155,27 @@ artifacts not required (D4).
 
 | Master Roadmap item | Status | Evidence / what is missing |
 |---|---|---|
-| Vector2 | NOT STARTED | Planned in Phase 1 (remainder) |
+| Vector2 | NOT STARTED | Planned in Phase 1 (remainder); scope per ADR-035, detailed specification (task T2, spec §8.4) not yet written |
 | Vector3 | COMPLETE | `vector3.hpp`, `test_vector3.cpp`; M0-AC-16, -17 |
-| Vector4 | NOT STARTED | Planned in Phase 1 (remainder) |
+| Vector4 | NOT STARTED | Planned in Phase 1 (remainder); scope per ADR-035, detailed specification (task T2, spec §8.4) not yet written |
 | Matrix3 | COMPLETE | `matrix3.hpp`, `test_matrix3.cpp`; M0-AC-16, -17 |
-| Matrix4 | NOT STARTED | Planned in Phase 1 (remainder) |
+| Matrix4 | NOT STARTED | Planned in Phase 1 (remainder); scope per ADR-035 (general column-major 4×4 with `tryInverse` and affine helpers), detailed specification (task T2, spec §8.4) not yet written |
 | Quaternion | COMPLETE | `quaternion.hpp`, `test_quaternion.cpp`; M0-AC-16, -17 |
 | Transform | COMPLETE | `transform.hpp`, `test_transform.cpp`; M0-AC-16, -17 |
 | Coordinate systems | **PARTIAL** | Frames, notation and composition (spec §8.1–8.2) implemented and covered by the five convention tests. Euler-angle conversions with named conventions (Phase 1 remainder) not implemented |
-| Geometric operations | **PARTIAL** (scope per D3, D5) | Algebraic operations exist (dot, cross, rotate, apply, compose, inverse). The stage 2 general-purpose geometry of D3 and D5 (primitives including sphere, box and capsule; distances, projections, closest points, containment, basic intersections) is drafted in spec §8.5 — decisions G-1 … G-6 (ADR-026, ADR-028) and G-13 (ADR-027) approved; G-7 (numerical accuracy, ADR-029) **APPROVED — NOT IMPLEMENTED**; G-9 (module form: hybrid static library, ADR-030, clarified by ADR-031) approved; G-11 (public API shape, ADR-032) approved; G-8 (boundary inclusion: closed sets, ADR-033) approved; G-10 (segment and line pair closest points, ADR-034) approved; G-12 open (O-15) — and not implemented; no G-7 regression test has been executed. Mass properties belong to stage 3, collision-specific geometry to stage 4 |
+| Geometric operations | **PARTIAL** (scope per D3, D5) | Algebraic operations exist (dot, cross, rotate, apply, compose, inverse). The stage 2 general-purpose geometry of D3 and D5 (primitives including sphere, box and capsule; distances, projections, closest points, containment, basic intersections) is drafted in spec §8.5 — decisions G-1 … G-6 (ADR-026, ADR-028) and G-13 (ADR-027) approved; G-7 (numerical accuracy, ADR-029) **APPROVED — NOT IMPLEMENTED**; G-9 (module form: hybrid static library, ADR-030, clarified by ADR-031) approved; G-11 (public API shape, ADR-032) approved; G-8 (boundary inclusion: closed sets, ADR-033) approved; G-10 (segment and line pair closest points, ADR-034) approved; G-12 closed — not in Stage 2 (ADR-035); `tryClosestPoints(Line, Line)` deferred from Stage 2 (ADR-035) — and not implemented; no G-7 regression test has been executed. Mass properties belong to stage 3, collision-specific geometry to stage 4 |
 | Numerical accuracy | **PARTIAL** | Rules of spec §8.4 (no global epsilon, scaled normalization, relative condition limit, justified tolerances) implemented and tested for the M0 types; still needed for Vector2, Vector4, Matrix4 |
 | Tests of math operations | **PARTIAL** | Unit, property and convention tests pass in CI for the M0 types; tests for the remaining types are missing |
 
 **Stage 2 remaining work:**
 1. `Vector2`, `Vector4`, `Matrix4` with the conventions, comparison and
-   threshold rules of spec §8.2/§8.4, with unit and property tests.
-2. Euler-angle conversions with named conventions (Phase 1 remainder).
+   threshold rules of spec §8.2/§8.4, with unit and property tests. Scope per
+   ADR-035: `Vector2` and `Vector4` as aggregates following the `Vector3`
+   rules; `Matrix4` general column-major 4×4 with `tryInverse` and affine
+   helpers. Their detailed specification (task T2, spec §8.4) comes first.
+2. Euler-angle conversions: one generic algorithm covering all 12 axis
+   sequences, each explicitly identified as intrinsic or extrinsic (ADR-035);
+   detailed specification in task T2 first.
 3. General-purpose geometry per D3 and D5: the specification is drafted in
    spec §8.5; G-1 … G-6 (ADR-026, ADR-028) and G-13 (ADR-027) are approved;
    G-7 (ADR-029) is **APPROVED — NOT IMPLEMENTED** (spec §8.5.6); G-9
@@ -180,9 +185,12 @@ artifacts not required (D4).
    not started. G-8 (ADR-033) is approved: closed sets, G-7 unchanged, `contains`
    numerically UNVERIFIED (spec §8.5.5.3). G-10 (ADR-034) is approved:
    segment-pair closest points (spec §8.5.5.2, §8.5.6.13); floating-point
-   accuracy UNVERIFIED; `tryClosestPoints(Line, Line)` waits for its formula
-   and computed-magnitude bound; `distance(Line, Line)` is deferred. The owner
-   decision on G-12 (O-15) comes first, then
+   accuracy UNVERIFIED; `tryClosestPoints(Line, Line)` is deferred from
+   Stage 2 (ADR-035; its ADR-034 contract stays on record), while
+   `closestPoints(Segment, Segment)` and `distance(Segment, Segment)` remain
+   in Stage 2; `distance(Line, Line)` is deferred. G-12 is closed: surface
+   variants are not in Stage 2 and volume/area move to stage 3 (ADR-035).
+   Next:
    implementation with the tests of spec §8.5.7, including test FP2 in a
    dedicated, isolated contraction-enabled test build of ARNSF (a testing
    exception; the production configuration keeps contraction disabled,
@@ -190,6 +198,16 @@ artifacts not required (D4).
    (spec §8.5.2, ADR-031).
 4. Micro-benchmark baselines for the new types (Phase 1 exit criterion).
 5. Full CI run on the final commit, then record stage 2 here.
+
+**Stage 2 sign-off policy (ADR-035).** Stage 2 may be declared complete when
+all in-scope functionality is implemented and its specified mandatory tests
+pass. Numerical accuracy items marked UNVERIFIED in TECHNICAL_SPECIFICATION may
+remain unresolved at sign-off, provided each stays documented as UNVERIFIED and
+is never presented as mathematically established or guaranteed; their
+derivations and accuracy validation are future work. The policy does not waive
+implementation correctness, the required tests or compliance with approved
+contracts. (This is the specification's numerical status label, not the
+ROADMAP status value UNVERIFIED.)
 
 **Dependencies:** stage 2 starts after stage 1 is confirmed. Specifying the
 stage 2 geometry primitives (spec §8.5) precedes their implementation. Stage 3
@@ -311,15 +329,17 @@ was recorded on 2026-11-21 from commit `a69b6cd`.
 **Goal:** complete the math module and add geometric primitives.
 
 Scope:
-- `math`: `Vector2`, `Vector4`, `Matrix4`, Euler-angle conversions with named
-  conventions.
+- `math`: `Vector2`, `Vector4`, `Matrix4`, Euler-angle conversions for all
+  12 axis sequences, each named intrinsic or extrinsic (scope per ADR-035;
+  detailed specification task T2 first).
 - `geometry` (stage 2 part, owner decisions D3 and D5; specification draft
   in spec §8.5 — G-1 … G-6 and G-13 approved (ADR-026, ADR-027, ADR-028),
   G-7 and G-9 approved — not implemented (ADR-029, ADR-030, ADR-031; hybrid static
   library `arnsf_geometry`), G-11 approved — not implemented (ADR-032;
   free function templates), G-8 approved — not implemented (ADR-033; closed
   sets), G-10 approved — not implemented (ADR-034; segment and line pair
-  closest points), G-12 pending (O-15)):
+  closest points; `tryClosestPoints(Line, Line)` deferred from Stage 2 by
+  ADR-035), G-12 closed — not in Stage 2 (ADR-035)):
   primitives for points,
   directions, lines, rays, segments, planes and triangles, and sphere, box and
   capsule as general primitives; distances and signed distances, projections,

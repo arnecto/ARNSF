@@ -18,7 +18,7 @@ ADRs are never rewritten; they are superseded by new ADRs.
 
 Accepted on 2026-11-21: ADR-001, 002, 003, 005, 008, 009, 010, 011, 012,
 013, 014, 015, 017, 018, 022, 023, 025, 026, 027, 028. Accepted on 2026-11-22:
-ADR-029, 030, 031, 032, 033. Accepted on 2026-11-24: ADR-034. Every other ADR
+ADR-029, 030, 031, 032, 033. Accepted on 2026-11-24: ADR-034, 035. Every other ADR
 keeps its status. The
 disposition record is in [Owner disposition record](#owner-disposition-record).
 
@@ -40,6 +40,7 @@ disposition record is in [Owner disposition record](#owner-disposition-record).
 | 2026-11-22 | ADR-032 (geometry public API shape, decision G-11) accepted by the owner; not implemented |
 | 2026-11-22 | ADR-033 (boundary inclusion semantics: closed sets, decision G-8) accepted by the owner; G-7 unchanged; not implemented |
 | 2026-11-24 | ADR-034 (closest points for segment and line pairs, decision G-10; D1/D2 evaluation clarification supplementing ADR-029) accepted by the owner; ADR-029 unchanged; not implemented |
+| 2026-11-24 | ADR-035 (Stage 2 scope closure: G-12 not in Stage 2, Math Core scope, `tryClosestPoints(Line, Line)` deferred, sign-off policy for UNVERIFIED accuracy items) accepted by the owner; ADR-034 unchanged; not an implementation record |
 
 | ADR | Title | Status |
 |---|---|---|
@@ -77,6 +78,7 @@ disposition record is in [Owner disposition record](#owner-disposition-record).
 | 032 | Geometry public API shape (G-11) | **Accepted** (owner, 2026-11-22) — not implemented |
 | 033 | Boundary inclusion semantics: closed sets (G-8) | **Accepted** (owner, 2026-11-22) — not implemented |
 | 034 | Closest points for segment and line pairs (G-10); D1/D2 evaluation clarification (supplements ADR-029) | **Accepted** (owner, 2026-11-24) — not implemented |
+| 035 | Stage 2 scope closure (G-12, Math Core scope, line-pair deferral, UNVERIFIED sign-off policy) | **Accepted** (owner, 2026-11-24) |
 
 ---
 
@@ -1171,3 +1173,83 @@ observation-only accuracy tests; DC-1, DET-1. None is written or executed.
 - ADR-015 and ADR-026 … ADR-033 are unchanged; this record supplements ADR-029
   and ADR-032. G-2, G-5, G-6, G-7, G-8, G-9, G-11 and G-13 are unchanged.
 - **Not decided here:** surface variants and measures (G-12).
+
+## ADR-035 — Stage 2 scope closure
+
+**Status.** Accepted by the project owner, 2026-11-24. This record closes the
+scope of Stage 2 (Math Core); it is **not** an implementation record. Nothing
+it covers is implemented. Previously accepted ADRs, including ADR-034, are
+unchanged.
+
+**Context.** A read-only Definition of Done audit of Stage 2 (2026-11-24)
+found four open scope questions: decision G-12 (surface variants and measures,
+TECHNICAL_SPECIFICATION §8.5.9, O-15); the scope of `Vector2`, `Vector4`,
+`Matrix4` and Euler-angle conversions, which the Master Roadmap lists for
+Stage 2 but the specification only mentions (§8.1, §8.4); the line-pair
+operation `tryClosestPoints(Line, Line)`, whose contract ADR-034 records but
+whose formula and computed-magnitude bound are not derived; and whether Stage 2
+can be signed off while numerical accuracy items marked UNVERIFIED in the
+specification remain unresolved.
+
+**Decision.**
+
+1. **G-12 — surface variants and measures: not in Stage 2.** Stage 2
+   closest-point and distance operations remain solid-only, with their
+   existing contracts and semantics. Surface-only closest-point and distance
+   variants are outside Stage 2. Volume and area measurements are deferred to
+   Stage 3, alongside the mass properties. G-12 is closed with this scope; the
+   decision adds no Stage 2 implementation work.
+2. **Math Core scope.** The Stage 2 specification scope includes `Vector2` and
+   `Vector4` as aggregates following the established `Vector3` design rules;
+   `Matrix4` as a general column-major 4×4 matrix, including `tryInverse` and
+   affine helpers; and Euler-angle conversions through one generic algorithm
+   covering all 12 axis sequences, every sequence explicitly identified as
+   intrinsic or extrinsic. This record decides the scope only. The complete
+   APIs, algorithms, naming scheme, numerical behaviour, singularity handling
+   and test cases are not defined here; they belong to the separate
+   specification task T2 (TECHNICAL_SPECIFICATION §8.4) and require owner
+   approval before implementation.
+3. **`tryClosestPoints(Line, Line)` — deferred from Stage 2.** Its approved
+   contract (ADR-034) remains on record unchanged. Its formula and
+   computed-magnitude bound have not been derived. No further derivation or
+   implementation is required for Stage 2; the operation is implemented in a
+   later stage or a separately approved task. It is not part of the Stage 2
+   component list of ROADMAP. The deferral does not apply to the segment-pair
+   operations `closestPoints(Segment, Segment)` and `distance(Segment,
+   Segment)`, which remain in Stage 2 under ADR-034.
+4. **Sign-off policy for UNVERIFIED numerical accuracy.** Stage 2 may be
+   declared complete when all in-scope functionality is implemented and its
+   specified mandatory tests pass. Numerical accuracy items explicitly marked
+   UNVERIFIED in TECHNICAL_SPECIFICATION may remain unresolved at Stage 2
+   sign-off. Every such item must remain clearly documented as UNVERIFIED, and
+   no unverified numerical accuracy property may be presented as mathematically
+   established or guaranteed. Further derivations, error bounds and accuracy
+   validation remain future work. This policy does not waive implementation
+   correctness, the required tests, or compliance with approved contracts.
+   (It concerns the numerical status label UNVERIFIED of the specification,
+   not the ROADMAP status value of the same name.)
+
+**Alternatives considered.**
+- *G-12:* add surface-only closest-point and distance variants in Stage 2; or
+  add them together with volume and area as general geometry.
+- *Math Core:* the same types with Euler conversions limited to the ZYX and XYZ
+  sequences; or deferring `Matrix4` and Euler conversions, which would deviate
+  from the Master Roadmap's Stage 2 list.
+- *Line pairs:* derive the formula and computed-magnitude bound and implement
+  the operation in Stage 2.
+- *UNVERIFIED items:* require a derivation and tests for every UNVERIFIED
+  accuracy item before Stage 2 can close.
+
+**Consequences.**
+- TECHNICAL_SPECIFICATION: §8.4 records the Stage 2 math scope; the §8.5 status
+  note, §8.5.5.1, §8.5.5.7, §8.5.9 (G-12 APPROVED) and O-15 (RESOLVED) record
+  G-12; §8.5.5.2, §8.5.6.13 and the G-10 test requirements of §8.5.7 mark
+  `tryClosestPoints(Line, Line)` as deferred; limitation 6 of §8.5.6.12 is a
+  status reference only.
+- ROADMAP records the Stage 2 scope, the deferral and the sign-off policy.
+- Scope closure is not implementation completion. Stage 2 remains IN PROGRESS
+  until all in-scope functionality is implemented, its mandatory tests pass and
+  the owner confirms the stage.
+- ADR-015 and ADR-026 … ADR-034 are unchanged; this record supplements ADR-034
+  only by moving the line-pair operation out of Stage 2, without changing its
+  contract.

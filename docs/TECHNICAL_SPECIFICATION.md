@@ -505,6 +505,15 @@ Configuration is plain C++ structs with defaults and
 the scalar utilities they need. **Not in M0:** `Vector2`, `Vector4`, `Matrix4`,
 Euler-angle conversions (Phase 1, after M0).
 
+**Stage 2 scope [ADR-035].** Stage 2 includes `Vector2` and `Vector4` as
+aggregates following the `Vector3` design rules; `Matrix4` as a general
+column-major 4×4 matrix with `tryInverse` and affine helpers; and Euler-angle
+conversions through one generic algorithm covering all 12 axis sequences, each
+explicitly identified as intrinsic or extrinsic. Only this scope is decided.
+The detailed specification of these types and conversions (APIs, algorithms,
+naming, numerical behaviour, singularity handling and tests) is a separate
+task and is not yet written.
+
 Header-only (`arnsf_math` is an INTERFACE target linking `arnsf::core`).
 `constexpr` where the standard permits (`std::sqrt` is not `constexpr` before
 C++26).
@@ -587,8 +596,9 @@ C++26).
 > specifies the stage 2 (Math Core) part of the `geometry` module. Design
 > choices are marked **[G-n]** and collected in §8.5.9: G-1 … G-5 (ADR-026),
 > G-6 (ADR-028), G-7 (ADR-029), G-8 (ADR-033), G-9 (ADR-030, ADR-031),
-> G-10 (ADR-034), G-11 (ADR-032) and G-13 (ADR-027) are **approved** by the
-> owner; G-12 is still **open**.
+> G-10 (ADR-034), G-11 (ADR-032), G-12 (ADR-035) and G-13 (ADR-027) are
+> **approved** by the owner. The Stage 2 sign-off policy for numerical
+> accuracy items marked UNVERIFIED is recorded in ADR-035.
 > Nothing here is implemented yet: approval of a specification is not
 > implementation or verification.
 
@@ -909,7 +919,7 @@ Not implemented yet.
 | `closestPoint(Capsule, p)` | point | Closest point of the solid: from the segment's closest point, move toward `p` by `radius` if `p` is outside |
 
 Sphere/box/capsule `closestPoint` refers to the solid; a surface-only variant is
-not part of stage 2 **[G-12]**.
+not part of stage 2 **[G-12, approved; ADR-035]**.
 
 ##### 8.5.5.2 Distances
 
@@ -922,7 +932,7 @@ not part of stage 2 **[G-12]**.
 | `distance(Sphere \| Box \| Capsule, p)` | `T ≥ 0` | Distance to the solid: `max(signedDistance, 0)` |
 | `closestPoints(Segment, Segment)` | `ClosestPointPair<T>{pointOnFirst, pointOnSecond, s, t}`, `s, t ∈ [0, 1]` | See "Segment and line pairs" below **[G-10, approved; ADR-034]** |
 | `distance(Segment, Segment)` | `T ≥ 0` | ‖pointOnFirst − pointOnSecond‖ of the pair returned by `closestPoints(Segment, Segment)`, computed with the scaled norm of the S5 row "Norm of a non-unit vector" (§8.5.6.4), never from unscaled component squares. When D2 returns `non-parallel`, SS-A is used and the distance equals D* in exact arithmetic. When D2 returns `parallel`, R2 is used and the distance is at least D* and exceeds it by at most 2σ‖Q₁ − Q₀‖ in exact arithmetic. It can be > 0 for segments that touch. Rounding: UNVERIFIED **[G-10, approved; ADR-034]** |
-| `tryClosestPoints(Line, Line)` | `std::optional<ClosestPointPair<T>>`; `s`, `t` are signed lengths in world units | See "Segment and line pairs" below **[G-10, approved; ADR-034]** |
+| `tryClosestPoints(Line, Line)` | `std::optional<ClosestPointPair<T>>`; `s`, `t` are signed lengths in world units | See "Segment and line pairs" below **[G-10, approved; ADR-034]**. Deferred from Stage 2 (ADR-035) |
 | `distance(Line, Line)` | — | **Deferred from stage 2** **[G-10, approved; ADR-034]** |
 
 **Segment and line pairs [G-10, approved; [ADR-034](DECISIONS.md#adr-034--closest-points-for-segment-and-line-pairs-g-10-d1d2-evaluation-clarification)].**
@@ -964,6 +974,13 @@ The numerical procedures are specified in §8.5.6.13.
 
 *Contract of `tryClosestPoints(Line, Line)`:*
 
+- *Stage 2 status:* **deferred from Stage 2** ([ADR-035](DECISIONS.md#adr-035--stage-2-scope-closure)).
+  The contract below remains on record unchanged. Its formula and
+  computed-magnitude bound have not been derived; no further derivation or
+  implementation is required for Stage 2, and the operation is implemented in
+  a later stage or a separately approved task. The segment-pair operations
+  `closestPoints(Segment, Segment)` and `distance(Segment, Segment)` remain in
+  Stage 2.
 - `nullopt` is returned exactly when test D1 classifies the directions as
   parallel.
   - This is a numerical classification, not an exact-parallelism test. An
@@ -1101,7 +1118,9 @@ preserve every invariant; no scaling is supported (§8.1).
 Bounding volumes and their construction, overlap between two solids,
 ray/shape casts against sphere/box/capsule, support functions, GJK/EPA/SAT,
 convex hulls, triangle meshes, contact points, volume/area/mass/inertia
-**[G-12]**, swept or continuous queries, spatial partitioning.
+**[G-12, approved; ADR-035]** (volume and area are deferred to stage 3 with the
+mass properties), surface-only closest-point and distance variants **[G-12,
+approved; ADR-035]**, swept or continuous queries, spatial partitioning.
 
 #### 8.5.6 Numerical model and guarantees [G-7, approved; ADR-029]
 
@@ -1772,8 +1791,8 @@ Limitations that must stay visible:
    have the conditional ranges stated above.
 5. FA must hold where the code is compiled; contraction affects bit-equality
    only.
-6. G-12 remains open (this subsection does not decide it); G-8 is decided by
-   ADR-033, G-9 by ADR-030, G-10 by ADR-034, G-11 by ADR-032.
+6. G-8 is decided by ADR-033, G-9 by ADR-030, G-10 by ADR-034, G-11 by
+   ADR-032 and G-12 by ADR-035 (this subsection does not depend on G-12).
 7. An exact zero height is certified only by vertex coincidence. A ray origin
    or segment endpoint lying exactly on the plane, but not at a vertex, is
    always treated as uncertain; certifying it would need exact predicates,
@@ -2004,7 +2023,8 @@ in the result.
 **Line pairs.** `tryClosestPoints(Line, Line)` uses D1 (τa = 0) for
 classification. Its formula and the bound on computed magnitudes are a
 separate pre-implementation item; the operation is not implemented before
-that item is recorded (rows 59–61).
+that item is recorded (rows 59–61). The operation is deferred from Stage 2
+(ADR-035).
 
 #### 8.5.7 Tests and benchmarks (stage 2)
 
@@ -2162,7 +2182,7 @@ been written or executed. Exact-arithmetic checks use the oracle of §10.6a.
 | SS-8 (reversal) | (a) Oracle: in exact arithmetic, reversing the second segment leaves s and both points unchanged and gives t′ = 1 − t. (b) Bitwise assertion only for verified cases: the test replays every floating-point operation of procedure SP for both runs and checks each rounded result against its exact value; only if all are exact does it assert s, pointOnFirst and pointOnSecond bitwise equal and t′ = 1 − t exactly. SS-8's inputs pass this check by hand; the test must re-verify them mechanically. (c) All other cases: observation only (UNVERIFIED) |
 | Near-parallel representative | CE-1 (binary64: (0,0,0)–(1,0,0) vs (0,0,0)–(1,2⁻⁵³,0): `parallel`, s = t = 0.5, distance 2⁻⁵⁴, D* = 0; binary32 analogue with 2⁻²⁴: distance 2⁻²⁵), CE-1×2⁶⁰ (distance 64, D* = 0), CE-2 ((0,0,0)–(1,0,0) vs (0,−2⁻⁵⁵,0)–(1,3·2⁻⁵⁵,0): `parallel`, R2 distance 2⁻⁵⁵, D* = 0 at s* = t* = ¼) |
 | Range | RG-1: coordinates near ±Ω/4 with large differences between e_u, e_v, e_r → finite results |
-| Line pairs | LR-1 (origin coordinates 2⁹⁷⁴ violate the B_T/2 precondition → `ARNSF_ASSERT` termination test); LR-2 (asserted only after the pre-implementation item); LL-1 to LL-6 (`nullopt` cases only) |
+| Line pairs (deferred from Stage 2 with the operation, ADR-035) | LR-1 (origin coordinates 2⁹⁷⁴ violate the B_T/2 precondition → `ARNSF_ASSERT` termination test); LR-2 (asserted only after the pre-implementation item); LL-1 to LL-6 (`nullopt` cases only) |
 | Accuracy | Observation only, no assertion: NP-1(b), NP-2(c), SS-17 under general rotations |
 | Consistency | DC-1 (`distance` is bitwise equal to the length of the returned pair); DET-1 (two identical runs) |
 
@@ -2195,7 +2215,7 @@ stages:
 | G-9 | Module form | **APPROVED** (owner, 2026-11-22; [ADR-030](DECISIONS.md#adr-030--geometry-module-form-hybrid-static-library), clarified by [ADR-031](DECISIONS.md#adr-031--g-9-clarifications-procedure-placement-scalar-types-and-fp2)) — not implemented | Hybrid static library `arnsf_geometry` (§8.5.2): class templates, layouts, trivial accessors, tolerance and result types and declarations in public headers; every G-7 procedure and the computation of `k̂` in compiled sources built with ARNSF's floating-point flags, explicitly instantiated for `float` and `double` only; G-7 guarantees unchanged | Header-only templates like `math` (the earlier draft: consumer flags would compile the G-7 procedures); fully compiled with every member out of line (no benefit for trivial members) |
 | G-10 | Parallel segment pairs and closest-points semantics | **APPROVED** (owner, 2026-11-24; [ADR-034](DECISIONS.md#adr-034--closest-points-for-segment-and-line-pairs-g-10-d1d2-evaluation-clarification)) — not implemented | §8.5.5.2 and §8.5.6.13: `closestPoints(Segment, Segment)` returns `ClosestPointPair<T>`; D2 (τa = 0) selects SS-A (`non-parallel`: the minimizer in exact arithmetic) or R2 (`parallel`: the overlap midpoint, a representative within 2σ‖Q₁ − Q₀‖ of D* when not exactly parallel); one-way D1/D2 guarantees (K5); `distance(Segment, Segment)` is the length of the returned pair; `tryClosestPoints(Line, Line)` returns `nullopt` exactly for D1 `parallel`, with an asserted B_T/2 precondition; `distance(Line, Line)` deferred; separate scaling groups, MS, QC/CQ and procedure SP; segment-pair finiteness conditional on abs ≤ Ω/4; floating-point accuracy UNVERIFIED; no caller angular tolerance | The draft rule (s from the second segment's start only); renaming or a tagged result; better-of-candidates; a common scaling group; `distance(Line, Line)` via the distance from `second.origin()`; scaling a mixed sum by max(p, q) |
 | G-11 | API shape | **APPROVED** (owner, 2026-11-22; [ADR-032](DECISIONS.md#adr-032--geometry-public-api-shape-g-11)) — not implemented | §8.5.5: free function templates for every operation; static member factories and member accessors; canonical argument order without reversed overloads; tolerances last (separate `IntersectionTolerances<T>` overloads for intersections); `try…` for every `std::optional` return (`barycentric` renamed `tryBarycentric`), `is…` for predicates; `transformed`, `flipped` kept; read-only internal access to private state through `detail::PlaneAccess` | Member functions on primitives; a mixed member/free style; reversed-order overloads; a public or `detail/` header accessor for `k̂` |
-| G-12 | Surface variants and measures | OPEN | Not in stage 2 (closest point/distance refer to solids; volume/area belong with stage 3 mass properties) | Add surface closest points and volume/area as general geometry in stage 2 |
+| G-12 | Surface variants and measures | **APPROVED** (owner, 2026-11-24; [ADR-035](DECISIONS.md#adr-035--stage-2-scope-closure)) | Not in stage 2: closest-point and distance operations stay solid-only; surface-only variants are outside stage 2; volume and area are deferred to stage 3 with the mass properties; no stage 2 work added | Add surface closest points and volume/area as general geometry in stage 2 |
 | G-13 | Construction form of `Plane`, `Sphere`, `Box`, `Capsule` (raised while applying G-2) | **APPROVED with refinement** (owner, 2026-11-21; ADR-027) | Validated construction: private members, read-only accessors, no setters, `std::optional` factories, valid default states; `Segment` and `Triangle` stay aggregates. No factory normalizes silently: `Plane::tryFromPointNormal` validates a unit normal, normalization only through `tryNormalizingFromPointNormal`; unit length checked with the `isUnit` rule (§8.5.4) | Aggregates with invariants as preconditions plus `isValid` |
 
 ### 8.6 `dynamics` module (rigid bodies, Phase 2+)
@@ -2746,5 +2766,5 @@ Summary — details and licensing in [DEPENDENCIES.md](DEPENDENCIES.md):
 | O-12 | Audit notes not yet incorporated: convergence-order tests must avoid integrators that are exact for the reference solution; exact large-angle pendulum reference; "numerical stability" as its own category in §10.1; ω_max estimate and XPBD wording in §8.9; calibration-vs-verification separation for the axial bar; plasticity strain definition; rigid–deformable coupling risks; D2 chunking in the task interface (ADR-016); CCD for vehicles; float/GPU implications of ADR-009; scaling-benchmark methodology | OPEN | Before the phase each note concerns (Phase 2–7) |
 | O-13 | Stage of solid primitive shapes (sphere, box, capsule) and of shape mass properties | **RESOLVED** — owner decision D5 (ROADMAP.md): primitives in stage 2, mass properties in stage 3, collision-shape use in stage 4; types defined once | — |
 | O-14 | Whether verified CI build artifacts are appropriate at Master stage 1 | **RESOLVED** — owner decision D4 (ROADMAP.md): not required at stage 1; may be revisited on concrete need; releases/packaging/installation stay in stage 9 | — |
-| O-15 | Stage 2 general-purpose geometry design decisions G-1 … G-12 (§8.5.9) | **PARTLY RESOLVED** — G-1 … G-5 (ADR-026) and G-6 (ADR-028) approved 2026-11-21; G-7 (ADR-029), G-8 (ADR-033), G-9 (ADR-030, clarified by ADR-031) and G-11 (ADR-032) approved 2026-11-22, not implemented; G-10 (ADR-034) approved 2026-11-24, not implemented; G-12 OPEN | Before stage 2 geometry is implemented |
+| O-15 | Stage 2 general-purpose geometry design decisions G-1 … G-12 (§8.5.9) | **RESOLVED** — G-1 … G-5 (ADR-026) and G-6 (ADR-028) approved 2026-11-21; G-7 (ADR-029), G-8 (ADR-033), G-9 (ADR-030, clarified by ADR-031) and G-11 (ADR-032) approved 2026-11-22, not implemented; G-10 (ADR-034) approved 2026-11-24, not implemented; G-12 (ADR-035) approved 2026-11-24: not in stage 2 | Before stage 2 geometry is implemented |
 | O-16 | Construction form of `Plane`, `Sphere`, `Box`, `Capsule` — decision G-13 (§8.5.9) | **RESOLVED** — approved with refinement 2026-11-21 (ADR-027): validated construction, no silent normalization | — |
