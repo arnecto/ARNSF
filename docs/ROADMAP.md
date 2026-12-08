@@ -31,31 +31,37 @@ Current handoff note, **replaced** (not appended to) at the end of each task.
 Recorded 2026-12-08; verify against Git before relying on it.
 
 **Repository state**
-- Branch `main`, HEAD `ce0a4fd`, four local commits ahead of `origin/main`
-  (`35ffc80`): `8a24175`, `8448211`, `971b2f0`, `ce0a4fd`.
-- This note was written on top of ce0a4fd, with a clean tree before the
-  session-continuity edits (CLAUDE.md, this section, README status). Commits
-  made after ce0a4fd are not reflected here.
-- No CI run has verified the four commits. The latest run, `44943161062`
-  (success), is for `35ffc80`.
-- The unpushed commits include the exact-arithmetic test oracle (`8448211`,
-  spec §10.6a), which **has not been verified by CI**.
+- Checkpoint written on top of commit `31e2ab0` on `main`. Commits made after
+  `31e2ab0` are not reflected here.
+- At the checkpoint, local `main` and `origin/main` were both at `31e2ab0`, and
+  the working tree was clean before this note was updated.
+- Six commits are integrated into `main` (PR #1, merged): `8a24175`, `8448211`,
+  `971b2f0`, `ce0a4fd`, `abbd171`, `31e2ab0`.
+- CI run `48115844549` on `31e2ab0` passed all 17 jobs.
+
+**Exact-arithmetic oracle** (test support, spec §10.6a)
+- Integrated into `main` and verified by that CI run on MSVC, GCC, Clang,
+  libc++ and ASan/UBSan.
+- This verifies **neither geometry accuracy nor a geometry implementation**:
+  geometry has not been implemented.
 
 **Status**
 - Stage 2 (Math Core) is **IN PROGRESS** (see Stage 2 below).
-- ADR-035 (Stage 2 scope closure) is accepted and committed locally.
 
 **Next task: T2, specification only** — detailed specification (spec §8.4) of
 `Vector2`, `Vector4`, `Matrix4` and Euler-angle conversions, within the ADR-035
-scope. It requires owner review. Implementation of these four components is
-**not authorized**.
+scope. The owner must review and explicitly approve it before implementation
+begins.
 
-Geometry implementation (Stage 2 remaining work, item 3) has not started and
-also waits for an explicit owner request.
+**Not authorized:** implementation of these types and conversions, or of
+geometry (Stage 2 remaining work, item 3).
+
+**Boundaries**
+- Preserve all accepted architectural and mathematical decisions.
+- Proposed ADRs are not accepted decisions ([DECISIONS.md](DECISIONS.md)).
 
 **Waiting on owner**
-- Decision on pushing the four local commits and running CI.
-- Approval of the T2 specification, before any implementation.
+- Approval of the T2 specification, once written, before any implementation.
 
 ---
 
