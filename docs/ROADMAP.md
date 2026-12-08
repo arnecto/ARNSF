@@ -25,6 +25,38 @@ for ARNgine and never depends on it.
 The Master Roadmap is not copied here; the mapping below links its stages to
 the technical phases.
 
+## Resume here
+
+Current handoff note, **replaced** (not appended to) at the end of each task.
+Recorded 2026-12-08; verify against Git before relying on it.
+
+**Repository state**
+- Branch `main`, HEAD `ce0a4fd`, four local commits ahead of `origin/main`
+  (`35ffc80`): `8a24175`, `8448211`, `971b2f0`, `ce0a4fd`.
+- This note was written on top of ce0a4fd, with a clean tree before the
+  session-continuity edits (CLAUDE.md, this section, README status). Commits
+  made after ce0a4fd are not reflected here.
+- No CI run has verified the four commits. The latest run, `44943161062`
+  (success), is for `35ffc80`.
+- The unpushed commits include the exact-arithmetic test oracle (`8448211`,
+  spec §10.6a), which **has not been verified by CI**.
+
+**Status**
+- Stage 2 (Math Core) is **IN PROGRESS** (see Stage 2 below).
+- ADR-035 (Stage 2 scope closure) is accepted and committed locally.
+
+**Next task: T2, specification only** — detailed specification (spec §8.4) of
+`Vector2`, `Vector4`, `Matrix4` and Euler-angle conversions, within the ADR-035
+scope. It requires owner review. Implementation of these four components is
+**not authorized**.
+
+Geometry implementation (Stage 2 remaining work, item 3) has not started and
+also waits for an explicit owner request.
+
+**Waiting on owner**
+- Decision on pushing the four local commits and running CI.
+- Approval of the T2 specification, before any implementation.
+
 ---
 
 ## Master Roadmap ↔ technical roadmap
@@ -32,7 +64,7 @@ the technical phases.
 Status values: **COMPLETE**, **IN PROGRESS**, **NOT STARTED**, **PARTIAL**,
 **UNVERIFIED**. A stage is COMPLETE only when every item of that stage in the
 Master Roadmap is met; finishing M0 does not complete a stage by itself.
-Status as of 2026-11-21 (commit `0129dd5`, CI run `44941626503`; M0 complete; stage 1 recorded COMPLETE).
+Status evidence: M0 and stage 1 — commit `0129dd5`, CI run `44941626503` (recorded 2026-11-21). Stage 2 is IN PROGRESS, with its scope closed by ADR-035. For the latest commit and CI state see [Resume here](#resume-here).
 
 | Master Roadmap stage | Technical phases / milestones | Status |
 |---|---|---|
