@@ -152,7 +152,7 @@ template <std::floating_point T>
     if (!detail::isListed(order)) {
         return Quaternion<T>::identity();
     }
-    const unsigned index = static_cast<unsigned>(order);
+    const auto index = static_cast<unsigned>(order);
     const bool intrinsic = index < 12U;
     const unsigned sequence = index % 12U;
     const Quaternion<T> qa =
@@ -184,7 +184,7 @@ template <std::floating_point T>
         return EulerAngles<T>{};
     }
     constexpr T pi = std::numbers::pi_v<T>;
-    const unsigned index = static_cast<unsigned>(order);
+    const auto index = static_cast<unsigned>(order);
     const bool extrinsic = index >= 12U;
     const unsigned sequence = index % 12U;
 
