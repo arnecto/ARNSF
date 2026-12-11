@@ -1,70 +1,70 @@
 # ARNSF / ARNgine — Master Roadmap
 
-**Версія документа:** 1.0\
-**Статус:** Planning\
-**Мова розробки:** C++23\
-**Основна платформа на початку:** Windows\
-**Система збірки:** CMake
+**Document version:** 1.0\
+**Status:** Planning\
+**Development language:** C++23\
+**Initial primary platform:** Windows\
+**Build system:** CMake
 
 ---
 
-# 1. Загальна концепція
+# 1. General concept
 
-Мета — створити власну відкриту екосистему для фізичного моделювання, симуляцій та 3D-візуалізації.
+The goal is to create an open ecosystem of our own for physical modeling, simulation and 3D visualization.
 
-Початкова ідея — створити гру з надзвичайно реалістичним руйнуванням автомобілів, натхненну BeamNG.drive та The Matrix Awakens.
+The initial idea was to create a game with extremely realistic car destruction, inspired by BeamNG.drive and The Matrix Awakens.
 
-Згодом концепція розширилася: створити власний фізичний фреймворк, 3D-рушій та інструменти, які потенційно можна використовувати в ігровій індустрії, інженерії та кіно.
+The concept later expanded: to create our own physics framework, a 3D engine and tools that could potentially be used in the game industry, in engineering and in film.
 
-## Основні принципи
+## Core principles
 
-1. Висока фізична достовірність.
+1. High physical fidelity.
 
-2. Ефективне використання RAM, VRAM та CPU.
+2. Efficient use of RAM, VRAM and CPU.
 
-3. Модульна архітектура.
+3. Modular architecture.
 
-4. Масштабованість від слабких комп'ютерів до потужних робочих станцій.
+4. Scalability from low-end computers to powerful workstations.
 
-5. Можливість розширення на різні типи фізичних симуляцій.
+5. Ability to extend to different types of physical simulation.
 
-6. Відкритий код і розвиток спільнотою.
+6. Open source and community-driven development.
 
-7. Вимірювана продуктивність та перевірювані результати.
+7. Measurable performance and verifiable results.
 
 ---
 
 # 2. ARNSF — ARN Simulation Framework
 
-**Пріоритет №1.**
+**Priority No. 1.**
 
-Самостійний C++23-фреймворк для математичних, фізичних та інженерних симуляцій.
+A standalone C++23 framework for mathematical, physical and engineering simulation.
 
-ARNSF повинен бути незалежним від ARNgine та інших графічних рушіїв.
+ARNSF must be independent of ARNgine and of other graphics engines.
 
-## Етап 1. Foundation
+## Stage 1. Foundation
 
-- Налаштування GitHub-репозиторію.
+- Setting up the GitHub repository.
 
-- CMake та структура проєкту.
+- CMake and project structure.
 
 - C++23.
 
-- Базова система логування.
+- Basic logging system.
 
-- Конфігурація.
+- Configuration.
 
-- Обробка помилок.
+- Error handling.
 
-- Unit-тестування.
+- Unit testing.
 
 - CI/CD.
 
-- Документація.
+- Documentation.
 
-**Результат:** стабільний фундамент бібліотеки.
+**Result:** a stable foundation for the library.
 
-## Етап 2. Math Core
+## Stage 2. Math Core
 
 - Vector2, Vector3, Vector4.
 
@@ -76,15 +76,15 @@ ARNSF повинен бути незалежним від ARNgine та інши�
 
 - Coordinate Systems.
 
-- Геометричні операції.
+- Geometric operations.
 
-- Числова точність.
+- Numerical accuracy.
 
-- Перевірка математичних операцій тестами.
+- Verifying mathematical operations with tests.
 
-**Результат:** власний математичний модуль.
+**Result:** a math module of our own.
 
-## Етап 3. Physics & Dynamics
+## Stage 3. Physics & Dynamics
 
 - Position, Velocity, Acceleration.
 
@@ -106,9 +106,9 @@ ARNSF повинен бути незалежним від ARNgine та інши�
 
 - Integration Methods.
 
-**Результат:** базова система фізичної динаміки.
+**Result:** a basic physical dynamics system.
 
-## Етап 4. Collision System
+## Stage 4. Collision System
 
 - Bounding Volumes.
 
@@ -124,11 +124,11 @@ ARNSF повинен бути незалежним від ARNgine та інши�
 
 - Spatial Partitioning.
 
-**Результат:** система виявлення та обробки зіткнень.
+**Result:** a system for detecting and handling collisions.
 
-## Етап 5. Materials & Structural Physics
+## Stage 5. Materials & Structural Physics
 
-- Фізичні властивості матеріалів.
+- Physical properties of materials.
 
 - Elasticity.
 
@@ -144,9 +144,9 @@ ARNSF повинен бути незалежним від ARNgine та інши�
 
 - Node-Beam Models.
 
-**Результат:** фундамент для моделювання деформацій.
+**Result:** a foundation for modeling deformation.
 
-## Етап 6. Deformation System
+## Stage 6. Deformation System
 
 - Structural Deformation.
 
@@ -160,9 +160,9 @@ ARNSF повинен бути незалежним від ARNgine та інши�
 
 - Structural Failure Models.
 
-**Результат:** перші моделі фізично обґрунтованої деформації.
+**Result:** the first models of physically grounded deformation.
 
-## Етап 7. Numerical Solvers
+## Stage 7. Numerical Solvers
 
 - Numerical Integration.
 
@@ -178,9 +178,9 @@ ARNSF повинен бути незалежним від ARNgine та інши�
 
 - Solver Benchmarking.
 
-**Результат:** можливість розв'язувати складніші фізичні задачі.
+**Result:** the ability to solve more complex physical problems.
 
-## Етап 8. Performance & Optimization
+## Stage 8. Performance & Optimization
 
 - Memory Management.
 
@@ -198,55 +198,55 @@ ARNSF повинен бути незалежним від ARNgine та інши�
 
 - Benchmark Suite.
 
-- Масштабування деталізації симуляцій.
+- Scaling the level of detail of simulations.
 
-**Результат:** вимірюваний рівень продуктивності та контроль використання ресурсів.
+**Result:** a measurable level of performance and control over resource usage.
 
-## Етап 9. ARNSF v1.0
+## Stage 9. ARNSF v1.0
 
-- Стабілізація API.
+- API stabilization.
 
-- Повна документація.
+- Complete documentation.
 
-- Приклади використання.
+- Usage examples.
 
-- Тестове покриття.
+- Test coverage.
 
 - CI/CD.
 
-- Ліцензія.
+- License.
 
-- Публічний реліз GitHub.
+- Public GitHub release.
 
 ---
 
-# 3. ARNgine — власний 3D Simulation Engine
+# 3. ARNgine — our own 3D Simulation Engine
 
-**Пріоритет №2.**
+**Priority No. 2.**
 
-Після отримання достатньо стабільного ARNSF починається розробка ARNgine.
+Development of ARNgine starts once ARNSF is sufficiently stable.
 
-Головна мета — створити 3D-середовище, яке використовує ARNSF для реалістичних фізичних симуляцій.
+The main goal is to create a 3D environment that uses ARNSF for realistic physical simulation.
 
-## Етап 1. Engine Foundation
+## Stage 1. Engine Foundation
 
-- Архітектура рушія.
+- Engine architecture.
 
-- Інтеграція ARNSF.
+- ARNSF integration.
 
 - Resource Management.
 
 - Scene Management.
 
-- Entity/Component System за потреби.
+- Entity/Component System, if needed.
 
 - Configuration.
 
 - Logging.
 
-## Етап 2. Rendering Foundation
+## Stage 2. Rendering Foundation
 
-- Вибір графічного API.
+- Choice of graphics API.
 
 - Rendering Backend.
 
@@ -262,9 +262,9 @@ ARNSF повинен бути незалежним від ARNgine та інши�
 
 - Basic Shaders.
 
-## Етап 3. Physics Integration
+## Stage 3. Physics Integration
 
-- Інтеграція фізичного ядра ARNSF.
+- Integration of the ARNSF physics core.
 
 - Rigid Body Simulation.
 
@@ -276,7 +276,7 @@ ARNSF повинен бути незалежним від ARNgine та інши�
 
 - Performance Monitoring.
 
-## Етап 4. Vehicle Simulation
+## Stage 4. Vehicle Simulation
 
 - Vehicle Structure.
 
@@ -294,7 +294,7 @@ ARNSF повинен бути незалежним від ARNgine та інши�
 
 - Vehicle Dynamics.
 
-## Етап 5. Vehicle Destruction
+## Stage 5. Vehicle Destruction
 
 - Hybrid Rigid Body + Soft Body.
 
@@ -310,9 +310,9 @@ ARNSF повинен бути незалежним від ARNgine та інши�
 
 - Debris Simulation.
 
-**Головна демонстраційна мета:** автомобіль, який фізично правдоподібно деформується під час зіткнення, а пошкодження впливають на його функціональність.
+**Main demonstration goal:** a car that deforms in a physically plausible way during a collision, with the damage affecting its functionality.
 
-## Етап 6. World & Sandbox
+## Stage 6. World & Sandbox
 
 - Environment System.
 
@@ -328,7 +328,7 @@ ARNSF повинен бути незалежним від ARNgine та інши�
 
 - Debug Tools.
 
-## Етап 7. ARNgine Performance
+## Stage 7. ARNgine Performance
 
 - CPU Optimization.
 
@@ -346,21 +346,21 @@ ARNSF повинен бути незалежним від ARNgine та інши�
 
 - Benchmarking.
 
-## Етап 8. ARNgine v0.1.0
+## Stage 8. ARNgine v0.1.0
 
-Перший публічний прототип рушія з базовою фізикою, 3D-візуалізацією та автомобільною симуляцією.
+The first public prototype of the engine, with basic physics, 3D visualization and car simulation.
 
 ---
 
-# 4. ARN Studio — спеціалізований редактор
+# 4. ARN Studio — a specialized editor
 
-**Пріоритет №3. Довгостроковий проєкт.**
+**Priority No. 3. A long-term project.**
 
-Повноцінний редактор для роботи з ARNgine.
+A full editor for working with ARNgine.
 
-Розробляти після того, як ARNgine отримає достатній функціонал, стабільну архітектуру та перших користувачів.
+To be developed after ARNgine has sufficient functionality, a stable architecture and its first users.
 
-## Основні можливості
+## Main features
 
 - 3D Viewport.
 
@@ -386,101 +386,101 @@ ARNSF повинен бути незалежним від ARNgine та інши�
 
 # 5. ARN Vehicle Format
 
-Спеціалізований формат `.arnvehicle`.
+A specialized `.arnvehicle` format.
 
-Мета — створити структурований формат автомобільних моделей для ARNgine.
+The goal is to create a structured car model format for ARNgine.
 
-Можливі дані:
+Possible data:
 
-- Геометрія.
+- Geometry.
 
-- Матеріали.
+- Materials.
 
-- Маса.
+- Mass.
 
-- Центр мас.
+- Center of mass.
 
-- Інерційні характеристики.
+- Inertial properties.
 
-- Структура кузова.
+- Body structure.
 
-- Підвіска.
+- Suspension.
 
-- Двигун.
+- Engine.
 
-- Трансмісія.
+- Transmission.
 
-- Фізичні параметри матеріалів.
+- Physical parameters of materials.
 
-- Параметри деформації.
+- Deformation parameters.
 
-- Джерела даних.
+- Data sources.
 
-- Статус достовірності параметрів.
+- Reliability status of the parameters.
 
-Формат повинен зберігати інформацію про походження та достовірність фізичних параметрів.
+The format must store the provenance and the reliability of physical parameters.
 
 ---
 
 # 6. AI Vehicle Builder
 
-Інструмент для AI-assisted створення автомобільних моделей.
+A tool for AI-assisted creation of car models.
 
-## Основні можливості
+## Main features
 
-1. Аналіз відкритої технічної документації.
+1. Analysis of open technical documentation.
 
-2. Аналіз креслень та схем.
+2. Analysis of drawings and diagrams.
 
-3. Збір технічних характеристик.
+3. Collection of technical specifications.
 
-4. Побудова геометрії.
+4. Geometry construction.
 
-5. Формування структури автомобіля.
+5. Building the vehicle structure.
 
-6. Заповнення фізичних параметрів.
+6. Filling in physical parameters.
 
-7. Генерація `.arnvehicle`.
+7. Generating `.arnvehicle`.
 
-8. Перевірка геометрії та фізичних даних.
+8. Validation of geometry and physical data.
 
-9. Збереження джерел і рівня достовірності.
+9. Recording of sources and reliability level.
 
-AI не повинен вигадувати невідомі інженерні параметри. Неперевірені значення мають бути явно позначені.
-
----
-
-# 7. MCP та AI Skills
-
-Інтеграція ARNgine з Codex та Claude Code.
-
-Можливості:
-
-- Створення об'єктів.
-
-- Імпорт моделей.
-
-- Налаштування фізики.
-
-- Створення автомобілів.
-
-- Запуск симуляцій.
-
-- Перевірка параметрів.
-
-- Аналіз результатів.
-
-- Керування сценою через ARN Studio.
-
-MCP Server та AI Skills розробляються після появи стабільного API редактора.
+The AI must not invent unknown engineering parameters. Unverified values must be explicitly marked.
 
 ---
 
-# 8. Інші сфери застосування
+# 7. MCP and AI Skills
 
-ARNSF та ARNgine не повинні бути обмежені автомобілями.
+Integration of ARNgine with Codex and Claude Code.
 
-Потенційні напрями:
+Capabilities:
+
+- Creating objects.
+
+- Importing models.
+
+- Configuring physics.
+
+- Creating cars.
+
+- Running simulations.
+
+- Checking parameters.
+
+- Analyzing results.
+
+- Controlling the scene through ARN Studio.
+
+The MCP Server and AI Skills are developed after a stable editor API appears.
+
+---
+
+# 8. Other fields of application
+
+ARNSF and ARNgine must not be limited to cars.
+
+Potential directions:
 
 - Automotive Simulation.
 
@@ -498,13 +498,13 @@ ARNSF та ARNgine не повинні бути обмежені автомоб�
 
 - Digital Twins.
 
-Для інженерного застосування обов'язковими будуть верифікація, валідація та порівняння результатів із реальними експериментами.
+For engineering use, verification, validation and comparison of results with real experiments will be mandatory.
 
 ---
 
-# 9. Порядок реалізації
+# 9. Implementation order
 
-1. Завершення поточних проєктів ARN Code та ARN Core.
+1. Completion of the current ARN Code and ARN Core projects.
 
 2. ARNSF Foundation.
 
@@ -534,7 +534,7 @@ ARNSF та ARNgine не повинні бути обмежені автомоб�
 
 15. ARNgine v0.1.0.
 
-16. Публічний розвиток та залучення спільноти.
+16. Public development and community engagement.
 
 17. ARN Studio.
 
@@ -542,40 +542,40 @@ ARNSF та ARNgine не повинні бути обмежені автомоб�
 
 19. AI Vehicle Builder.
 
-20. MCP та AI Skills.
+20. MCP and AI Skills.
 
-Етапи можуть уточнюватися залежно від результатів досліджень та тестування.
-
----
-
-# 10. Основні правила розробки
-
-- Не створювати всі підсистеми одночасно.
-
-- Не жертвувати фізичною достовірністю заради красивої демонстрації.
-
-- Не оптимізувати навмання — спочатку вимірювати.
-
-- Не створювати власні реалізації всього лише заради того, щоб вони були власними.
-
-- Ретельно перевіряти ліцензії сторонніх бібліотек.
-
-- Підтримувати незалежність ARNSF від ARNgine.
-
-- Кожен значний модуль повинен мати тести.
-
-- Документувати архітектурні рішення.
-
-- Випускати невеликі перевірені версії замість нескінченної розробки без релізів.
+Stages may be refined depending on the results of research and testing.
 
 ---
 
-# Головна мета
+# 10. Core development rules
 
-Створити відкриту, модульну та високопродуктивну технологічну екосистему для фізичного моделювання, реалістичного руйнування та 3D-симуляцій.
+- Do not create all subsystems at once.
 
-**ARNSF — фундамент.\
-ARNgine — симуляційний рушій.\
-ARN Studio — інструмент для роботи з ним.**
+- Do not sacrifice physical fidelity for an attractive demonstration.
 
-Початкова мета — реалістичне руйнування автомобілів. Довгострокова мета — універсальна платформа фізичних симуляцій.
+- Do not optimize at random — measure first.
+
+- Do not build our own implementation of everything merely for the sake of it being our own.
+
+- Check the licenses of third-party libraries carefully.
+
+- Keep ARNSF independent of ARNgine.
+
+- Every significant module must have tests.
+
+- Document architectural decisions.
+
+- Release small verified versions instead of endless development without releases.
+
+---
+
+# Main goal
+
+To create an open, modular and high-performance technology ecosystem for physical modeling, realistic destruction and 3D simulation.
+
+**ARNSF is the foundation.\
+ARNgine is the simulation engine.\
+ARN Studio is the tool for working with it.**
+
+The initial goal is realistic car destruction. The long-term goal is a universal platform for physical simulation.

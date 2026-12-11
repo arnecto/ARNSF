@@ -18,8 +18,8 @@ ADRs are never rewritten; they are superseded by new ADRs.
 
 Accepted on 2026-11-21: ADR-001, 002, 003, 005, 008, 009, 010, 011, 012,
 013, 014, 015, 017, 018, 022, 023, 025, 026, 027, 028. Accepted on 2026-11-22:
-ADR-029, 030, 031, 032, 033. Accepted on 2026-11-24: ADR-034, 035. Every other ADR
-keeps its status. The
+ADR-029, 030, 031, 032, 033. Accepted on 2026-11-24: ADR-034, 035. Accepted on
+2026-12-08: ADR-036. Accepted on 2026-12-11: ADR-037. Every other ADR keeps its status. The
 disposition record is in [Owner disposition record](#owner-disposition-record).
 
 **Decision history**
@@ -41,6 +41,9 @@ disposition record is in [Owner disposition record](#owner-disposition-record).
 | 2026-11-22 | ADR-033 (boundary inclusion semantics: closed sets, decision G-8) accepted by the owner; G-7 unchanged; not implemented |
 | 2026-11-24 | ADR-034 (closest points for segment and line pairs, decision G-10; D1/D2 evaluation clarification supplementing ADR-029) accepted by the owner; ADR-029 unchanged; not implemented |
 | 2026-11-24 | ADR-035 (Stage 2 scope closure: G-12 not in Stage 2, Math Core scope, `tryClosestPoints(Line, Line)` deferred, sign-off policy for UNVERIFIED accuracy items) accepted by the owner; ADR-034 unchanged; not an implementation record |
+| 2026-12-08 | ADR-036 (`Matrix4` inversion method, decision MC-3: cofactor / adjugate) accepted by the owner; ADR-035 unchanged; T2 not approved; not implemented |
+| 2026-12-11 | ADR-037 proposed (fidelity target and simplified `Matrix4` inversion certificate); two Opus review rounds, revised twice; corrections after Round 2 not reviewed; accepted by the owner; specification not yet rewritten; not implemented |
+| 2026-12-11 | ADR-037 accepted by the owner as revised; ADR-029, ADR-035, ADR-036 unchanged; specification text to be rewritten; not implemented |
 
 | ADR | Title | Status |
 |---|---|---|
@@ -79,6 +82,8 @@ disposition record is in [Owner disposition record](#owner-disposition-record).
 | 033 | Boundary inclusion semantics: closed sets (G-8) | **Accepted** (owner, 2026-11-22) — not implemented |
 | 034 | Closest points for segment and line pairs (G-10); D1/D2 evaluation clarification (supplements ADR-029) | **Accepted** (owner, 2026-11-24) — not implemented |
 | 035 | Stage 2 scope closure (G-12, Math Core scope, line-pair deferral, UNVERIFIED sign-off policy) | **Accepted** (owner, 2026-11-24) |
+| 036 | `Matrix4` inversion method: cofactor / adjugate (MC-3) | **Accepted** (owner, 2026-12-08) — not implemented |
+| 037 | Fidelity target (physically plausible, not engineering-grade) and a simplified `Matrix4` inversion certificate (if accepted: supersedes D2, amends OB-3 and OB-4, replaces OB-5 for inversion; revised after review) | **Accepted** (owner, 2026-12-11) — not implemented |
 
 ---
 
@@ -434,7 +439,7 @@ CPU cost per simulated second.
 
 ## ADR-020 — Rigid-body integrator and constraint solver
 
-**Decision (proposed).** Semi-implicit Euler with world-frame angular velocity
+**Decision.** Semi-implicit Euler with world-frame angular velocity
 and implicit gyroscopic handling; PGS/sequential impulses with warm starting
 and persistent manifolds (impulse cache owned by `world`).
 
@@ -1253,3 +1258,226 @@ specification remain unresolved.
 - ADR-015 and ADR-026 … ADR-034 are unchanged; this record supplements ADR-034
   only by moving the line-pair operation out of Stage 2, without changing its
   contract.
+
+---
+
+## ADR-036 — `Matrix4` inversion method (MC-3): cofactor / adjugate
+
+**Status.** Accepted by the project owner, 2026-12-08. Not implemented.
+Relates to ADR-035, which is unchanged.
+
+**Context.** ADR-035 places `Matrix4` with `tryInverse` in Stage 2 and leaves
+the algorithm to specification task T2. The T2 draft lists the method as MC-3.
+
+**Decision.**
+
+1. MC-3 is cofactor / adjugate on a power-of-two scaled copy `B` of the input.
+2. The earlier provisional preference for scaled LU is superseded. The LU
+   analysis is historical research and does not apply to this algorithm.
+3. The [Stages 1–2 analysis record](analysis/matrix4/CLOSURE_STAGES_1_2.md)
+   describes the algorithm analysed. Its operation sequence is an analysed
+   reference, not a normative specification: no operation order becomes
+   normative until T2 is approved. This decision does not depend on the content
+   or status of that record.
+
+**Scope of the supporting analysis.** The minor and determinant results hold
+only under the IEEE baseline stated in that record and only relative to the
+computed matrix `B`. They do not establish inverse accuracy,
+condition-estimation accuracy or any general `tryInverse` acceptance guarantee.
+
+**Not decided.** Approval of T2; MC-1, MC-2 and MC-4 … MC-7; the operation
+order.
+
+**Alternatives considered.** Unscaled cofactors; scaled LU with pivoting.
+
+**Consequences.**
+- The Stages 1–2 analysis record documents the supporting analysis. Owner
+  sign-off on that record closes only Matrix4 Numerical Analysis Stages 1–2. It
+  does not approve T2, implement `Matrix4` or complete ARNSF Stage 2: Math Core.
+- At the date of this record, T2 is a separate specification that is neither
+  approved nor implemented. No operation order becomes normative until T2 is
+  approved.
+
+---
+
+## ADR-037 — Fidelity target and a simplified `Matrix4` inversion certificate
+
+**Status.** Accepted by the project owner, 2026-12-11, as revised below. Not implemented. Revised twice on 2026-12-11 after the two
+rounds of an independent Opus review (Round 1: 0 blocker, 4 major, 6 minor;
+Round 2: 0 blocker, 2 major, 5 minor); the revisions do not change the status,
+and the corrections made after Round 2 were not reviewed (the gate's two Opus
+rounds are used up). The effects below took effect on acceptance in this
+record; the specification text is rewritten afterwards (Consequences). It supersedes owner decision D2
+(`volatile` storage of `N` and `B`, supported configurations) of the T2 draft;
+it amends OB-3 (the exponent range stays as a cheap check without a flush-mode
+guarantee) and OB-4 (assertion level and precondition of `inverse(m)`); it
+replaces OB-5 for the inversion part; OB-1, OB-2 and the T2 round-to-nearest
+consumer precondition (D3 of the T2 draft, not the determinism level D3 of
+ADR-015) stay recorded in the specification. ADR-036 (MC-3), ADR-029 and
+ADR-035 are unchanged.
+
+**Context.**
+- The T2 draft (spec §8.4.4) protects `Matrix4::tryInverse` from the audit
+  finding F1 (the reference sequence can accept an exactly singular matrix)
+  with a residual nonsingularity certificate and a written proof meant to hold
+  for every supported configuration, including FTZ and DAZ.
+- Two independent Opus rounds re-derived the proof on paper. Each round had one
+  MAJOR finding about specification wording; the corrections made after Round 2
+  were not reviewed. Compiled evidence exists for one toolchain (MSVC 19.51,
+  `experiments/matrix4_evidence/RESULTS_B_C.md`): all four MXCSR modes ran and
+  no check failed, but the platform `scalbn` never flushed, so the mechanism
+  that makes flush modes dangerous was not exercised, and several tests could
+  not have failed. It also showed that two compiled copies of the certificate
+  can disagree on `ρ̂` under contraction, and that contraction takes effect on
+  x86-64 only with an FMA-capable instruction-set flag. Reaching the draft's
+  guarantee for every configuration would need more compilers, CI work and
+  stronger tests.
+- On 2026-12-11 the owner stated that the project's goal is a physically
+  plausible, interesting simulation with realistic destruction, not an
+  engineering-grade simulator, and that the resources and mathematical
+  background for the latter are not available.
+  [MASTER_ROADMAP §8](MASTER_ROADMAP.md) makes verification and validation
+  against experiments mandatory only for engineering use; §1, §2 and the core
+  principles speak of "high physical fidelity" and "verifiable results" and are
+  not changed by this ADR.
+
+**Decision.**
+1. **Fidelity target.** ARNSF targets physically plausible, stable simulation.
+   This item records the target and its consequence for `Matrix4` inversion
+   only. It does not change ADR-029 (certificates labelled PROVEN for geometry
+   stay as accepted) or ADR-035, whose distinction stays: a property supported
+   only by tests is documented as *tested*, not as *guaranteed*, and accuracy
+   marked UNVERIFIED stays UNVERIFIED. Whether MASTER_ROADMAP §1, §2 and §8
+   are reworded is an owner decision outside this ADR.
+2. **`Matrix4::tryInverse` keeps** MC-3 (ADR-036), the power-of-two scaling,
+   the finiteness and zero tests, the exponent-range check of OB-3 (draft
+   ranges; a cheap integer comparison kept as defence in depth, with no
+   guarantee under FTZ or DAZ), the condition guard, the **residual check**
+   (`ρ̂ ≤ 1/2` on the scaled copy, in ordinary arithmetic), the compile-time
+   `static_assert`s of the draft (`is_iec559`, `radix == 2`, `digits` 24 or 53,
+   `FLT_EVAL_METHOD == 0`) and the `#error` on fast-math for the whole of
+   `matrix4.hpp`. The residual check remains the defence against F1.
+3. **Integer safety.** The exponent `e` is compared with its range before it is
+   negated or used as a `scalbn` argument (draft steps 3 and 4). `FP_ILOGB0`,
+   `FP_ILOGBNAN` and `INT_MAX` fall outside the range, so no signed-integer
+   overflow and no out-of-domain integer argument can occur, given a conforming
+   `ilogb`. This is the only freedom from undefined behaviour the ADR claims.
+4. **One evaluation (source level).** `B` and `N` are each computed once into
+   local storage and every consumer (finiteness tests, norms, guard, residual,
+   rescale) reads that storage; `N` is not recomputed per consumer. This is a
+   normative implementation rule. It is not enforced by `volatile` and not
+   inspected per compiler; rematerialization or different contraction of a
+   stored value by a compiler is not covered, and the compiled evidence
+   (MSVC 19.51 only) did not establish how often it occurs.
+5. **Retired:** the `volatile` mechanism and per-configuration inspection (D2),
+   the *supported configuration* concept, the statement that the certificate
+   is guaranteed under FTZ and DAZ (including the draft's per-event flush
+   premise as a requirement), and OB-5 (see item 9).
+6. **Environment: two separate statements.**
+   - *To return at all:* FP exceptions are masked. The procedure rejects by
+     design through non-stop IEEE overflow (for example `adj/d`, `κ̂`, the
+     rescale), so a host that enables overflow, divide-by-zero or invalid traps
+     (for example some debug builds) can terminate on ordinary rejected inputs
+     instead of receiving `nullopt`. Such hosts are not supported. `tryInverse`
+     stays `noexcept`; this is a condition of use stated in the public
+     documentation, not a call precondition checked by the library.
+   - *For the tested nonsingularity property:* round-to-nearest, gradual
+     underflow (no FTZ or DAZ), a conforming `ilogb` and `scalbn`, the
+     one-evaluation rule holding in the compiled code, and contraction only of
+     the kind the draft model M2 allows. No excess precision and the other
+     compile-time conditions are checked by the header. In another environment
+     the result is unspecified: a wrong accept, including of a singular matrix,
+     or a reject. Consumers that enable FTZ or DAZ (for example some rendering
+     code) are not a supported use for nonsingularity. Whether the language
+     standard makes non-default FP modes undefined behaviour was not checked.
+7. **Statement of the property.** The residual check is described as a *tested*
+   property (including the F1 cases, by injection of `B` and `N`; the F1
+   phenomenon itself has not been reproduced in compiled code) and, in the
+   default environment, supported by the non-normative draft analysis; it is
+   not promised as a proven property. This covers nonsingularity and
+   `‖m·R − I‖∞ < 1` for an accepted `R`. Accuracy of `R` stays UNVERIFIED.
+8. **`inverse(m)`.** `inverse` and `tryInverse` use one shared procedure.
+   `inverse` returns the value it computes and asserts at level 1 that the
+   procedure accepted `m` (this amends OB-4, which said level 2). The
+   acceptance decision may be unused when assertions are off (level 0), and the
+   specification does not say whether the residual steps are then evaluated.
+   Its precondition is stated as: the shared procedure accepts `m` at that
+   call. Under FP contraction two separate calls, even with the same flags,
+   may differ in value for any input and in decision near any rejection
+   threshold (`ρ̂`, `κ̂`, `maxCondition`, the guard, `d`, the finiteness tests);
+   this is a documented limit.
+9. **Replacement of OB-5 (an acceptance criterion, not an approval
+   condition).** The specification of the inversion part is approved first;
+   implementation is then authorized by the owner as CLAUDE.md requires. The
+   inversion part is accepted when its tests of spec §8.4.7 (the "Inversion"
+   and "Inversion certificate" rows and the `tryAffineInverse` tests of the
+   "Affine helpers" row) pass on the CI toolchains of ADR-025 and the README
+   with contraction **effective** and with contraction off. Effective means,
+   on x86-64, `/fp:contract /arch:AVX2` or `-ffp-contract=fast -mfma` (or
+   `-march=x86-64-v3`); the run must include a probe test that fails if no
+   fusion occurred. At least one test shows that the residual check (not an
+   earlier rejection) rejects an F1-type matrix by injection of `B` and `N`;
+   it tests the wiring, not that the compiled adjugate reproduces F1. The
+   contraction-effective test target is an explicit exception, for tests only,
+   to the contraction-off rule of spec §10.9 and ROADMAP M0-AC-07. The
+   condition of a separate review of the written proof is dropped.
+10. **T2 may be approved in parts.** Separable parts: `Vector2`, `Vector4`,
+    Euler angles and, optionally, `Matrix4` structure and algebra and the
+    affine helpers other than `tryAffineInverse` (`fromAffine`, `fromTranslation`,
+    `fromScale`, `fromRotation`, `fromTransform`, `isAffine`, `linearPart`,
+    `translationPart`, `transformPoint`, `transformDirection`). The inversion
+    part is `tryInverse`, `inverse` and `tryAffineInverse`. This ADR approves
+    no part.
+11. **Authority and records.** Spec §8.4.7 marks D2 "superseded
+    by ADR-037", OB-3 "amended by ADR-037", OB-4 "amended by ADR-037" and OB-5
+    "replaced by ADR-037 for inversion". OB-1, OB-2 and the T2 round-to-nearest
+    consumer precondition stay recorded in the specification (the last one
+    reworded by item 6). The ROADMAP plan "one ADR for MC and OB decisions at
+    T2 approval" is replaced by this ADR for the items it covers; the owner
+    decides about the rest.
+12. **Existing analysis.** `docs/analysis/matrix4/` and
+    `experiments/matrix4_evidence/` stay as historical reference, not normative.
+
+**Not decided.** Approval of any part of T2; exact test tolerances; when a
+stronger guarantee would be adopted; rewording of MASTER_ROADMAP; whether a
+future target needs engineering-grade verification; whether the language
+standard makes non-default FP modes undefined behaviour.
+
+**Alternatives considered.**
+- Keep the proof-based guarantee for every configuration: the strongest, but
+  needs several compilers, CI, stronger tests and a compiler-dependent
+  mechanism; weeks of work for a goal the owner does not have.
+- Drop `volatile` and also the one-evaluation rule: rejected, because the
+  draft analysis depends on the checks reading the same `N`.
+- Drop the exponent-range check as well: rejected; it costs two integer
+  comparisons, keeps the integer path safe and protects hosts that run with
+  FTZ or DAZ, which game engines may do; the draft's FTZ/DAZ analysis stays
+  unverified.
+- Remove the residual check: simplest, but leaves F1 open in the default
+  environment.
+- Replace the cofactor method: out of scope; ADR-036 is unchanged.
+
+**Consequences.**
+- F1 is addressed in practice in the default environment with a weaker,
+  honestly labelled property. Outside the default environment a singular matrix
+  may be accepted, and with unmasked FP traps the call may not return.
+- Because the exponent range is kept, the ranges and boundary tests of the T2
+  draft remain valid.
+- Specification text that must be rewritten after acceptance: §8.4.1 (OB-5,
+  supported configurations, "draft proof-based statement"); §8.4.4 (the Option B
+  header that cites OB-5 and the written proof; the wording of M2 as "the
+  stated guarantee"; the meaning of a successful certificate; the *Runtime and
+  platform assumptions* paragraph, whose FTZ/DAZ sentence relies on the
+  exponent restriction; the *Further premises* and *Supported configuration*
+  paragraphs; the `inverse(m)` assertion levels and precondition; the API
+  contract wording); §8.4.7 (the OB table rows for OB-3, OB-4 and OB-5, the
+  `inverse(m)` "level 2" test row, the FTZ/DAZ run wording, and the sentence
+  "whether any of them needs an ADR is an open owner question"); ROADMAP
+  "Resume here".
+- `tryAffineInverse` delegates to `Matrix3::tryInverse`, which has no residual
+  check and two open suspicions (ROADMAP); it belongs to the inversion part
+  (item 10) and is not made safer by this ADR.
+- Item 9 needs a contraction-effective test target and a fusion probe; the
+  exception to the contraction-off rule is limited to tests.
+- The work on the proof and the evidence harness is kept as a basis if a
+  stronger guarantee is wanted for an engineering application.
