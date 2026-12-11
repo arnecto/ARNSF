@@ -55,7 +55,7 @@ Recorded 2026-12-11; verify against Git before relying on it.
   accuracy are not established.
 - T2 specification (spec §8.4.1–§8.4.7): **partly approved** (`Vector2`,
   `Vector4`, Euler angles, 2026-12-11; **implemented, tested and passing CI**,
-  see Implementation status below); `Matrix4` stays a
+  see Implementation status below); `Matrix4` part 1 (without inversion) approved 2026-12-11, not implemented; the inversion stays a
   **DRAFT, not approved, not implemented, non-normative.** A pre-approval audit found that the reference
   inversion sequence can accept an exactly singular matrix (finding F1); the
   owner approved a residual nonsingularity certificate (Option B, OB-1 … OB-5)
@@ -176,22 +176,20 @@ test-coverage and comment findings were applied, the fourth (spec wording of
 `arnsf-reviewer-opus` Round 1 of 2 (model `claude-opus-5-5` in the transcript):
 0 BLOCKER / 0 MAJOR / 2 MINOR, mathematics re-derived and confirmed; the
 findings on the identity-test strictness, probe comment and diagnostic regex
-were applied; the `FLT_EVAL_METHOD` probe is **not** added (recorded gap). The
+were applied; the `FLT_EVAL_METHOD` probe was added later by the chat session (see above). The
 post-review test edits were not re-reviewed (no second round used). Reviews are
 not owner approval.
-**Open spec questions for the owner:** (1) §8.4.5/§8.4.4 define the check as
-`digits` 24 or 53, which MSVC's 53-digit `long double` passes, but §8.4.4 and
-§8.4.7 say `long double` is rejected; the implementation follows the `digits`
-rule (affects `matrix4.hpp` too). (2) Accept the missing `FLT_EVAL_METHOD` test
-as a gap, or authorize a GCC/Clang probe and a Linux/CI run.
+**Spec questions closed (owner, 2026-12-11):** `long double` follows the `digits`
+rule (24 or 53); §8.4.4 and §8.4.7 were aligned. The `FLT_EVAL_METHOD` gap was
+closed by a probe (GCC and Clang) and a manual MSVC x86 check.
 
-**Next task:** commit decision for the implementation (owner), then a CI run on
-GCC, Clang and MSVC; then the owner's decision on `Matrix4`. Nothing else is
+**Next task:** implement `Matrix4` part 1 (approved 2026-12-11), through the
+review gates; then the owner's decision on the inversion part. Nothing else is
 authorized.
 
 **Waiting on owner**
 - Whether to reword MASTER_ROADMAP §1, §2 and §8 for the fidelity target; the
-  approval of `Matrix4` (structure, algebra, affine helpers, inversion) later.
+  approval of the `Matrix4` inversion later.
 - Approval of the T2 specification as a whole, or of its parts separately. The
   `ρ̂` disagreement between certificate copies is recorded as a documented limit
   (ADR-037 item 8); the further evidence work is covered by the acceptance
@@ -209,10 +207,17 @@ authorized.
 the Euler angles as specified in §8.4.2, §8.4.3, §8.4.5 and §8.4.6; done as
 described above, committed and pushed, CI green.
 The approval preceded the independent review (Euler had one Opus round and
-`Vector2`/`Vector4` one Sonnet review, see Reviews). **Not authorized:** `Matrix4`
-(including the affine helpers and the inversion) and geometry. Next owner
-decisions: approval of `Matrix4` or its parts; whether to reword MASTER_ROADMAP
-§1, §2 and §8.
+`Vector2`/`Vector4` one Sonnet review, see Reviews). **Also authorized (owner, 2026-12-11):** `Matrix4` part 1 (without inversion:
+storage, algebra, determinant, affine helpers except `tryAffineInverse`, and the
+header-wide compile-time checks), as specified in §8.4.4 and the matching §8.4.7
+rows; not started. One Opus review round of that part on 2026-12-11 (model
+verified; hand derivation only): 0 BLOCKER, 1 MAJOR (header-wide compile checks
+were outside the part), 5 MINOR (weak determinant tests, no no-FMA rule,
+overflow note, `transformDirection` reading, missing tests); all applied, plus
+`isAffine` precondition at level 1; **the corrections were not re-reviewed**.
+**Not authorized:** the inversion (`tryInverse`, `inverse`, `tryAffineInverse`)
+and geometry. Next owner decisions: approval of the inversion part (with the
+ADR-037 item 9 criteria); whether to reword MASTER_ROADMAP §1, §2 and §8.
 
 **Boundaries**
 - Preserve all accepted architectural and mathematical decisions.
