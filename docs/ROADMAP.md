@@ -31,25 +31,19 @@ Current handoff note, **replaced** (not appended to) at the end of each task.
 Recorded 2026-12-11; verify against Git before relying on it.
 
 **Repository state**
-- `main` at `a006d4d`, one commit ahead of `origin/main` (`31e2ab0`); that
-  commit is not pushed.
-- **Implementation of `Vector2`, `Vector4` and the Euler angles (2026-12-11,
-  uncommitted, untracked):** new headers `libs/math/include/arnsf/math/{vector2,vector4,euler}.hpp`;
-  tests `libs/math/tests/{test_vector2,test_vector4,test_euler}.cpp`,
-  `libs/math/tests/EulerConfigChecks.cmake`, `libs/math/tests/config/`,
-  `tests/termination/{normalize_zero_vector2,normalize_zero_vector4,euler_*}.cpp`;
-  edited `libs/math/tests/CMakeLists.txt`, `tests/termination/CMakeLists.txt`,
-  `tests/smoke/no_exceptions/main.cpp`, `tests/consumer/main.cpp`.
-- Other uncommitted: the T2 draft in `docs/TECHNICAL_SPECIFICATION.md`, ADR-036 in
-  `docs/DECISIONS.md`, `CLAUDE.md` (review workflow, Language, Autonomy),
-  `docs/MASTER_ROADMAP.md` (translated to English; the Ukrainian original is in
-  commit `d2ea739`), this roadmap update, and untracked `.claude/` (project
-  agents), `docs/analysis/` (`matrix4/`, `g10/`) and
-  `experiments/matrix4_evidence/` (including the new evidence harness, its
-  `src/`, `scripts/`, `output_B_C/` and `RESULTS_B_C.md`). No library source,
-  test, build or CI file changed.
-- CI: run `48115844549` on `31e2ab0` passed all 17 jobs (recorded at an
-  earlier checkpoint). No CI run covers `a006d4d` or the uncommitted changes.
+- `main` at `561301c`, pushed; equals `origin/main` (2026-12-11). Commits of
+  2026-12-11: `cae3b87` (docs: ADR-037, approvals, spec, English MASTER_ROADMAP),
+  `e7ea5a0` (Matrix4 analysis), `5b1d154` (Vector2, Vector4, Euler code and
+  tests), `efffc21` (evidence harness), `061f431` (clang-format 22),
+  `561301c` (clang-tidy `auto`).
+- Not committed: `.claude/settings.local.json` (local settings) and the generated
+  `experiments/matrix4_evidence/output/` and `output_B_C/` (about 14 MB; the
+  scripts reproduce them). This `Resume here` update is committed separately.
+- **CI:** run `48874994267` on `561301c` passed all jobs (MSVC, GCC, Clang with
+  libstdc++ and libc++, no-exceptions, sanitizers, consumer, benchmarks-smoke,
+  static-checks). The first run on `efffc21` failed only static-checks
+  (clang-format, then clang-tidy `modernize-use-auto` in `euler.hpp`); both were
+  fixed in `061f431` and `561301c`.
 
 **Status**
 - ARNSF Stage 2 (Math Core) is **IN PROGRESS** (see Stage 2 below).
@@ -60,8 +54,8 @@ Recorded 2026-12-11; verify against Git before relying on it.
   sign-off is not independent verification; inverse and condition-estimation
   accuracy are not established.
 - T2 specification (spec §8.4.1–§8.4.7): **partly approved** (`Vector2`,
-  `Vector4`, Euler angles, 2026-12-11; **implemented and tested on MSVC only,
-  uncommitted, no CI run**, see Implementation status below); `Matrix4` stays a
+  `Vector4`, Euler angles, 2026-12-11; **implemented, tested and passing CI**,
+  see Implementation status below); `Matrix4` stays a
   **DRAFT, not approved, not implemented, non-normative.** A pre-approval audit found that the reference
   inversion sequence can accept an exactly singular matrix (finding F1); the
   owner approved a residual nonsingularity certificate (Option B, OB-1 … OB-5)
@@ -138,7 +132,7 @@ to be approved in parts (Vector2, Vector4, Euler and optional parts separately
 from `tryInverse`, `inverse`, `tryAffineInverse`). Two Opus review rounds; all
 findings were applied, and **the corrections after Round 2 were not reviewed**
 (rounds used up). The specification (§8.4.1, §8.4.4, §8.4.7) was rewritten to
-match; nothing is implemented.
+match.
 
 **Implementation status (Vector2, Vector4, Euler; 2026-12-11).** Done: the three
 headers as specified, unit tests (float and double), six assert-failure tests,
@@ -167,9 +161,10 @@ dirty copy only (termination tests skipped at level 0, as expected).
 (`/arch:IA32`): `euler.hpp` is rejected with the same `#error`, and compiles with
 the default SSE2 x86 code generation; this is not an automated test. Toolchain
 versions differ from the README's CI toolchains (GCC 14.2, Clang 19.1).
+**Since then (CI):** all jobs of run `48874994267` passed on the README toolchains.
 **Not run:** the full x86 (32-bit) test suite on any compiler, the `no-exceptions`
-configuration with tests (the preset builds none), MSVC 19.52 (not installed; only 19.51),
-CI; micro-benchmark
+configuration with tests (the preset builds none), MSVC 19.52 (not installed; only 19.51);
+micro-benchmark
 baselines (§8.4.7 Integration row; benchmark preset not run);
 the `-ffast-math` and `-ffinite-math-only` probes passed on GCC and
 Clang (configure step), the `/fp:fast` probe on MSVC. Accuracy stays UNVERIFIED
@@ -212,10 +207,12 @@ authorized.
 
 **Authorized (owner, 2026-12-11):** implementation of `Vector2`, `Vector4` and
 the Euler angles as specified in §8.4.2, §8.4.3, §8.4.5 and §8.4.6; done as
-described above, not committed.
-The approval was given without a separate independent review of those
-sections. **Not authorized:** `Matrix4` (including the affine helpers and the
-inversion) and geometry. Nothing is committed or pushed.
+described above, committed and pushed, CI green.
+The approval preceded the independent review (Euler had one Opus round and
+`Vector2`/`Vector4` one Sonnet review, see Reviews). **Not authorized:** `Matrix4`
+(including the affine helpers and the inversion) and geometry. Next owner
+decisions: approval of `Matrix4` or its parts; whether to reword MASTER_ROADMAP
+§1, §2 and §8.
 
 **Boundaries**
 - Preserve all accepted architectural and mathematical decisions.
