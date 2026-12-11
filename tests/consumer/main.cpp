@@ -7,7 +7,10 @@
 #include <arnsf/core/error.hpp>
 #include <arnsf/core/handle_table.hpp>
 #include <arnsf/core/log.hpp>
+#include <arnsf/math/euler.hpp>
 #include <arnsf/math/transform.hpp>
+#include <arnsf/math/vector2.hpp>
+#include <arnsf/math/vector4.hpp>
 
 #include <cstdio>
 #include <numbers>
@@ -45,6 +48,18 @@ int main() {
     const auto p = bodyToWorld.apply(arnsf::math::Vector3d::unitX());
     if (!arnsf::math::approxEqual(p, arnsf::math::Vector3d{1.0, 3.0, 3.0}, 1e-12, 0.0)) {
         std::printf("consumer: FAILURE: transform\n");
+        ++failures;
+    }
+
+    // Stage 2 math types.
+    const arnsf::math::Vector2d v2{3.0, 4.0};
+    const arnsf::math::Vector4d v4{1.0, 2.0, 2.0, 4.0};
+    const auto order = arnsf::math::EulerOrder::IntrinsicXYZ;
+    const auto q = arnsf::math::quaternionFromEuler(order, arnsf::math::EulerAnglesd{0.1, 0.2, 0.3});
+    const auto back = arnsf::math::eulerFromQuaternion(order, q);
+    if (arnsf::math::length(v2) != 5.0 || arnsf::math::length(v4) != 5.0 ||
+        !arnsf::math::sameRotation(q, arnsf::math::quaternionFromEuler(order, back), 1e-12)) {
+        std::printf("consumer: FAILURE: Vector2, Vector4 or Euler angles\n");
         ++failures;
     }
 

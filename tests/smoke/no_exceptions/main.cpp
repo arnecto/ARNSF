@@ -10,11 +10,14 @@
 #include <arnsf/core/handle_table.hpp>
 #include <arnsf/core/log.hpp>
 #include <arnsf/core/types.hpp>
+#include <arnsf/math/euler.hpp>
 #include <arnsf/math/matrix3.hpp>
 #include <arnsf/math/quaternion.hpp>
 #include <arnsf/math/scalar.hpp>
 #include <arnsf/math/transform.hpp>
+#include <arnsf/math/vector2.hpp>
 #include <arnsf/math/vector3.hpp>
+#include <arnsf/math/vector4.hpp>
 
 #include <cstdio>
 #include <numbers>
@@ -111,6 +114,24 @@ int main() {
     check(math::approxEqual((math::inverse(t) * t).translation, Vector3d::zero(), 1e-12, 0.0),
           "math: transform inverse");
     check(math::slerp(q, math::Quaterniond::identity(), 0.0) == q, "math: slerp t=0");
+
+    // Vector2, Vector4 and Euler angles (stage 2).
+    const math::Vector2d v2{3.0, 4.0};
+    check(math::length(v2) == 5.0 && math::cross(math::Vector2d::unitX(), math::Vector2d::unitY()) == 1.0,
+          "math: Vector2 length and cross");
+    check(!math::tryNormalize(math::Vector2d::zero()).has_value(), "math: Vector2 tryNormalize zero");
+    const math::Vector4d v4{1.0, 2.0, 2.0, 4.0};
+    check(math::length(v4) == 5.0 && math::normalize(v4) == math::Vector4d{0.2, 0.4, 0.4, 0.8},
+          "math: Vector4 length and normalize");
+    const math::EulerAnglesd angles{0.3, 0.4, 0.5};
+    const auto eulerOrder = math::EulerOrder::ExtrinsicZYX;
+    const auto fromAngles = math::quaternionFromEuler(eulerOrder, angles);
+    check(math::sameRotation(fromAngles, math::quaternionFromEuler(eulerOrder, math::eulerFromQuaternion(eulerOrder, fromAngles)), 1e-12),
+          "math: Euler round trip");
+    const auto lock = math::eulerFromQuaternion(
+        math::EulerOrder::IntrinsicZXY, math::quaternionFromEuler(math::EulerOrder::IntrinsicZXY,
+                                                                  math::EulerAnglesd{0.7, -std::numbers::pi / 2.0, -0.4}));
+    check(lock.third == 0.0 && lock.second == -std::numbers::pi / 2.0, "math: Euler gimbal lock snaps");
 
     if (g_failures == 0) {
         std::fprintf(stdout, "arnsf smoke: all checks passed\n");
