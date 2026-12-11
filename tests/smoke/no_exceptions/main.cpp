@@ -126,11 +126,14 @@ int main() {
     const math::EulerAnglesd angles{0.3, 0.4, 0.5};
     const auto eulerOrder = math::EulerOrder::ExtrinsicZYX;
     const auto fromAngles = math::quaternionFromEuler(eulerOrder, angles);
-    check(math::sameRotation(fromAngles, math::quaternionFromEuler(eulerOrder, math::eulerFromQuaternion(eulerOrder, fromAngles)), 1e-12),
+    check(math::sameRotation(fromAngles,
+                             math::quaternionFromEuler(eulerOrder, math::eulerFromQuaternion(eulerOrder, fromAngles)),
+                             1e-12),
           "math: Euler round trip");
-    const auto lock = math::eulerFromQuaternion(
-        math::EulerOrder::IntrinsicZXY, math::quaternionFromEuler(math::EulerOrder::IntrinsicZXY,
-                                                                  math::EulerAnglesd{0.7, -std::numbers::pi / 2.0, -0.4}));
+    const auto lock =
+        math::eulerFromQuaternion(math::EulerOrder::IntrinsicZXY,
+                                  math::quaternionFromEuler(math::EulerOrder::IntrinsicZXY,
+                                                            math::EulerAnglesd{0.7, -std::numbers::pi / 2.0, -0.4}));
     check(lock.third == 0.0 && lock.second == -std::numbers::pi / 2.0, "math: Euler gimbal lock snaps");
 
     if (g_failures == 0) {

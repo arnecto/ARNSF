@@ -6,4 +6,6 @@
 #pragma fenv_access(on)
 #pragma fenv_access(off)
 #endif
-float ctx_b_expr(float a, float b, float c, float e, float d) { return (a * b + c * e) / d; }
+float ctx_b_expr(float a, float b, float c, float e, float d) {
+    return (a * b + c * e) / d;
+}

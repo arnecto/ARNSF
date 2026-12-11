@@ -209,8 +209,8 @@ TEMPLATE_TEST_CASE("quaternionFromEuler: all 24 orders equal the explicit produc
     }
 }
 
-TEMPLATE_TEST_CASE("quaternionFromEuler: rotation matrix equals the explicit product of elementary matrices",
-                   "[euler]", float, double) {
+TEMPLATE_TEST_CASE("quaternionFromEuler: rotation matrix equals the explicit product of elementary matrices", "[euler]",
+                   float, double) {
     using T = TestType;
     arnsf_test::DeterministicRng rng(7U);
     for (const auto& c : kOrders) {
@@ -227,8 +227,8 @@ TEMPLATE_TEST_CASE("quaternionFromEuler: rotation matrix equals the explicit pro
     }
 }
 
-TEMPLATE_TEST_CASE("quaternionFromEuler: hand-computed matrices distinguish intrinsic from extrinsic", "[euler]",
-                   float, double) {
+TEMPLATE_TEST_CASE("quaternionFromEuler: hand-computed matrices distinguish intrinsic from extrinsic", "[euler]", float,
+                   double) {
     using T = TestType;
     constexpr T halfPi = std::numbers::pi_v<T> / T{2};
     using V = Vector3<T>;
@@ -247,12 +247,11 @@ TEMPLATE_TEST_CASE("quaternionFromEuler: hand-computed matrices distinguish intr
     REQUIRE_FALSE(approxEqual(ri, extrinsic, T(0.5), T{0}));
     // Action on a vector: intrinsic maps +X to +Y (column 0), extrinsic maps +X to -Z.
     REQUIRE(approxEqual(rotate(quaternionFromEuler(EulerOrder::IntrinsicXYZ, e), V::unitX()), V::unitY(), tol, T{0}));
-    REQUIRE(approxEqual(rotate(quaternionFromEuler(EulerOrder::ExtrinsicXYZ, e), V::unitX()), -V::unitZ(), tol,
-                        T{0}));
+    REQUIRE(approxEqual(rotate(quaternionFromEuler(EulerOrder::ExtrinsicXYZ, e), V::unitX()), -V::unitZ(), tol, T{0}));
     // Single-axis sanity: ZYX extrinsic with only the first angle set is the elementary rotation.
     const auto rz = toRotationMatrix(quaternionFromEuler(EulerOrder::ExtrinsicZYX, EulerAngles<T>{halfPi, T{0}, T{0}}));
-    REQUIRE(approxEqual(rz, Matrix3<T>::fromRows(V{T{0}, T{-1}, T{0}}, V{T{1}, T{0}, T{0}}, V{T{0}, T{0}, T{1}}),
-                        tol, T{0}));
+    REQUIRE(approxEqual(rz, Matrix3<T>::fromRows(V{T{0}, T{-1}, T{0}}, V{T{1}, T{0}, T{0}}, V{T{0}, T{0}, T{1}}), tol,
+                        T{0}));
 }
 
 TEMPLATE_TEST_CASE("quaternionFromEuler: extrinsic ABC (a, b, c) is intrinsic CBA (c, b, a)", "[euler]", float,
@@ -323,7 +322,7 @@ TEMPLATE_TEST_CASE("eulerFromQuaternion: canonical angles away from singularitie
     constexpr T pi = std::numbers::pi_v<T>;
     const T outer[][2] = {{T(0.3), T(-2.1)}, {T(-2.9), T(3.0)}, {T(1.0), T(0.5)}, {T(-0.4), T(-1.7)}};
     const T tbSecond[] = {T(-1.2), T(-0.5), T(0.2), T(0.9), T(1.3)};  // >= 0.27 rad from +-pi/2
-    const T properSecond[] = {T(0.4), T(1.0), T(1.7), T(2.5)};       // >= 0.4 rad from 0 and pi
+    const T properSecond[] = {T(0.4), T(1.0), T(1.7), T(2.5)};        // >= 0.4 rad from 0 and pi
     // Distance of the second angle from the singular value is >= 0.27 rad, so the outer angles are
     // amplified by at most ~1/sin(0.27) ~ 4 relative to the rounding of the decomposition (~10 eps);
     // 256 eps absolute is a justified check, not a bound.
@@ -367,7 +366,7 @@ TEMPLATE_TEST_CASE("eulerFromQuaternion: both singularities snap exactly and rep
                 const Quaternion<T> q = quaternionFromEuler(c.order, in);
                 const EulerAngles<T> out = eulerFromQuaternion(c.order, q);
                 INFO((upper ? "upper " : "lower ") << "in " << in.first << ", " << in.third << " out " << out.first
-                                                    << ", " << out.second << ", " << out.third);
+                                                   << ", " << out.second << ", " << out.third);
                 REQUIRE(out.third == T{0});
                 REQUIRE(isSameSnapped(c, out.second, upper));
                 checkRanges(c, out);
@@ -386,8 +385,8 @@ TEMPLATE_TEST_CASE("eulerFromQuaternion: hand-derived gimbal-lock results (sign 
     {
         const T a = T(0.3);
         const T c = T(0.5);
-        const auto out = eulerFromQuaternion(EulerOrder::ExtrinsicXYX, quaternionFromEuler(EulerOrder::ExtrinsicXYX,
-                                                                                         EulerAngles<T>{a, pi, c}));
+        const auto out = eulerFromQuaternion(EulerOrder::ExtrinsicXYX,
+                                             quaternionFromEuler(EulerOrder::ExtrinsicXYX, EulerAngles<T>{a, pi, c}));
         REQUIRE(out.third == T{0});
         REQUIRE(out.second == pi);
         // Input angles have rounding ~2 eps each; 16 eps absolute.
@@ -397,9 +396,9 @@ TEMPLATE_TEST_CASE("eulerFromQuaternion: hand-derived gimbal-lock results (sign 
     // Rx(-pi/2) maps +Y to -Z; the snapped result (first, -pi/2, 0) gives first = a - c.
     for (const T a : {T(0.7), T(-1.9)}) {
         for (const T c : {T(-0.4), T(2.2)}) {
-            const auto out = eulerFromQuaternion(
-                EulerOrder::IntrinsicZXY,
-                quaternionFromEuler(EulerOrder::IntrinsicZXY, EulerAngles<T>{a, -pi / T{2}, c}));
+            const auto out =
+                eulerFromQuaternion(EulerOrder::IntrinsicZXY,
+                                    quaternionFromEuler(EulerOrder::IntrinsicZXY, EulerAngles<T>{a, -pi / T{2}, c}));
             REQUIRE(out.third == T{0});
             REQUIRE(out.second == -pi / T{2});
             REQUIRE(wrappedDifference(out.first, a - c) <= epsilons(T{16}));
@@ -485,8 +484,8 @@ TEMPLATE_TEST_CASE("eulerFromQuaternion: q and -q give the same rotation", "[eul
             REQUIRE(sameRotation(quaternionFromEuler(c.order, a), quaternionFromEuler(c.order, b), epsilons(T{200})));
             // Comparing the angles themselves only far from gimbal lock, where they are well-conditioned
             // (>= 0.1 rad; amplification <= ~10 on rounding of a few eps), modulo the 2*pi wrap.
-            const T distance = isProper(c) ? std::min(a.second, pi - a.second)
-                                           : std::min(a.second + pi / T{2}, pi / T{2} - a.second);
+            const T distance =
+                isProper(c) ? std::min(a.second, pi - a.second) : std::min(a.second + pi / T{2}, pi / T{2} - a.second);
             if (distance > T(0.1)) {
                 REQUIRE(wrappedDifference(a.first, b.first) <= epsilons(T{256}));
                 REQUIRE(std::abs(a.second - b.second) <= epsilons(T{256}));
@@ -523,7 +522,8 @@ TEMPLATE_TEST_CASE("eulerFromQuaternion: axis-aligned rotations of 90 degrees (r
     constexpr T pi = std::numbers::pi_v<T>;
     const T h = std::sqrt(T(0.5));
     // Rotation by 90 degrees about each axis, as an exact-ish quaternion (h = sqrt(1/2) to 1 ulp).
-    const Quaternion<T> rotations[] = {Quaternion<T>::fromXYZW(h, T{0}, T{0}, h), Quaternion<T>::fromXYZW(T{0}, h, T{0}, h),
+    const Quaternion<T> rotations[] = {Quaternion<T>::fromXYZW(h, T{0}, T{0}, h),
+                                       Quaternion<T>::fromXYZW(T{0}, h, T{0}, h),
                                        Quaternion<T>::fromXYZW(T{0}, T{0}, h, h)};
     for (const auto& c : kOrders) {
         INFO(describe(c));

@@ -38,7 +38,7 @@ concept HasCross = requires(V a, V b) { cross(a, b); };
 }  // namespace
 static_assert(!IndexableByBrackets<Vector4d>);
 static_assert(!ConvertibleToVector3<Vector4d>);  // no conversions between sizes (MC-2)
-static_assert(!HasCross<Vector4d>);  // no cross product (§8.4.3)
+static_assert(!HasCross<Vector4d>);              // no cross product (§8.4.3)
 
 TEMPLATE_TEST_CASE("Vector4: default is zero including w; unit factories", "[vector4]", float, double) {
     using T = TestType;

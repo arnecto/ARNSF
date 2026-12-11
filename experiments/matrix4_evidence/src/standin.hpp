@@ -8,20 +8,23 @@
 
 namespace cert {
 
-template <class T> struct ProbeIn {
-  T a[16], b[16], c[16], e2[16];  // numerator terms of the stand-in N
-  T d;                            // divisor of the stand-in N
-  T m[16];                        // stand-in input matrix
-  int e;                          // exponent
+template <class T>
+struct ProbeIn {
+    T a[16], b[16], c[16], e2[16];  // numerator terms of the stand-in N
+    T d;                            // divisor of the stand-in N
+    T m[16];                        // stand-in input matrix
+    int e;                          // exponent
 };
 
-template <class T> struct StandInB {
-  const ProbeIn<T>* in;
-  T operator()(int i) const { return std::scalbn(in->m[i], -in->e); }
+template <class T>
+struct StandInB {
+    const ProbeIn<T>* in;
+    T operator()(int i) const { return std::scalbn(in->m[i], -in->e); }
 };
-template <class T> struct StandInN {
-  const ProbeIn<T>* in;
-  T operator()(int i) const { return (in->a[i] * in->b[i] + in->c[i] * in->e2[i]) / in->d; }
+template <class T>
+struct StandInN {
+    const ProbeIn<T>* in;
+    T operator()(int i) const { return (in->a[i] * in->b[i] + in->c[i] * in->e2[i]) / in->d; }
 };
 
 }  // namespace cert

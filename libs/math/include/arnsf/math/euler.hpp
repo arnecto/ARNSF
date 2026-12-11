@@ -42,9 +42,8 @@ namespace arnsf::math {
 namespace detail {
 /// `T` is an IEEE-754 binary32 or binary64 type (`float`, `double`).
 template <class T>
-inline constexpr bool isEulerScalar =
-    std::numeric_limits<T>::is_iec559 && std::numeric_limits<T>::radix == 2 &&
-    (std::numeric_limits<T>::digits == 24 || std::numeric_limits<T>::digits == 53);
+inline constexpr bool isEulerScalar = std::numeric_limits<T>::is_iec559 && std::numeric_limits<T>::radix == 2 &&
+                                      (std::numeric_limits<T>::digits == 24 || std::numeric_limits<T>::digits == 53);
 }  // namespace detail
 
 static_assert(detail::isEulerScalar<float> && detail::isEulerScalar<double>,

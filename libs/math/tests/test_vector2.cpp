@@ -33,7 +33,7 @@ concept IndexableByBrackets = requires(V v) { v[0]; };
 template <class V>
 concept ConvertibleToVector3 = requires(V v) { static_cast<Vector3<double>>(v); };
 }  // namespace
-static_assert(!IndexableByBrackets<Vector2d>);  // no operator[] (§8.4.2)
+static_assert(!IndexableByBrackets<Vector2d>);   // no operator[] (§8.4.2)
 static_assert(!ConvertibleToVector3<Vector2d>);  // no conversions between sizes (MC-2)
 static_assert(!std::is_convertible_v<Vector2d, Vector2f>);
 
@@ -215,10 +215,10 @@ TEMPLATE_TEST_CASE("Vector2 tryNormalize: subnormal, tiny and huge finite vector
 TEMPLATE_TEST_CASE("Vector2 tryNormalize with minLength: below, equal, above", "[vector2]", float, double) {
     using T = TestType;
     using V = Vector2<T>;
-    const V v{T{3}, T{4}};  // length exactly 5 (see the exact 3-4-5 case above)
+    const V v{T{3}, T{4}};                               // length exactly 5 (see the exact 3-4-5 case above)
     REQUIRE_FALSE(tryNormalize(v, T{5.5}).has_value());  // length below minLength
-    REQUIRE(tryNormalize(v, T{5}).has_value());           // equal: succeeds
-    REQUIRE(tryNormalize(v, T{4.5}).has_value());          // above
+    REQUIRE(tryNormalize(v, T{5}).has_value());          // equal: succeeds
+    REQUIRE(tryNormalize(v, T{4.5}).has_value());        // above
     REQUIRE(*tryNormalize(v, T{5}) == V{T(0.6), T(0.8)});
     // minLength <= 0 or NaN adds no restriction.
     REQUIRE(tryNormalize(v, T{0}).has_value());

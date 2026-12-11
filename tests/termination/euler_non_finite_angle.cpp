@@ -13,7 +13,7 @@ int main() {
     volatile double inf = 1.0e308;
     const double notFinite = inf * 10.0;  // +infinity at run time
     const auto q = arnsf::math::quaternionFromEuler(arnsf::math::EulerOrder::IntrinsicXYZ,
-                                                     arnsf::math::EulerAnglesd{0.0, notFinite, 0.0});
+                                                    arnsf::math::EulerAnglesd{0.0, notFinite, 0.0});
     static_cast<void>(q);
     return arnsf_termination::notTerminated();
 #endif

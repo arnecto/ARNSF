@@ -127,10 +127,8 @@ template <std::floating_point T>
 /// Component-wise `approxEqual` (see scalar.hpp).
 template <std::floating_point T>
 [[nodiscard]] bool approxEqual(const Vector4<T>& a, const Vector4<T>& b, T absTol, T relTol) noexcept {
-    return approxEqual(a.x, b.x, absTol, relTol) &&
-           approxEqual(a.y, b.y, absTol, relTol) &&
-           approxEqual(a.z, b.z, absTol, relTol) &&
-           approxEqual(a.w, b.w, absTol, relTol);
+    return approxEqual(a.x, b.x, absTol, relTol) && approxEqual(a.y, b.y, absTol, relTol) &&
+           approxEqual(a.z, b.z, absTol, relTol) && approxEqual(a.w, b.w, absTol, relTol);
 }
 
 namespace detail {
