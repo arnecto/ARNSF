@@ -1370,8 +1370,10 @@ OB-1 and OB-2 need an ADR is an open owner question.
 
 ### 8.5 `geometry` module — general-purpose geometry
 
-> **Status: APPROVED FOR IMPLEMENTATION (owner, 2026-12-12); not implemented.**
-> Implementation still needs a separate authorization. The open items of
+> **Status: APPROVED FOR IMPLEMENTATION (owner, 2026-12-12); partly
+> implemented** (the primitive types of §8.5.4 and `transformed` of §8.5.5.6
+> except for `Plane`; accepted by the owner, 2026-12-12). Each further part
+> needs a separate authorization. The open items of
 > §8.5.9 are not decided by this approval. This section
 > specifies the stage 2 (Math Core) part of the `geometry` module. Design
 > choices are marked **[G-n]** and collected in §8.5.9: G-1 … G-5 (ADR-026),
@@ -1379,7 +1381,7 @@ OB-1 and OB-2 need an ADR is an open owner question.
 > G-10 (ADR-034), G-11 (ADR-032), G-12 (ADR-035) and G-13 (ADR-027) are
 > **approved** by the owner. The Stage 2 sign-off policy for numerical
 > accuracy items marked UNVERIFIED is recorded in ADR-035.
-> Nothing here is implemented yet: approval of a specification is not
+> Everything else here is not implemented: approval of a specification is not
 > implementation or verification.
 
 #### 8.5.1 Scope and staging
@@ -1409,8 +1411,9 @@ material, feature ids or contact data).
   dependency (ADR-013).
 - **Module form [G-9, approved; [ADR-030](DECISIONS.md#adr-030--geometry-module-form-hybrid-static-library)].**
   `arnsf_geometry` is a **static library** (ADR-018) with public headers and
-  compiled sources. Its skeleton (target and floating-point guards, no geometry
-  type or operation) is implemented.
+  compiled sources. The target, the floating-point guards, the primitive types
+  except `Plane` and their `transformed` are implemented; the types and
+  `transformed` are in headers. No G-7 procedure is implemented.
   - *Public headers* (`include/arnsf/geometry/`) contain: class templates and
     their data layouts; trivial accessors and default states; tolerance types;
     result tags, payloads and variant aliases; declarations of the numerical
@@ -1653,7 +1656,8 @@ This subsection lists the operations and their results; where the two differ
 in detail, §8.5.6 is authoritative.
 
 **API shape [G-11, approved; [ADR-032](DECISIONS.md#adr-032--geometry-public-api-shape-g-11)].**
-Not implemented yet.
+Implemented so far: factories, accessors, `isValid` and `transformed` of the
+primitives except `Plane`; the other operations are not implemented.
 
 - **Free functions.** Every geometry operation is a free function template in
   `arnsf::geometry`. Factories remain static member functions and accessors
@@ -1910,7 +1914,11 @@ queries; ROADMAP owner decision D3) and are not part of stage 2.
 
 `transformed(const math::Transform<T>& T_AB, const Primitive& inB) →
 Primitive` (in frame A) for every primitive type. No scaling is supported
-(§8.1); radii and half-extents are unchanged.
+(§8.1); radii and half-extents are unchanged. The Point and Direction rows of
+§8.5.4 are plain `math::Vector3` values (G-1), not primitive types of their
+own, and have no `transformed`: use `Transform::apply` and
+`Transform::rotate`, which do not renormalize the rotation as described
+below, so a caller who needs a unit direction normalizes the result.
 
 The `isUnit` rule accepts quaternions and directions that are not exactly unit,
 and `math::rotate` with such a quaternion is not a rotation: the errors can add
@@ -1958,9 +1966,10 @@ approved; ADR-035]**, swept or continuous queries, spatial partitioning.
 > **Status: APPROVED — NOT IMPLEMENTED.** This subsection records G-7
 > Revision 9, approved by the owner on 2026-11-22
 > ([ADR-029](DECISIONS.md#adr-029--numerical-accuracy-of-stage-2-geometry-tolerances-scaling-certificates-and-uncertainty-bands)), including the
-> clarification of regression tests Z-2 and E-1. No geometry code exists, and
-> none of the regression tests of §8.5.7 has been executed against a geometry
-> implementation. The labels **PROVEN**, **CONDITIONAL**, **UNVERIFIED** and
+> clarification of regression tests Z-2 and E-1. No G-7 procedure is
+> implemented, and none of the regression tests of §8.5.7 has been executed
+> against a geometry implementation (the exception is FP1, the configure-time
+> guard check). The labels **PROVEN**, **CONDITIONAL**, **UNVERIFIED** and
 > **NOT APPLICABLE** describe the status of the mathematical derivations, not
 > of an implementation:
 >
@@ -2890,8 +2899,8 @@ the tolerance-justification rule of §8.4:
   recorded per §9.8; no targets.
 
 **G-7 regression test catalogue [G-7, approved; ADR-029].** All tests below
-are **proposed; none has been executed**, because no geometry implementation
-exists. Each line gives the setup, the expected result and the guarantee
+are **proposed; none has been executed except FP1**, the configure-time guard
+check, because no G-7 procedure is implemented. Each line gives the setup, the expected result and the guarantee
 checked. The origin of each test is the approved revision named in brackets
 (`#n` is the test's number in that revision); expected results are stated in
 the final (Revision 9) semantics, and a row says so where a later revision
@@ -3050,9 +3059,9 @@ stages:
 | G-6 | Reporting intersection outcomes | **APPROVED** (owner, 2026-11-21; ADR-028) | Typed, operation-specific `std::variant` results listing only the outcomes possible for each pair of primitives, with named payload structures (§8.5.5.4); `std::optional` stays for construction/validation failures | `std::optional` only; one universal result structure |
 | G-7 | Numerical thresholds, degeneracy, triangle sidedness and intersection classification | **APPROVED — NOT IMPLEMENTED** (owner, 2026-11-22; [ADR-029](DECISIONS.md#adr-029--numerical-accuracy-of-stage-2-geometry-tolerances-scaling-certificates-and-uncertainty-bands); Revision 9 with the clarification of tests Z-2 and E-1) | §8.5.6: IEEE floating-point model FA; three tolerance classes with default 0 plus derived rounding allowances; power-of-two scaling S1–S7; cached plane factor `k̂`; certificates and quantified uncertainty bands (Lemma BC, Lemma SC); double-sided triangles; `CoplanarIntersection`, `DegenerateTriangle` and `ParallelWithinTolerance` results (amending the result lists of ADR-028); regression tests of §8.5.7 specified, none executed | Superseded draft: `√ε` defaults, coplanar overlap and degenerate triangles reported as no hit; single-sided triangle test; caller-supplied thresholds only |
 | G-8 | Boundary inclusion | **APPROVED** (owner, 2026-11-22; [ADR-033](DECISIONS.md#adr-033--boundary-inclusion-semantics-closed-sets-g-8)) — not implemented | Approach A: every primitive is a closed set (§8.5.4); boundary contact is intersection through the existing G-6/G-7 alternatives; the G-7 tie rule (a computed zero counts as included) and all §8.5.6 procedures, certificates and bands are unchanged; `contains` has a mathematical contract (closed set; tolerance overload inclusive, absolute, may be negative) separate from its floating-point implementation, whose numerical status is UNVERIFIED and outside G-7 (§8.5.5.3); no new API, classification, flag or tolerance. Watertight-mesh rules and solid–solid tangency are deferred to stage 4 | Open sets; half-open (tie-breaking) conventions; three-way inside/on/outside classification; a certification flag on `contains` |
-| G-9 | Module form | **APPROVED** (owner, 2026-11-22; [ADR-030](DECISIONS.md#adr-030--geometry-module-form-hybrid-static-library), clarified by [ADR-031](DECISIONS.md#adr-031--g-9-clarifications-procedure-placement-scalar-types-and-fp2)) — not implemented | Hybrid static library `arnsf_geometry` (§8.5.2): class templates, layouts, trivial accessors, tolerance and result types and declarations in public headers; every G-7 procedure and the computation of `k̂` in compiled sources built with ARNSF's floating-point flags, explicitly instantiated for `float` and `double` only; G-7 guarantees unchanged | Header-only templates like `math` (the earlier draft: consumer flags would compile the G-7 procedures); fully compiled with every member out of line (no benefit for trivial members) |
+| G-9 | Module form | **APPROVED** (owner, 2026-11-22; [ADR-030](DECISIONS.md#adr-030--geometry-module-form-hybrid-static-library), clarified by [ADR-031](DECISIONS.md#adr-031--g-9-clarifications-procedure-placement-scalar-types-and-fp2)) — partly implemented | Hybrid static library `arnsf_geometry` (§8.5.2): class templates, layouts, trivial accessors, tolerance and result types and declarations in public headers; every G-7 procedure and the computation of `k̂` in compiled sources built with ARNSF's floating-point flags, explicitly instantiated for `float` and `double` only; G-7 guarantees unchanged | Header-only templates like `math` (the earlier draft: consumer flags would compile the G-7 procedures); fully compiled with every member out of line (no benefit for trivial members) |
 | G-10 | Parallel segment pairs and closest-points semantics | **APPROVED** (owner, 2026-11-24; [ADR-034](DECISIONS.md#adr-034--closest-points-for-segment-and-line-pairs-g-10-d1d2-evaluation-clarification)) — not implemented | §8.5.5.2 and §8.5.6.13: `closestPoints(Segment, Segment)` returns `ClosestPointPair<T>`; D2 (τa = 0) selects SS-A (`non-parallel`: the minimizer in exact arithmetic) or R2 (`parallel`: the overlap midpoint, a representative within 2σ‖Q₁ − Q₀‖ of D* when not exactly parallel); one-way D1/D2 guarantees (K5); `distance(Segment, Segment)` is the length of the returned pair; `tryClosestPoints(Line, Line)` returns `nullopt` exactly for D1 `parallel`, with an asserted B_T/2 precondition; `distance(Line, Line)` deferred; separate scaling groups, MS, QC/CQ and procedure SP; segment-pair finiteness conditional on abs ≤ Ω/4; floating-point accuracy UNVERIFIED; no caller angular tolerance | The draft rule (s from the second segment's start only); renaming or a tagged result; better-of-candidates; a common scaling group; `distance(Line, Line)` via the distance from `second.origin()`; scaling a mixed sum by max(p, q) |
-| G-11 | API shape | **APPROVED** (owner, 2026-11-22; [ADR-032](DECISIONS.md#adr-032--geometry-public-api-shape-g-11)) — not implemented | §8.5.5: free function templates for every operation; static member factories and member accessors; canonical argument order without reversed overloads; tolerances last (separate `IntersectionTolerances<T>` overloads for intersections); `try…` for every `std::optional` return (`barycentric` renamed `tryBarycentric`), `is…` for predicates; `transformed`, `flipped` kept; read-only internal access to private state through `detail::PlaneAccess` | Member functions on primitives; a mixed member/free style; reversed-order overloads; a public or `detail/` header accessor for `k̂` |
+| G-11 | API shape | **APPROVED** (owner, 2026-11-22; [ADR-032](DECISIONS.md#adr-032--geometry-public-api-shape-g-11)) — partly implemented | §8.5.5: free function templates for every operation; static member factories and member accessors; canonical argument order without reversed overloads; tolerances last (separate `IntersectionTolerances<T>` overloads for intersections); `try…` for every `std::optional` return (`barycentric` renamed `tryBarycentric`), `is…` for predicates; `transformed`, `flipped` kept; read-only internal access to private state through `detail::PlaneAccess` | Member functions on primitives; a mixed member/free style; reversed-order overloads; a public or `detail/` header accessor for `k̂` |
 | G-12 | Surface variants and measures | **APPROVED** (owner, 2026-11-24; [ADR-035](DECISIONS.md#adr-035--stage-2-scope-closure)) | Not in stage 2: closest-point and distance operations stay solid-only; surface-only variants are outside stage 2; volume and area are deferred to stage 3 with the mass properties; no stage 2 work added | Add surface closest points and volume/area as general geometry in stage 2 |
 | G-13 | Construction form of `Plane`, `Sphere`, `Box`, `Capsule` (raised while applying G-2) | **APPROVED with refinement** (owner, 2026-11-21; ADR-027) | Validated construction: private members, read-only accessors, no setters, `std::optional` factories, valid default states; `Segment` and `Triangle` stay aggregates. No factory normalizes silently: `Plane::tryFromPointNormal` validates a unit normal, normalization only through `tryNormalizingFromPointNormal`; unit length checked with the `isUnit` rule (§8.5.4) | Aggregates with invariants as preconditions plus `isValid` |
 
@@ -3435,9 +3444,10 @@ Rules supporting D1/D2:
   header self-containment check. This is the **only** implementation of that
   check.
 - `arnsf_core` is a static library; `arnsf_math` is an INTERFACE (header-only)
-  library linking `arnsf::core`. `arnsf_geometry`, when implemented, is a
-  static library with public headers and compiled sources linking
-  `arnsf::math` and `arnsf::core` (§8.5.2, ADR-030); it does not exist yet.
+  library linking `arnsf::core`. `arnsf_geometry` is a static library with
+  public headers and compiled sources linking `arnsf::math` and `arnsf::core`
+  (§8.5.2, ADR-030); its only compiled source so far is the floating-point
+  guard query.
 - **Consumption in M0:** `add_subdirectory` is supported and tested by
   `tests/consumer`, a separate CMake project that adds ARNSF as a
   subdirectory and links `arnsf::core` and `arnsf::math`. `FetchContent` works
@@ -3616,5 +3626,5 @@ Summary — details and licensing in [DEPENDENCIES.md](DEPENDENCIES.md):
 | O-12 | Audit notes not yet incorporated: convergence-order tests must avoid integrators that are exact for the reference solution; exact large-angle pendulum reference; "numerical stability" as its own category in §10.1; ω_max estimate and XPBD wording in §8.9; calibration-vs-verification separation for the axial bar; plasticity strain definition; rigid–deformable coupling risks; D2 chunking in the task interface (ADR-016); CCD for vehicles; float/GPU implications of ADR-009; scaling-benchmark methodology | OPEN | Before the phase each note concerns (Phase 2–7) |
 | O-13 | Stage of solid primitive shapes (sphere, box, capsule) and of shape mass properties | **RESOLVED** — owner decision D5 (ROADMAP.md): primitives in stage 2, mass properties in stage 3, collision-shape use in stage 4; types defined once | — |
 | O-14 | Whether verified CI build artifacts are appropriate at Master stage 1 | **RESOLVED** — owner decision D4 (ROADMAP.md): not required at stage 1; may be revisited on concrete need; releases/packaging/installation stay in stage 9 | — |
-| O-15 | Stage 2 general-purpose geometry design decisions G-1 … G-12 (§8.5.9) | **RESOLVED** — G-1 … G-5 (ADR-026) and G-6 (ADR-028) approved 2026-11-21; G-7 (ADR-029), G-8 (ADR-033), G-9 (ADR-030, clarified by ADR-031) and G-11 (ADR-032) approved 2026-11-22, not implemented; G-10 (ADR-034) approved 2026-11-24, not implemented; G-12 (ADR-035) approved 2026-11-24: not in stage 2 | Before stage 2 geometry is implemented |
+| O-15 | Stage 2 general-purpose geometry design decisions G-1 … G-12 (§8.5.9) | **RESOLVED** — G-1 … G-5 (ADR-026) and G-6 (ADR-028) approved 2026-11-21; G-7 (ADR-029), G-8 (ADR-033), G-9 (ADR-030, clarified by ADR-031) and G-11 (ADR-032) approved 2026-11-22 (G-7 and G-8 not implemented, G-9 and G-11 partly implemented); G-10 (ADR-034) approved 2026-11-24, not implemented; G-12 (ADR-035) approved 2026-11-24: not in stage 2 | Before stage 2 geometry is implemented |
 | O-16 | Construction form of `Plane`, `Sphere`, `Box`, `Capsule` — decision G-13 (§8.5.9) | **RESOLVED** — approved with refinement 2026-11-21 (ADR-027): validated construction, no silent normalization | — |

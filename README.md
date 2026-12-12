@@ -5,7 +5,8 @@
 > Roadmap stage 1 (Foundation) is complete; stage 2 (Math Core) is in progress
 > (partly delivered by M0) — see [docs/ROADMAP.md](docs/ROADMAP.md).
 > The repository contains the specification,
-> `arnsf::core`, `arnsf::math`, an `arnsf::geometry` skeleton and their tests. There is no physics
+> `arnsf::core`, `arnsf::math`, a partial `arnsf::geometry` (primitive types except `Plane` and their
+> rigid transformation; no geometric queries yet) and their tests. There is no physics
 > code. Nothing here is a claim about achieved performance or accuracy.
 
 ARNSF is an open-source C++23 framework for mathematical, physical and engineering

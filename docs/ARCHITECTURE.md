@@ -131,8 +131,8 @@ Notes on specific edges:
   pipeline can compose lower modules directly.
 
 **Enforcement:** from M0, the static include-rule check (spec §11.5) plus the
-CMake target graph. In M0 only `core` and `math` existed; `geometry` was added in Phase 1 as a
-skeleton.
+CMake target graph. In M0 only `core` and `math` existed; `geometry` was added in Phase 1; it so far
+holds primitive types except `Plane` and their rigid transformation.
 
 ## 4. Repository layout
 
@@ -160,7 +160,7 @@ ARNSF/
 │   │   ├── src/                      # .cpp + PRIVATE headers
 │   │   └── tests/                    # unit tests for this module
 │   ├── math/        (same layout; header-only)
-│   ├── geometry/    (compiled library; skeleton)
+│   ├── geometry/    (compiled library; partial)
 │   ├── numerics/    collision/  dynamics/                 (added in later phases)
 │   └── materials/   deformation/  world/                  (added in later phases)
 ├── tests/
