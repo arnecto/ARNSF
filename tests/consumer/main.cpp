@@ -7,7 +7,14 @@
 #include <arnsf/core/error.hpp>
 #include <arnsf/core/handle_table.hpp>
 #include <arnsf/core/log.hpp>
+#include <arnsf/geometry/box.hpp>
+#include <arnsf/geometry/capsule.hpp>
 #include <arnsf/geometry/fp_model.hpp>
+#include <arnsf/geometry/line.hpp>
+#include <arnsf/geometry/ray.hpp>
+#include <arnsf/geometry/segment.hpp>
+#include <arnsf/geometry/sphere.hpp>
+#include <arnsf/geometry/triangle.hpp>
 #include <arnsf/math/euler.hpp>
 #include <arnsf/math/matrix4.hpp>
 #include <arnsf/math/transform.hpp>
@@ -123,9 +130,31 @@ int main() {
         ++failures;
     }
 
-    // Geometry: the compiled library links (module skeleton, no geometry API yet).
+    // Geometry: the compiled library links.
     if (arnsf::geometry::detail::compiledFltEvalMethod() != 0) {
         std::printf("consumer: FAILURE: geometry\n");
+        ++failures;
+    }
+
+    // Geometry primitives: construction and rigid transformation.
+    namespace geometry = arnsf::geometry;
+    const auto line = geometry::Lined::tryNormalizing({}, {2.0, 0.0, 0.0});
+    const auto ray = geometry::Rayf::tryFromPoints({}, {0.0F, 0.0F, 3.0F});
+    const auto sphere = geometry::Sphered::tryFromCenterRadius(arnsf::math::Vector3d::unitX(), 2.0);
+    const auto box = geometry::Boxd::tryFromPoseHalfExtents(bodyToWorld, {1.0, 2.0, 3.0});
+    const auto capsule = geometry::Capsuled::tryFromSegmentRadius({{}, arnsf::math::Vector3d::unitX()}, 1.0);
+    const geometry::Triangled triangle{{}, arnsf::math::Vector3d::unitX(), arnsf::math::Vector3d::unitY()};
+    if (!line || !ray || !sphere || !box || !capsule || !geometry::isValid(triangle) ||
+        !arnsf::math::approxEqual(geometry::transformed(bodyToWorld, *line).direction(), arnsf::math::Vector3d::unitY(),
+                                  1e-12, 0.0) ||
+        !arnsf::math::approxEqual(geometry::transformed(arnsf::math::Transformf{}, *ray).direction(),
+                                  arnsf::math::Vector3f::unitZ(), 1e-6F, 0.0F) ||
+        !arnsf::math::approxEqual(geometry::transformed(bodyToWorld, *sphere).center(), p, 1e-12, 0.0) ||
+        geometry::transformed(bodyToWorld, *box).halfExtents() != box->halfExtents() ||
+        geometry::transformed(bodyToWorld, *capsule).radius() != 1.0 ||
+        !geometry::isValid(geometry::transformed(bodyToWorld, triangle)) ||
+        !geometry::isValid(geometry::transformed(bodyToWorld, geometry::Segmentd{}))) {
+        std::printf("consumer: FAILURE: geometry primitives\n");
         ++failures;
     }
 

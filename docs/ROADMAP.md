@@ -31,49 +31,59 @@ Current handoff note, **replaced** (not appended to) at the end of each task.
 Recorded 2026-12-12; verify against Git before relying on it.
 
 **Repository state**
-- `main`: geometry part 0 is in the latest commit that touches this file (check
+- `main`: geometry part 1 is in the latest commit that touches this file (check
   Git for its hash and whether it is pushed).
 - Untracked and unrelated: the generated `experiments/matrix4_evidence/output*`
   directories.
-- **CI:** the run on the part 0 commit is not recorded here. Run `48999458620`
-  on `1bee015` passed.
+- **CI:** the run on the part 1 commit is not recorded here. Run `49020267488`
+  on `1eaa8a0` passed.
 
 **Status**
 - ARNSF Stage 2 (Math Core) is **IN PROGRESS** (see Stage 2 below).
-- Geometry part 0 (module skeleton: `arnsf_geometry`, floating-point model
-  guards, FP1 configure checks, wiring) is **implemented and reviewed**; the
-  owner asked for its commit on 2026-12-12. No geometry type or operation
-  exists. Spec §8.5 is approved (owner, 2026-12-12).
+- Geometry part 1 is **implemented, reviewed and accepted by the owner**: `Line`, `Ray`,
+  `Segment`, `Triangle`, `Sphere`, `Box`, `Capsule` and `transformed` for them
+  (authorized and accepted 2026-12-12). `Plane` and every other geometry
+  operation do not exist.
+- Numerical accuracy of `transformed` is **UNVERIFIED** (§8.5.5.6).
+- Other wording still describes geometry as a skeleton or "not implemented"
+  (spec §8.5 status and §8.5.2, the Stage 2 table and remaining-work list
+  below, README). It was not changed.
 
-**Part 0 checks** (2026-12-12, on the final code)
-- MSVC: Debug 34/34, Release 35/35, consumer 2/2 in both.
-- WSL, GCC 15.2 and Clang 21: Debug and Release 35/35, no-exceptions, consumer
-  and the configure checks including x87 passed; clang-format 22 and
-  clang-tidy 22 clean.
-- `tools/check_sources.py` passed. An earlier WSL `static_source_checks`
-  failure came from build directories named `b_*` inside the copied tree: the
-  checker skips only known names and `build*`.
+**Implementation choices made in part 1** (accepted with part 1)
+- Factories and `transformed` are defined in the public headers (not G-7
+  procedures, §8.5.2), so a consumer compiles them with its own flags.
+- `tryFromPoints` halves the points if their difference overflows.
+- No `transformed` or `isValid` for a bare `Vector3` point or direction: one
+  type serves both roles; use `Transform::apply` and `Transform::rotate`. The
+  wording of §8.5.5.6 ("every primitive type") and the §8.5.4 table was not
+  changed.
+- The vector `isUnit` helper of §8.5.3 is deferred to `Plane` (part 3).
 
-**Part 0 review**
-- Sonnet: 0 blocker, 0 major, 2 minor, escalation recommended.
-- Opus 5.5, round 1: 0 blocker, 0 major, 3 minor. Round 2, the last one, on the
-  corrections: 1 minor, fixed by narrowing a comment (not re-reviewed).
-- Fixed: guard comment and message wording; IPO pinned off on `arnsf_geometry`
-  (checked with MSVC only).
-- Open: the consumer fast-math question below. On GCC and Clang, reassociation
-  flags that define no fast-math macro are neither detected nor overridden;
-  this matters once compiled numerical code exists (part 3 onwards at latest).
-  Raw `-flto`/`/GL` and custom-configuration IPO variables are not overridden.
+**Part 1 checks** (2026-12-12, on the final code)
+- MSVC: Debug 39/39, Release 40/40, consumer 2/2 in both.
+- WSL, GCC 15.2 and Clang 21: Debug and Release 40/40, no-exceptions, consumer
+  and the configure checks passed (the x87 check with GCC Debug);
+  clang-format 22 clean; clang-tidy 22 clean on the set CI lints
+  (`libs/*/src` and the per-header units).
+- `tools/check_sources.py` passed.
 
-**§8.5 review and approval (2026-12-12)**
-- Consistency review: 0 blocker, 4 major, 10 minor. Corrected: the
-  `transformed` contract, the `Box` set and its point queries, the UNVERIFIED
-  status of the simple point queries, the property-test assertion rule and
-  status wording. Left open, bound to a part: see the table in §8.5.9.
-- Critical review of the corrections (Opus 5.5): round 1 found 0 blocker, 1
-  major, 3 minor, all corrected; round 2, the last one, found nothing.
+**Part 1 review** (Opus 5.5, model checked in the transcripts; both rounds of the
+gate used)
+- Round 1: 0 blocker, 0 major, 2 minor (unjustified test tolerances; a stale
+  CMake comment). Both fixed.
+- Round 2, on the corrections: 0 blocker, 0 major, 2 minor (the written
+  justification of two test tolerances did not support them). Fixed by widening
+  both tolerances to 64 eps and rewriting the comments; this last change was
+  **not reviewed**. The estimates are first-order hand bounds; the reviewer
+  also questioned the "< 40u per rotation" figure for a composed rotation.
 
-**Implementation split (only part 0 authorized)**
+**Carried over from part 0**
+- On GCC and Clang, reassociation flags that define no fast-math macro are
+  neither detected nor overridden; this matters once compiled numerical code
+  exists (part 3 onwards at latest). Raw `-flto`/`/GL` and custom-configuration
+  IPO variables are not overridden.
+
+**Implementation split (parts 0 and 1 authorized)**
 0 module skeleton; 1 primitive types and `transformed`; 2 point queries of line,
 ray, segment, sphere, box, capsule; 3 scaling procedure, `Plane` (with the
 degeneracy test and `tryNormal` that its factory needs, and `transformed` of a
@@ -89,15 +99,18 @@ comparison, benchmarks, sign-off.
   only.
 
 **Not covered / UNVERIFIED**
-- Inverse and condition-estimate accuracy (ADR-035); AArch64; flush-to-zero
-  modes.
+- Inverse and condition-estimate accuracy (ADR-035); `transformed` accuracy;
+  AArch64; flush-to-zero modes; `transformed` compiled with FMA contraction in
+  consumer code.
 - `tryAffineInverse` may accept an exactly singular `A` (documented limit).
+- The last test-tolerance correction of part 1 is unreviewed; the owner
+  accepted it.
 - The `Matrix4` F1 case has not been reproduced in compiled code; the residual
   check is tested by injection.
 - The micro-benchmark baseline covers one machine that was not idle, one
   compiler and `double` only; the owner kept it.
 
-**Next task:** part 1, which needs its own authorization.
+**Next task:** part 2 (point queries), which needs its own authorization.
 
 **Waiting on owner**
 - A GCC or Clang consumer that compiles everything with `-ffast-math` can no

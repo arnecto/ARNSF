@@ -10,7 +10,14 @@
 #include <arnsf/core/handle_table.hpp>
 #include <arnsf/core/log.hpp>
 #include <arnsf/core/types.hpp>
+#include <arnsf/geometry/box.hpp>
+#include <arnsf/geometry/capsule.hpp>
 #include <arnsf/geometry/fp_model.hpp>
+#include <arnsf/geometry/line.hpp>
+#include <arnsf/geometry/ray.hpp>
+#include <arnsf/geometry/segment.hpp>
+#include <arnsf/geometry/sphere.hpp>
+#include <arnsf/geometry/triangle.hpp>
 #include <arnsf/math/euler.hpp>
 #include <arnsf/math/matrix3.hpp>
 #include <arnsf/math/matrix4.hpp>
@@ -187,8 +194,24 @@ int main() {
     check(byColumns.column(1) == a1 && byRows.row(1) == a1 && math::transpose(byColumns) == byRows,
           "math: Matrix4 fromColumns, fromRows and transpose");
 
-    // Geometry module skeleton (stage 2): the compiled library links.
+    // Geometry (stage 2): the compiled library links; primitives and transformed.
     check(geometry::detail::compiledFltEvalMethod() == 0, "geometry: library linked");
+    const math::Transformd identity{};
+    const auto line = geometry::Lined::tryNormalizing({}, {0.0, 0.0, 2.0});
+    const auto ray = geometry::Rayd::tryFromPoints({}, {0.0, 3.0, 0.0});
+    const auto sphere = geometry::Sphered::tryFromCenterRadius({}, 1.0);
+    const auto box = geometry::Boxd::tryFromPoseHalfExtents(identity, {1.0, 1.0, 1.0});
+    const auto capsule = geometry::Capsuled::tryFromSegmentRadius({}, 1.0);
+    check(line && ray && sphere && box && capsule, "geometry: factories");
+    if (line && ray && sphere && box && capsule) {
+        check(geometry::transformed(identity, *line) == *line && geometry::transformed(identity, *ray) == *ray &&
+                  geometry::transformed(identity, *sphere) == *sphere &&
+                  geometry::transformed(identity, *box) == *box &&
+                  geometry::transformed(identity, *capsule) == *capsule &&
+                  geometry::isValid(geometry::transformed(identity, geometry::Segmentd{})) &&
+                  geometry::isValid(geometry::transformed(identity, geometry::Triangled{})),
+              "geometry: identity transform of exact primitives");
+    }
 
     if (g_failures == 0) {
         std::fprintf(stdout, "arnsf smoke: all checks passed\n");
