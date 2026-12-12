@@ -31,49 +31,48 @@ Current handoff note, **replaced** (not appended to) at the end of each task.
 Recorded 2026-12-12; verify against Git before relying on it.
 
 **Repository state**
-- `main`, equal to `origin/main`. `Matrix3` inversion fix: `a0a86fb`.
-- The Stage 2 status pass is the latest change to this file; check Git whether
-  it is committed.
+- `main`; the test-coverage change below is the latest commit that touches
+  this file (check Git for its hash and whether it is pushed).
 - Untracked and unrelated: the generated `experiments/matrix4_evidence/output*`
   directories.
-- **CI:** run `48987451691` on `a0a86fb` passed all jobs. CI on the later
-  documentation-only commit was not checked.
+- **CI:** run `48988600443` on `ef30b43` passed. The result for the
+  test-coverage commit, including the x87 job, is not recorded yet.
 
 **Status**
 - ARNSF Stage 2 (Math Core) is **IN PROGRESS** (see Stage 2 below).
 - `Vector2`, `Vector4`, Euler angles and `Matrix4` (including `tryInverse`,
-  `inverse`, `tryAffineInverse`) are approved, implemented and pass CI; the
-  inversion was accepted by the owner on 2026-12-12 (ADR-037 item 9).
-- The Stage 2 table and remaining-work list were brought up to date on
-  2026-12-12. Open: geometry (specified, not implemented), micro-benchmark
-  baselines and a case-by-case check of the §8.4.7 test rows.
-- **`Matrix3` inversion fix: implemented, committed, CI passed** (owner chose the
-  small option and authorized the commit on 2026-12-12).
+  `inverse`, `tryAffineInverse`) and the `Matrix3` inversion fix (`a0a86fb`)
+  are implemented and pass CI.
 
-**`Matrix3` inversion fix (2026-12-12)**
-- `tryInverse` now rejects a `det` that is not a normal number and a computed
-  inverse with a NaN or Inf element; `inverse` asserts the same (level 1: `det`;
-  level 2: finite inverse and condition limit). Rules and limits: specification
-  §8.4, "`Matrix3` inversion: rejections and limits".
-- Closed: a NaN inverse accepted from finite input, and wrong inverses (up to a
-  wrong sign) from a subnormal `det`, also through `tryAffineInverse`.
-- Cost: a well-conditioned matrix with `det` below the normal range is now
-  rejected (`s·I`: about `s < 2.3e-13` `float`, `2.8e-103` `double`).
+**Test-coverage gaps (2026-12-12, tests and CI only)**
+- A §8.4.7 comparison in the coordinating chat found 141 of 149 required cases
+  covered. It was not repeated here, and this change was not checked against it
+  case by case.
+- Closed: the x87 (`FLT_EVAL_METHOD != 0`) rejection check is required in the
+  `linux-gcc` debug CI job (`ARNSF_REQUIRE_X87_CHECK=ON` with
+  `g++-14-multilib`; elsewhere it still skips); smoke and consumer call the
+  listed `Vector2`, `Vector4` and `Matrix4` functions; `float` termination
+  programs for the two `Matrix3` inversion assertions; the exactly singular
+  `Matrix3` case asserts a subnormal `det`.
 - Checks: MSVC 19.51 Debug and Release; GCC 15.2 and Clang 21.1.8 Debug and
-  Release on WSL; the new unit tests also with contraction effective;
-  clang-format, clang-tidy, `check_sources.py`. On WSL the
-  `static_source_checks` test timed out on the Windows-mounted tree; the same
-  script passes on Windows.
-- Review: one Opus round (0 blocker, 0 major, 3 minor, all wording). The wording
-  fixes were **not re-reviewed**.
+  Release on WSL, the x87 check executing in GCC Debug and Release and Clang
+  Debug (option ON); GCC and Clang `no-exceptions`; consumer (MSVC, GCC,
+  Clang); clang-format 22; clang-tidy 22 on the CI file set;
+  `check_sources.py` (on WSL run on a clean copy, not through CTest).
+- Review: two `arnsf-reviewer-sonnet` rounds. Round 1: 0 blocker, 0 major, 1
+  minor; its consumer and matrix-symmetry points were applied. Round 2 (changed
+  parts): no findings.
+- Not covered: smoke and consumer still do not call every Stage 2 function (for
+  example `Matrix4` `+`, `-`, scalar `*`, `setColumn`, `isFinite`, and the
+  `minLength` overloads). The §8.4.7 Integration row does not say whether
+  every function is required.
 
 **Open limitations (no decision recorded)**
 - Exact or computed condition number: with contraction, a `float` matrix with
   three equal columns `(1, 0.1f, 0.3f)` is still accepted.
 - With contraction, `inverse(m)` and `*tryInverse(m)` can differ in the last
-  bits (seen with MSVC `float` after the change and with Clang before and after;
-  not with GCC). The existing test of bit equality therefore runs with
-  contraction off only.
+  bits. The existing test of bit equality therefore runs with contraction off
+  only.
 
 **Not covered / UNVERIFIED**
 - Inverse and condition-estimate accuracy (ADR-035); AArch64; flush-to-zero
@@ -85,10 +84,11 @@ Recorded 2026-12-12; verify against Git before relying on it.
 - No micro-benchmark baseline is recorded for the new Stage 2 types (§8.4.7
   Integration row).
 
-**Next task:** the owner chooses it. Geometry is not authorized.
+**Next task:** the owner chooses it. Geometry is not authorized. Micro-benchmark
+baselines are a separate task.
 
 **Waiting on owner**
-- Choice of the next task.
+- Whether "exercise the new APIs" (§8.4.7 Integration) means every function.
 - Whether the §8.4 `Matrix3` rule should promise anything about the exact
   condition number.
 
@@ -238,7 +238,7 @@ artifacts not required (D4).
 | Coordinate systems | COMPLETE | Frames, notation and composition (spec §8.1–8.2) with the five convention tests; Euler-angle conversions for the 24 named orders (spec §8.4.5, §8.4.6; `euler.hpp`, `test_euler.cpp`; commit `561301c`, CI run `48874994267`) |
 | Geometric operations | **PARTIAL** (scope per D3, D5) | Algebraic operations exist (dot, cross, rotate, apply, compose, inverse). The stage 2 general-purpose geometry of D3 and D5 (primitives including sphere, box and capsule; distances, projections, closest points, containment, basic intersections) is drafted in spec §8.5 — decisions G-1 … G-6 (ADR-026, ADR-028) and G-13 (ADR-027) approved; G-7 (numerical accuracy, ADR-029) **APPROVED — NOT IMPLEMENTED**; G-9 (module form: hybrid static library, ADR-030, clarified by ADR-031) approved; G-11 (public API shape, ADR-032) approved; G-8 (boundary inclusion: closed sets, ADR-033) approved; G-10 (segment and line pair closest points, ADR-034) approved; G-12 closed — not in Stage 2 (ADR-035); `tryClosestPoints(Line, Line)` deferred from Stage 2 (ADR-035) — and not implemented; no G-7 regression test has been executed. Mass properties belong to stage 3, collision-specific geometry to stage 4 |
 | Numerical accuracy | COMPLETE (ADR-035 sign-off policy) | Rules of spec §8.4 (no global epsilon, scaled normalization, relative condition limit, justified tolerances) implemented and tested. Accuracy items marked UNVERIFIED in the specification stay UNVERIFIED and are not guarantees |
-| Tests of math operations | **PARTIAL** | Unit, property, convention, termination and configure-time tests of the math types pass in CI (run `48987451691`). The §8.4.7 rows were not re-compared case by case in the 2026-12-12 status pass (remaining work 3); micro-benchmark baselines are remaining work 2 |
+| Tests of math operations | **PARTIAL** | Unit, property, convention, termination and configure-time tests of the math types pass in CI (run `48988600443`). A §8.4.7 comparison found a few gaps; the listed ones are closed in an uncommitted change that CI has not run (see Resume here). Micro-benchmark baselines are remaining work 2 |
 
 **Stage 2 remaining work:**
 1. General-purpose geometry per D3 and D5: the specification is drafted in

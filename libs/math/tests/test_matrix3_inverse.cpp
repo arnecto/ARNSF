@@ -57,6 +57,7 @@ TEMPLATE_TEST_CASE("tryInverse rejects a subnormal determinant", "[matrix3]", fl
     const T u = std::numeric_limits<T>::denorm_min();
     const Vector3<T> v{opaque(T(1.0625)), opaque(T(1.21875)), opaque(T(1.765625))};
     const M singular = M::fromColumns(v, {opaque(T{-15} * u), opaque(T{-5} * u), opaque(T{39} * u)}, v);
+    REQUIRE(std::fpclassify(determinant(singular)) == FP_SUBNORMAL);
     REQUIRE_FALSE(tryInverse(singular).has_value());
 
     // Either side of the boundary: s^3 just below and just above the smallest normal number.

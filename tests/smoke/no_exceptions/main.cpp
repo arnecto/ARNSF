@@ -124,6 +124,14 @@ int main() {
     const math::Vector4d v4{1.0, 2.0, 2.0, 4.0};
     check(math::length(v4) == 5.0 && math::normalize(v4) == math::Vector4d{0.2, 0.4, 0.4, 0.8},
           "math: Vector4 length and normalize");
+    const auto v2Unit = math::tryNormalize(v2);
+    check(v2Unit.has_value() && math::approxEqual(*v2Unit, math::Vector2d{0.6, 0.8}, 1e-15, 0.0) &&
+              math::approxEqual(math::normalize(v2), math::Vector2d{0.6, 0.8}, 1e-15, 0.0),
+          "math: Vector2 normalize and tryNormalize");
+    const auto v4Unit = math::tryNormalize(v4);
+    check(v4Unit.has_value() && math::approxEqual(*v4Unit, math::Vector4d{0.2, 0.4, 0.4, 0.8}, 1e-15, 0.0) &&
+              math::dot(v4, v4) == 25.0,
+          "math: Vector4 tryNormalize and dot");
     const math::EulerAnglesd angles{0.3, 0.4, 0.5};
     const auto eulerOrder = math::EulerOrder::ExtrinsicZYX;
     const auto fromAngles = math::quaternionFromEuler(eulerOrder, angles);
@@ -152,6 +160,31 @@ int main() {
               math::approxEqual(math::inverse(m4), *m4Inverse, 1e-12, 0.0),
           "math: Matrix4 inversion");
     check(!math::tryInverse(math::Matrix4d::zero()).has_value(), "math: Matrix4 zero matrix rejected");
+
+    // Matrix4 construction, parts and products (stage 2).
+    const auto linear = math::Matrix3d::fromColumns({2.0, 1.0, 0.0}, {0.0, 3.0, 0.0}, {0.0, 0.0, 4.0});
+    const Vector3d offset{1.0, 2.0, 3.0};
+    const auto affine = math::Matrix4d::fromAffine(linear, offset);
+    check(math::linearPart(affine) == linear && math::translationPart(affine) == offset,
+          "math: Matrix4 fromAffine, linearPart and translationPart");
+    check(math::Matrix4d::fromTranslation(offset) == math::Matrix4d::fromAffine(math::Matrix3d::identity(), offset) &&
+              math::Matrix4d::fromScale(offset) == math::Matrix4d::diagonal({1.0, 2.0, 3.0, 1.0}),
+          "math: Matrix4 fromTranslation and fromScale");
+    check(math::approxEqual(math::transformDirection(math::Matrix4d::fromRotation(q), Vector3d::unitX()),
+                            Vector3d::unitY(), 1e-12, 0.0),
+          "math: Matrix4 fromRotation");
+    check(math::transformDirection(affine, Vector3d{1.0, 1.0, 1.0}) == Vector3d{2.0, 4.0, 4.0},
+          "math: Matrix4 transformDirection ignores translation");
+    check(affine * math::Vector4d{1.0, 1.0, 1.0, 1.0} == math::Vector4d{3.0, 6.0, 7.0, 1.0},
+          "math: Matrix4 times Vector4");
+    const math::Vector4d a0{1.0, 2.0, 3.0, 4.0};
+    const math::Vector4d a1{5.0, 6.0, 7.0, 8.0};
+    const math::Vector4d a2{9.0, 10.0, 11.0, 12.0};
+    const math::Vector4d a3{13.0, 14.0, 15.0, 16.0};
+    const auto byColumns = math::Matrix4d::fromColumns(a0, a1, a2, a3);
+    const auto byRows = math::Matrix4d::fromRows(a0, a1, a2, a3);
+    check(byColumns.column(1) == a1 && byRows.row(1) == a1 && math::transpose(byColumns) == byRows,
+          "math: Matrix4 fromColumns, fromRows and transpose");
 
     if (g_failures == 0) {
         std::fprintf(stdout, "arnsf smoke: all checks passed\n");

@@ -10,11 +10,14 @@
 # FLT_EVAL_METHOD != 0 cannot be produced with MSVC x64 (it always uses SSE). With GCC or
 # Clang it is produced by x87 code generation (-m32 -mfpmath=387 -mno-sse), which needs a
 # 32-bit capable toolchain. The check runs only if a probe confirms that these flags really
-# give FLT_EVAL_METHOD != 0; otherwise it is skipped with a message.
+# give FLT_EVAL_METHOD != 0; otherwise it is skipped with a message. With
+# ARNSF_REQUIRE_X87_CHECK=ON (one Linux CI job) a skip is a configuration error instead.
 #
 # arnsf_header_config_checks(<header, e.g. matrix4.hpp> <probe source file>)
 # The probe source includes the header and, when ARNSF_PROBE_LONG_DOUBLE is defined, uses
 # `long double` as the scalar type.
+
+option(ARNSF_REQUIRE_X87_CHECK "Fail the configuration if the x87 (FLT_EVAL_METHOD != 0) check cannot run" OFF)
 
 set(_arnsf_cfg_includes
     "${PROJECT_SOURCE_DIR}/libs/core/include;${PROJECT_SOURCE_DIR}/libs/math/include")
@@ -89,8 +92,12 @@ function(arnsf_header_config_checks header probe)
         unset(CMAKE_TRY_COMPILE_TARGET_TYPE)
         if(_x87_possible)
             _arnsf_header_probe(${header} "${probe}" x87_eval_method FAIL "${_eval}" ${_x87_flags})
+        elseif(ARNSF_REQUIRE_X87_CHECK)
+            message(FATAL_ERROR "${header} configuration check 'x87_eval_method': cannot run, but ARNSF_REQUIRE_X87_CHECK is ON (install a 32-bit toolchain, e.g. g++-multilib)")
         else()
             message(STATUS "${header} configuration check 'x87_eval_method': skipped (this toolchain cannot produce FLT_EVAL_METHOD != 0)")
         endif()
+    elseif(ARNSF_REQUIRE_X87_CHECK)
+        message(FATAL_ERROR "${header} configuration check 'x87_eval_method': cannot run with MSVC, but ARNSF_REQUIRE_X87_CHECK is ON")
     endif()
 endfunction()

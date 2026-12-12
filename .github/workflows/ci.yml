@@ -49,7 +49,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { toolchain: linux-gcc, cc: gcc-14, cxx: g++-14, stdlib: "", preset: debug }
+          - { toolchain: linux-gcc, cc: gcc-14, cxx: g++-14, stdlib: "", preset: debug, x87: true }
           - { toolchain: linux-gcc, cc: gcc-14, cxx: g++-14, stdlib: "", preset: release }
           - { toolchain: linux-gcc, cc: gcc-14, cxx: g++-14, stdlib: "", preset: checked }
           - { toolchain: linux-gcc, cc: gcc-14, cxx: g++-14, stdlib: "", preset: relwithdebinfo }
@@ -71,13 +71,18 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y ninja-build g++-14 clang-19 libc++-19-dev libc++abi-19-dev
+      - name: Install 32-bit support (x87 configuration check)
+        if: matrix.x87
+        run: sudo apt-get install -y g++-14-multilib
       - name: Tool versions
         run: |
           cmake --version
           ninja --version
           "$CXX" --version
       - name: Configure
-        run: cmake --preset ${{ matrix.preset }} -DARNSF_WARNINGS_AS_ERRORS=ON
+        run: >-
+          cmake --preset ${{ matrix.preset }} -DARNSF_WARNINGS_AS_ERRORS=ON
+          ${{ matrix.x87 && '-DARNSF_REQUIRE_X87_CHECK=ON' || '' }}
       - name: Build
         run: cmake --build --preset ${{ matrix.preset }}
       - name: Test
