@@ -31,14 +31,13 @@ Current handoff note, **replaced** (not appended to) at the end of each task.
 Recorded 2026-12-12; verify against Git before relying on it.
 
 **Repository state**
-- `main` at `fa6be43`.
-- Uncommitted: `benchmarks/micro/math_benchmarks.cpp` (new benchmarks) and this
-  section.
+- `main`: benchmarks `1da67e4`; the baseline files are in the latest commit that
+  touches this file (check Git for its hash and whether it is pushed).
 - Untracked and unrelated: the generated `experiments/matrix4_evidence/output*`
   directories.
 - **CI:** run `48994882900` on `c8f2891` passed all jobs, including the x87
-  check. CI on the later documentation-only commits was not checked, and the
-  uncommitted benchmarks have not run in CI.
+  check. CI on the later documentation-only commits was not checked; `1da67e4`
+  has not run in CI.
 
 **Status**
 - ARNSF Stage 2 (Math Core) is **IN PROGRESS** (see Stage 2 below).
@@ -46,24 +45,22 @@ Recorded 2026-12-12; verify against Git before relying on it.
   `inverse`, `tryAffineInverse`) and the `Matrix3` inversion fix (`a0a86fb`)
   are implemented and pass CI.
 
-**Micro-benchmarks of the new Stage 2 types (2026-12-12): PARTIAL**
-- Added, not committed: 11 benchmarks in `double` for `Vector2` and `Vector4`
-  (dot, `tryNormalize`), `Matrix4` (multiply, matrix-vector, determinant,
+**Micro-benchmarks of the new Stage 2 types (2026-12-12)**
+- `1da67e4` adds 11 benchmarks in `double` for `Vector2` and `Vector4` (dot,
+  `tryNormalize`), `Matrix4` (multiply, matrix-vector, determinant,
   `transformPoint`, `fromTransform`) and both Euler conversions.
-- **No baseline is recorded yet.** It needs a clean committed tree (M0 procedure,
-  `benchmarks/results/`, spec §9.8), and the commit is not authorized. The
-  untracked `output*` directories make this checkout count as dirty, so measure
-  from a separate clean clone of the commit.
-- Checks (MSVC 19.51, Windows): `bench` preset build;
+- Baseline recorded from that commit:
+  [notes](../benchmarks/results/2026-12-12_stage2_msvc-19.51_win-x64.md) (22
+  benchmarks, 5 repetitions, two runs). The machine was **not idle** and some
+  rows differ widely between the two runs; no targets.
+- Checks for `1da67e4` (MSVC 19.51, Windows): `bench` preset build;
   `ctest --preset bench -R benchmarks` (2 of 2); clang-format 22; clang-tidy 22
   on the CI file set; `check_sources.py`. `benchmarks/` is outside the CI
   clang-tidy set; run on the benchmark file it reports findings in both old and
-  new lines.
-- Review: one round, no findings. The `arnsf-reviewer-sonnet` definition ran on
-  Opus 5.5 because the model-router hook blocked the Sonnet run.
-- Limits to record with the baseline: the Euler figures average all 24 orders;
-  the gimbal-lock branch is effectively never measured; the `Matrix4` inputs are
-  one class of well-conditioned affine matrices.
+  new lines. Both result JSON files pass `check_benchmark_json.py`.
+- Review of the benchmark code: one round, no findings. The
+  `arnsf-reviewer-sonnet` definition ran on Opus 5.5 because the model-router
+  hook blocked the Sonnet run. The result files and notes were not reviewed.
 
 **Open limitations (no decision recorded)**
 - Exact or computed condition number: with contraction, a `float` matrix with
@@ -79,14 +76,13 @@ Recorded 2026-12-12; verify against Git before relying on it.
 - The `Matrix4` F1 case has not been reproduced in compiled code; the residual
   check is tested by injection.
 - The contraction test expects fusion where it is permitted, not required.
-- No micro-benchmark baseline is recorded for the new Stage 2 types (§8.4.7
-  Integration row).
+- The baseline covers one machine, one compiler and `double` only.
 
-**Next task:** after the owner authorizes a commit of the benchmark code, record
-the baseline from that commit on an idle machine. Geometry is not authorized.
+**Next task:** the owner chooses it. Geometry is not authorized.
 
 **Waiting on owner**
-- Authorization to commit the benchmark code.
+- Nothing on the baseline: on 2026-12-12 the owner kept it as it is, although
+  the machine was not idle.
 - Whether the §8.4 `Matrix3` rule should promise anything about the exact
   condition number.
 
@@ -236,7 +232,7 @@ artifacts not required (D4).
 | Coordinate systems | COMPLETE | Frames, notation and composition (spec §8.1–8.2) with the five convention tests; Euler-angle conversions for the 24 named orders (spec §8.4.5, §8.4.6; `euler.hpp`, `test_euler.cpp`; commit `561301c`, CI run `48874994267`) |
 | Geometric operations | **PARTIAL** (scope per D3, D5) | Algebraic operations exist (dot, cross, rotate, apply, compose, inverse). The stage 2 general-purpose geometry of D3 and D5 (primitives including sphere, box and capsule; distances, projections, closest points, containment, basic intersections) is drafted in spec §8.5 — decisions G-1 … G-6 (ADR-026, ADR-028) and G-13 (ADR-027) approved; G-7 (numerical accuracy, ADR-029) **APPROVED — NOT IMPLEMENTED**; G-9 (module form: hybrid static library, ADR-030, clarified by ADR-031) approved; G-11 (public API shape, ADR-032) approved; G-8 (boundary inclusion: closed sets, ADR-033) approved; G-10 (segment and line pair closest points, ADR-034) approved; G-12 closed — not in Stage 2 (ADR-035); `tryClosestPoints(Line, Line)` deferred from Stage 2 (ADR-035) — and not implemented; no G-7 regression test has been executed. Mass properties belong to stage 3, collision-specific geometry to stage 4 |
 | Numerical accuracy | COMPLETE (ADR-035 sign-off policy) | Rules of spec §8.4 (no global epsilon, scaled normalization, relative condition limit, justified tolerances) implemented and tested. Accuracy items marked UNVERIFIED in the specification stay UNVERIFIED and are not guarantees |
-| Tests of math operations | COMPLETE | Unit, property, convention, termination and configure-time tests pass in CI, including the x87 check (commit `c8f2891`, run `48994882900`). A §8.4.7 comparison found 141 of 149 cases covered; the gaps it listed are closed, and the comparison was not repeated. Owner decision 2026-12-12: for the Integration row, a representative set of the new APIs in smoke and consumer is enough. Micro-benchmark baselines are remaining work 2 |
+| Tests of math operations | COMPLETE | Unit, property, convention, termination and configure-time tests pass in CI, including the x87 check (commit `c8f2891`, run `48994882900`). A §8.4.7 comparison found 141 of 149 cases covered; the gaps it listed are closed, and the comparison was not repeated. Owner decision 2026-12-12: for the Integration row, a representative set of the new APIs in smoke and consumer is enough. Micro-benchmark baselines: see remaining work 2 |
 
 **Stage 2 remaining work:**
 1. General-purpose geometry per D3 and D5: the specification is drafted in
@@ -260,10 +256,10 @@ artifacts not required (D4).
    ADR-015; ADR-031). Geometry templates support `float` and `double` only
    (spec §8.5.2, ADR-031).
 2. Micro-benchmark baselines for the new types (Phase 1 exit criterion, spec
-   §8.4.7 Integration row). Benchmarks exist for `Matrix4` `tryInverse` and
-   `tryAffineInverse` without a recorded baseline; there are none for
-   `Vector2`, `Vector4`, the other `Matrix4` operations or the Euler
-   conversions.
+   §8.4.7 Integration row): **recorded** 2026-12-12 from commit `1da67e4`
+   ([notes](../benchmarks/results/2026-12-12_stage2_msvc-19.51_win-x64.md)), on
+   a machine that was not idle; no targets. The geometry baselines of spec
+   §8.5.7 belong to item 1.
 3. Full CI run on the final commit, then record stage 2 here.
 
 **Stage 2 sign-off policy (ADR-035).** Stage 2 may be declared complete when
