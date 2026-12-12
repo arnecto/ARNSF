@@ -16,5 +16,7 @@ using Scalar = double;
 Scalar arnsfMatrix4ConfigProbe() {
     using namespace arnsf::math;
     const auto m = Matrix4<Scalar>::fromTranslation(Vector3<Scalar>{Scalar{1}, Scalar{2}, Scalar{3}});
-    return determinant(m);
+    const auto inverted = tryInverse(m);
+    const auto affine = tryAffineInverse(m);
+    return determinant(inverted.value_or(inverse(m))) + determinant(affine.value_or(m));
 }

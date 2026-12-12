@@ -72,6 +72,16 @@ int main() {
         ++failures;
     }
 
+    const auto m4Inverse = arnsf::math::tryInverse(m4);
+    const auto m4Affine = arnsf::math::tryAffineInverse(m4);
+    if (!m4Inverse.has_value() || !m4Affine.has_value() ||
+        !arnsf::math::approxEqual(*m4Inverse * m4, arnsf::math::Matrix4d::identity(), 1e-12, 0.0) ||
+        !arnsf::math::approxEqual(*m4Affine, *m4Inverse, 1e-12, 0.0) ||
+        !arnsf::math::approxEqual(arnsf::math::inverse(m4), *m4Inverse, 1e-12, 0.0)) {
+        std::printf("consumer: FAILURE: Matrix4 inversion\n");
+        ++failures;
+    }
+
     ARNSF_LOG(arnsf::core::LogLevel::Info, "consumer: {} failure(s)", failures);
     return failures == 0 ? 0 : 1;
 }

@@ -144,6 +144,15 @@ int main() {
           "math: Matrix4 fromTransform and transformPoint");
     check(math::determinant(math::Matrix4d::diagonal({2.0, 3.0, 4.0, 5.0})) == 120.0, "math: Matrix4 determinant");
 
+    const auto m4Inverse = math::tryInverse(m4);
+    const auto m4Affine = math::tryAffineInverse(m4);
+    check(m4Inverse.has_value() && m4Affine.has_value() &&
+              math::approxEqual(*m4Inverse * m4, math::Matrix4d::identity(), 1e-12, 0.0) &&
+              math::approxEqual(*m4Affine, *m4Inverse, 1e-12, 0.0) &&
+              math::approxEqual(math::inverse(m4), *m4Inverse, 1e-12, 0.0),
+          "math: Matrix4 inversion");
+    check(!math::tryInverse(math::Matrix4d::zero()).has_value(), "math: Matrix4 zero matrix rejected");
+
     if (g_failures == 0) {
         std::fprintf(stdout, "arnsf smoke: all checks passed\n");
         return 0;

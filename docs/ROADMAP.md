@@ -31,186 +31,91 @@ Current handoff note, **replaced** (not appended to) at the end of each task.
 Recorded 2026-12-12; verify against Git before relying on it.
 
 **Repository state**
-- `main` at `9be7a3b`, equal to `origin/main` (2026-12-12). Recent commits:
-  `561301c` (last code change that is committed), `abff487` and `9be7a3b` (docs).
-- **Uncommitted: the `Matrix4` part 1 implementation** (not committed, not
-  pushed): new `libs/math/include/arnsf/math/matrix4.hpp`,
-  `libs/math/tests/test_matrix4.cpp`, `config/matrix4_config_probe.cpp`,
-  `HeaderConfigChecks.cmake` (replaces the deleted `EulerConfigChecks.cmake`),
-  six `tests/termination/matrix4_*.cpp`; edited the two test `CMakeLists.txt`,
-  the `euler_config_probe.cpp` comment, the consumer and smoke programs, and
-  this section.
-- Also not committed: `.claude/settings.local.json` and the generated
-  `experiments/matrix4_evidence/output*` directories.
-- **CI:** run `48883969309` on `9be7a3b` succeeded. **CI has not run on the
-  uncommitted `Matrix4` code.**
+- `main` at `e531f48`, equal to `origin/main`. `Matrix4` part 1 is committed
+  (`4255354`).
+- **Uncommitted:**
+  - documentation from the approval task:
+    `docs/TECHNICAL_SPECIFICATION.md`, `docs/DECISIONS.md`, this section;
+  - the inversion implementation:
+    `libs/math/include/arnsf/math/matrix4.hpp`; in `libs/math/tests/`
+    `CMakeLists.txt`, `test_matrix4.cpp`, `config/matrix4_config_probe.cpp` and
+    the new `test_matrix4_inverse.cpp`, `test_matrix4_fusion.cpp`,
+    `matrix4_fusion_case.hpp`; in `tests/` `termination/` (three new tests and
+    `CMakeLists.txt`), `consumer/main.cpp`, `smoke/no_exceptions/main.cpp`;
+    `benchmarks/micro/math_benchmarks.cpp`.
+  - Untracked and unrelated: the generated `experiments/matrix4_evidence/output*`
+    directories.
+- **CI:** runs `48963792384` (`e531f48`) and `48962782423` (`4255354`)
+  succeeded. CI has **not** run on any uncommitted change.
 
 **Status**
 - ARNSF Stage 2 (Math Core) is **IN PROGRESS** (see Stage 2 below).
-- Matrix4 Numerical Analysis Stages 1 (2×2 minors) and 2 (determinant) are
-  **CLOSED** by owner sign-off (2026-12-08):
-  [closure record](analysis/matrix4/CLOSURE_STAGES_1_2.md). These are sub-stages
-  of that analysis, not stages of this roadmap or the Master Roadmap. The
-  sign-off is not independent verification; inverse and condition-estimation
-  accuracy are not established.
-- T2 specification (spec §8.4.1–§8.4.7): **partly approved** (`Vector2`,
-  `Vector4`, Euler angles, 2026-12-11; **implemented, tested and passing CI**,
-  see Implementation status below); `Matrix4` part 1 (without inversion)
-  approved 2026-12-11, **implemented and tested locally, uncommitted, not run in
-  CI**; the inversion stays a
-  **DRAFT, not approved, not implemented, non-normative.** A pre-approval audit found that the reference
-  inversion sequence can accept an exactly singular matrix (finding F1); the
-  owner approved a residual nonsingularity certificate (Option B, OB-1 … OB-5)
-  on 2026-12-09.
-- **Proof review (2026-12-11).** The written proof
-  ([analysis](analysis/matrix4/RESIDUAL_CERTIFICATE_DRAFT.md)) had two
-  independent Opus rounds (hand derivation only): Round 1 0 BLOCKER / 1 MAJOR /
-  6 MINOR, Round 2 0 / 1 / 5. The mathematics was re-derived and confirmed. The
-  findings were corrected in the spec and the draft; **the last corrections
-  were not reviewed**, and the gate's two Opus rounds are used up. The reviews
-  are not owner approval.
-- **Compiled evidence (2026-12-11, experimental, non-normative).** An evidence
-  harness under `experiments/matrix4_evidence/` was built and run
-  ([RESULTS_B_C.md](../experiments/matrix4_evidence/RESULTS_B_C.md)) on **MSVC
-  19.51 x64 only**. Nine configurations finished with no failed check (about
-  1.58 million assertions each): no exactly singular matrix accepted, exponent
-  and guard boundaries as in the proof, FMA contraction took effect with all
-  bounds held, and the single-stored-`N`/`B` hook found no consumer reading a
-  bit pattern other than the stored one. The harness's own Opus review (a new
-  evidence gate, Round 1, model verified): 0 BLOCKER / 1 MAJOR / 7 MINOR; the
-  report text was corrected, the code was **not** changed and **not** rerun, and
-  no second Opus round ran. The routine Sonnet review was **not run** (the
-  router refused it).
-- **Limits of that evidence.** GCC, Clang, MSVC 19.52 and AArch64 were not run
-  (not installed); the two `/Od` runs did not finish and are not evidence;
-  B7 and checklist C items C1, C3 … C5 were not run. Several tests are weak:
-  the platform `scalbn` never honoured DAZ/FTZ on the probed inputs, so the
-  mechanism that makes the exponent range necessary was never triggered; B4
-  accepted every input. It does not satisfy OB-5 and no configuration is yet a
-  "supported configuration" in the sense of spec §8.4.4.
-- **Observation needing an owner decision.** Under `/fp:contract /arch:AVX2`
-  two compiled copies of the certificate (the `volatile` and the plain
-  instantiation) gave different `ρ̂` bits on identical stored `B` and `N` in
-  about 10 000 evaluations. Model M2 allows this and the exact bounds held for
-  both, but "single stored `N`/`B`" does not give a single `ρ̂`. A second
-  evaluation (for example the level-2 assertion of `inverse(m)`) can therefore
-  disagree with `tryInverse` near `ρ̂ = 1/2`, which bears on the contract
-  "the result equals that value". How often this flips accept/reject was not
-  measured.
+- `Vector2`, `Vector4`, Euler angles and `Matrix4` part 1: approved,
+  implemented, tested, passing CI. Accuracy UNVERIFIED (ADR-035). Not covered by
+  part 1: 32-bit test suites, `relwithdebinfo`, micro-benchmarks, consumer
+  flags that contract or reassociate; `FLT_EVAL_METHOD` rejection is exercised
+  only by a local WSL run.
+- **`Matrix4` inversion** (`tryInverse`, `inverse`, `tryAffineInverse`):
+  **implemented and tested locally, not committed, not accepted.** Approved by
+  the owner on 2026-12-12; the authorization to implement was given in the
+  coordinating chat and relayed to the implementing session.
+- **ADR-037 item 9 is not yet met:** it requires the CI toolchains, and CI has
+  not run. The "not implemented" wording in spec §8.4.4, the Stage 2 table below
+  and [DECISIONS.md](DECISIONS.md) has not been updated.
 
-**Owner decisions (details in spec §8.4.4 and §8.4.7)**
-- MC-1 … MC-7 (2026-12-09; MC-3 in ADR-036): scalar `Vector2` `cross`, no
-  vector-size conversions or swizzles, cofactor/adjugate on a power-of-two
-  scaled copy, full affine helper set, 24 Euler orders in one enum without a
-  default order, `τ = 64·ε`, `third = 0`, snapped `second`, no flag. The
-  closure record's §2 sequence is the `Matrix4` inversion operation order,
-  normative when T2 is approved (ADR-036); it carries no accuracy guarantee.
-- OB-1 … OB-4 (2026-12-09, confirmed final 2026-12-11): residual certificate
-  `B·N − I`, nonsingularity only; `ρ̂ ≤ 1/2` and guard `κ̂ ≤ 1/(16·ε_T)`;
-  exponent check `float` `−103 ≤ e ≤ 119`, `double` `−970 ≤ e ≤ 1015`
-  regardless of DAZ/FTZ; `inverse(m)` uses the same certified path. OB-5: T2
-  stays a draft until separate proof review, compiled-C++ tests on supported
-  configurations and platform checks.
-- D2: single stored `N`/`B` through `volatile` storage (candidate S2) as an
-  evidence-based, per-configuration guarantee. D3: round-to-nearest-only is a
-  documented consumer precondition. A1: the Opus reviews count as the
-  independent proof review, confirmed only by compiled tests. The
-  `tryInverse(m)·m ≈ I` test is an empirical sanity check only;
-  `#error`/`static_assert` checks apply to the whole of `matrix4.hpp`; the
-  exponent check is asserted at level 1 of `inverse(m)`. One ADR will record
-  MC and OB decisions together when T2 is approved, not before.
-- The 16-step reference sequence is retained unchanged in the spec; the draft
-  sequence has 21 steps. Not normative. `Matrix3::tryInverse` and
-  `tryAffineInverse` are not covered by this analysis.
+**Checks run locally (2026-12-12), all passing**
+- WSL: GCC 15.2 debug, release, checked, no-exceptions; Clang 21.1 debug,
+  release (libstdc++ and libc++), asan-ubsan, no-exceptions; consumer with both.
+- Windows: MSVC Debug 30/30, Release 31/31, consumer.
+- Contraction off (`arnsf_math_tests`) and effective
+  (`arnsf_math_contraction_tests`, with a fusion probe). On MSVC the
+  contraction-effective test is registered for optimized configurations only.
+- clang-format 22, clang-tidy (CI file set), `tools/check_sources.py`; the
+  `bench` preset with GCC; mutation checks (the two survivors in
+  `tryAffineInverse` duplicate later checks).
+- Comment-only corrections after the last review were followed by the format and
+  source checks and a WSL Clang, libc++, GCC and asan-ubsan rerun; MSVC was not
+  rerun after them.
 
-**ADR-037 (Accepted by the owner, 2026-12-11; not implemented).** Records the
-fidelity target (physically plausible, game-grade, not engineering-grade) and a
-simplified `Matrix4` inversion: it keeps the residual check, the exponent-range
-check as defence in depth (no guarantee under FTZ/DAZ) and a source-level
-one-evaluation rule; retires `volatile` (D2) and "supported configuration";
-amends OB-3 and OB-4; replaces OB-5 for inversion by CI acceptance criteria
-(contraction effective and off, fusion probe, injected F1 test); and allows T2
-to be approved in parts (Vector2, Vector4, Euler and optional parts separately
-from `tryInverse`, `inverse`, `tryAffineInverse`). Two Opus review rounds; all
-findings were applied, and **the corrections after Round 2 were not reviewed**
-(rounds used up). The specification (§8.4.1, §8.4.4, §8.4.7) was rewritten to
-match.
+**Implementation review.** CRITICAL, `arnsf-reviewer-opus`, model
+`claude-opus-5-5`, two rounds, nothing built or run by the reviewer.
+- Round 1: 0 BLOCKER / 0 MAJOR / 4 MINOR, all fixed (flush-mode test could be
+  optimized away; fusion probe wording; rank-1 case could be vacuous; a NaN row
+  after row 0 was skipped by the norm).
+- Round 2 (final): 0 BLOCKER / 0 MAJOR / 1 MINOR (comment wording), fixed and
+  **not reviewed**; the gate's two rounds are used up.
+- The review is not owner approval.
 
-**Implementation status (Vector2, Vector4, Euler).** Done, committed, CI green
-(run `48874994267` on `561301c`). Accuracy UNVERIFIED (ADR-035). Reviews:
-`Vector2`/`Vector4` one Sonnet review (0/0/4 MINOR); Euler one Opus round
-(0 BLOCKER / 0 MAJOR / 2 MINOR); post-review test edits not re-reviewed.
-No micro-benchmark baselines were recorded (§8.4.7 Integration row).
+**Not covered / UNVERIFIED**
+- Inverse and condition-estimate accuracy (ADR-035).
+- The F1 case (an exactly singular matrix accepted) has not been reproduced in
+  compiled code; the residual check is tested by injection. The harness under
+  `experiments/matrix4_evidence/` predates ADR-037
+  ([RESULTS_B_C.md](../experiments/matrix4_evidence/RESULTS_B_C.md)).
+- CI compilers (GCC 14, Clang 19, hosted MSVC).
+- The contraction test asserts that a rank-1 matrix gets a non-zero determinant;
+  fusion is permitted, not required, so another compiler could fail it without a
+  library defect.
+- Fusion is probed in `determinant` only, not in each expression of the inlined
+  inversion.
+- The spec §8.4.7 rank-1 case with a non-zero computed `d` can occur only with
+  contraction effective.
+- **Integration row:** two micro-benchmarks were added; no baseline is recorded
+  (it needs a clean committed tree), and part 1 operations have none.
 
-**Implementation status (`Matrix4` part 1; 2026-12-12).** Done as specified:
-`matrix4.hpp` (storage, factories, access, algebra, determinant, `isFinite`,
-`approxEqual`, affine helpers without `tryAffineInverse`, header-wide
-compile-time checks), unit tests, six termination tests, configure-time tests,
-smoke and consumer additions. No inversion function exists, not even a stub.
-- **Checks that ran on the final tree:**
-  - MSVC 19.51 x64, `vs-multi-config`, warnings as errors, Debug and Release:
-    CTest 27/27 each (18 termination tests skip at level 0); math tests 626413
-    assertions in 180 cases (Debug), 626785 in 186 (Release, includes level 0).
-    Consumer project, Debug and Release: 2/2.
-  - WSL Ubuntu, clean copy, build directories outside it, warnings as errors:
-    GCC 15.2 `debug`, `release`, `checked`; Clang 21.1 with libstdc++ and with
-    libc++, `debug` and `release`; Clang `asan-ubsan`: CTest 27/27 in all eight.
-    `no-exceptions` (GCC, Clang): smoke passed. Consumer (GCC, Clang): 2/2.
-  - clang-format 22 clean, clang-tidy 22 clean (CI file set, 20 files),
-    `tools/check_sources.py` OK.
-  - Configure-time tests: fast-math, finite-math-only, `/fp:fast`, `long double`
-    and (GCC, Clang, `-m32` x87) `FLT_EVAL_METHOD` rejected with the header's
-    message; control probes compile. The `euler.hpp` checks still run.
-  - Mutation check (GCC Debug): 20 deliberate defects in `matrix4.hpp` (layout,
-    multiplication order, row-vector product, transposed determinant, each
-    term sign, reassociation, `fma`, translation in the last row, `isAffine`,
-    removed assertions and others) each made a test run fail. The bit-for-bit
-    evaluation-order tests were added because reassociation and `fma` first
-    went undetected.
-- **Not covered:** MSVC 19.52, GCC 14.2 and Clang 19.1 (the CI toolchains),
-  32-bit test suites, `relwithdebinfo` preset, micro-benchmarks, behaviour
-  under consumer flags that contract or reassociate. Accuracy is UNVERIFIED
-  (ADR-035); tolerances are justified checks.
-- **`FLT_EVAL_METHOD` in CI:** the probe prints "skipped" on every Linux job of
-  run `48883969309` (checked in the log, for `euler.hpp`); the CI images have no
-  32-bit toolchain. Only the local WSL run exercises it.
-- **Review.** CRITICAL, `arnsf-reviewer-opus`, model `claude-opus-5-5` in both
-  transcripts. Round 1: 0 BLOCKER / 0 MAJOR / 2 MINOR (one unsupported test
-  tolerance, fixed; a stale file name in spec §8.4.7, fixed afterwards). Round 2 (final,
-  corrections only): no findings. Hand analysis only, nothing run by the
-  reviewer. Reviews are not owner approval.
+**Separate investigation (not part of T2; needs its own task).** Hypotheses
+about `Matrix3::tryInverse`, not reproduced in compiled code: a NaN in the
+computed inverse may be accepted; with a subnormal determinant, `s·I` for `s`
+near `2·10⁻¹⁵` was accepted with an inverse wrong by about 6% (Python
+emulation). By an earlier reviewer's hand derivation, neither arises through
+`tryAffineInverse` at the default limit.
 
-**CI:** run `48962782423` on `4255354` (`Matrix4` part 1, committed and pushed)
-passed all jobs; this supersedes the statements above that it is uncommitted or
-not run in CI.
-
-**Next task:** the owner's decision on the inversion part. Nothing else is authorized.
+**Next task:** commit and push when the owner asks, then CI. Geometry is not
+authorized.
 
 **Waiting on owner**
-- Approval of the `Matrix4` inversion. (MASTER_ROADMAP §1, §2, §8 and §10 were
-  reworded for the fidelity target on 2026-12-12 at the owner's request.)
-- Approval of the T2 specification as a whole, or of its parts separately. The
-  `ρ̂` disagreement between certificate copies is recorded as a documented limit
-  (ADR-037 item 8); the further evidence work is covered by the acceptance
-  criteria of ADR-037 item 9 and the harness stays in `experiments/` as
-  historical reference.
-
-**Separate investigation (not part of T2; needs its own task)**
-- `Matrix3::tryInverse`, hypothesis, not reproduced: a NaN in the computed
-  inverse may go undetected and the matrix be accepted.
-- `Matrix3::tryInverse`, observed in a Python emulation of `float` arithmetic
-  (not preserved, not compiled C++): with a subnormal determinant,
-  `s·I` for `s` near `2·10⁻¹⁵` was accepted with an inverse wrong by about 6%.
-
-**Authorized (owner, 2026-12-11):** implementation of `Vector2`, `Vector4` and
-the Euler angles (done, committed, CI green) and of `Matrix4` part 1 (without
-inversion: storage, algebra, determinant, affine helpers except
-`tryAffineInverse`, header-wide compile-time checks; done, uncommitted). The
-`Matrix4` part 1 specification had one Opus review round before implementation
-(0 BLOCKER, 1 MAJOR, 5 MINOR; all applied; corrections not re-reviewed).
-**Not authorized:** the inversion (`tryInverse`, `inverse`, `tryAffineInverse`)
-and geometry. Next owner decisions: approval of the inversion part (with the
-ADR-037 item 9 criteria); whether to reword MASTER_ROADMAP §1, §2 and §8.
+- Commit and push (documentation and implementation).
+- After a green CI run: acceptance of the inversion part and the status wording.
 
 **Boundaries**
 - Preserve all accepted architectural and mathematical decisions.
@@ -352,7 +257,7 @@ artifacts not required (D4).
 | Vector3 | COMPLETE | `vector3.hpp`, `test_vector3.cpp`; M0-AC-16, -17 |
 | Vector4 | COMPLETE | Spec §8.4.3; tests and CI passed (commit `561301c`) |
 | Matrix3 | COMPLETE | `matrix3.hpp`, `test_matrix3.cpp`; M0-AC-16, -17 |
-| Matrix4 | PARTIAL | Part 1 (without inversion) implemented (spec §8.4.4); the inversion (`tryInverse`, `inverse`, `tryAffineInverse`) is a draft, not approved |
+| Matrix4 | PARTIAL | Part 1 (without inversion) implemented (spec §8.4.4); the inversion (`tryInverse`, `inverse`, `tryAffineInverse`) is approved (2026-12-12), not implemented |
 | Quaternion | COMPLETE | `quaternion.hpp`, `test_quaternion.cpp`; M0-AC-16, -17 |
 | Transform | COMPLETE | `transform.hpp`, `test_transform.cpp`; M0-AC-16, -17 |
 | Coordinate systems | **PARTIAL** | Frames, notation and composition (spec §8.1–8.2) implemented and covered by the five convention tests. Euler-angle conversions with named conventions (Phase 1 remainder) not implemented |

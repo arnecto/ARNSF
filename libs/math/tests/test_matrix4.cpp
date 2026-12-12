@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // Matrix4, part 1: storage, algebra, determinant and affine helpers (TECHNICAL_SPECIFICATION
-// §8.4.4, §8.4.7). The inversion is not part of this header yet. Accuracy is UNVERIFIED
+// §8.4.4, §8.4.7). The inversion is tested in test_matrix4_inverse.cpp. Accuracy is UNVERIFIED
 // (ADR-035): tolerances below are justified checks, not guarantees. Expected values marked
 // "exact" use inputs whose arithmetic is exact (small integers, powers of two).
 
@@ -34,13 +34,6 @@ static_assert(Matrix4d{}.data()[15] == 0.0);  // default is zero and usable in c
 static_assert(Matrix4d::identity().data()[15] == 1.0 && Matrix4d::identity().data()[1] == 0.0);
 
 namespace {
-// The inversion functions are out of scope of part 1 and must not exist.
-template <class M>
-concept HasTryInverse = requires(M m) { tryInverse(m); };
-template <class M>
-concept HasInverse = requires(M m) { inverse(m); };
-template <class M>
-concept HasTryAffineInverse = requires(M m) { tryAffineInverse(m); };
 // Operations the specification excludes (matching Matrix3).
 template <class M, class V>
 concept HasVectorTimesMatrix = requires(M m, V v) { v * m; };
@@ -53,7 +46,6 @@ concept HasDivision = requires(M m, S s) { m / s; };
 template <class M, class V3>
 concept HasTimesVector3 = requires(M m, V3 v) { m * v; };
 }  // namespace
-static_assert(!HasTryInverse<Matrix4d> && !HasInverse<Matrix4d> && !HasTryAffineInverse<Matrix4d>);
 static_assert(!HasVectorTimesMatrix<Matrix4d, Vector4d> && !HasUnaryMinus<Matrix4d>);
 static_assert(!HasCompoundAssignment<Matrix4d> && !HasDivision<Matrix4d, double>);
 static_assert(!HasTimesVector3<Matrix4d, Vector3d>);  // no m * Vector3 (§8.4.4)
