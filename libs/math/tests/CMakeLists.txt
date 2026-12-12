@@ -9,6 +9,7 @@ arnsf_add_catch_test(arnsf_math_tests
         test_conventions.cpp
         test_euler.cpp
         test_matrix3.cpp
+        test_matrix4.cpp
         test_quaternion.cpp
         test_scalar.cpp
         test_transform.cpp
@@ -18,5 +19,8 @@ arnsf_add_catch_test(arnsf_math_tests
     LINK arnsf::math
     LABELS math)
 
-# Configure-time compile tests of the euler.hpp configuration checks (§8.4.7).
-include("${CMAKE_CURRENT_LIST_DIR}/EulerConfigChecks.cmake")
+# Configure-time compile tests of the floating-point configuration checks of euler.hpp and
+# matrix4.hpp (§8.4.7).
+include("${CMAKE_CURRENT_LIST_DIR}/HeaderConfigChecks.cmake")
+arnsf_header_config_checks(euler.hpp "${CMAKE_CURRENT_LIST_DIR}/config/euler_config_probe.cpp")
+arnsf_header_config_checks(matrix4.hpp "${CMAKE_CURRENT_LIST_DIR}/config/matrix4_config_probe.cpp")

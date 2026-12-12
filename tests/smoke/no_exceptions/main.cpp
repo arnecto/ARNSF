@@ -12,6 +12,7 @@
 #include <arnsf/core/types.hpp>
 #include <arnsf/math/euler.hpp>
 #include <arnsf/math/matrix3.hpp>
+#include <arnsf/math/matrix4.hpp>
 #include <arnsf/math/quaternion.hpp>
 #include <arnsf/math/scalar.hpp>
 #include <arnsf/math/transform.hpp>
@@ -135,6 +136,13 @@ int main() {
                                   math::quaternionFromEuler(math::EulerOrder::IntrinsicZXY,
                                                             math::EulerAnglesd{0.7, -std::numbers::pi / 2.0, -0.4}));
     check(lock.third == 0.0 && lock.second == -std::numbers::pi / 2.0, "math: Euler gimbal lock snaps");
+
+    // Matrix4 part 1 (stage 2).
+    const auto m4 = math::Matrix4d::fromTransform(t);
+    check(math::isAffine(m4) &&
+              math::approxEqual(math::transformPoint(m4, Vector3d::unitX()), t.apply(Vector3d::unitX()), 1e-12, 0.0),
+          "math: Matrix4 fromTransform and transformPoint");
+    check(math::determinant(math::Matrix4d::diagonal({2.0, 3.0, 4.0, 5.0})) == 120.0, "math: Matrix4 determinant");
 
     if (g_failures == 0) {
         std::fprintf(stdout, "arnsf smoke: all checks passed\n");

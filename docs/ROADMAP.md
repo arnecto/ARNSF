@@ -28,22 +28,22 @@ the technical phases.
 ## Resume here
 
 Current handoff note, **replaced** (not appended to) at the end of each task.
-Recorded 2026-12-11; verify against Git before relying on it.
+Recorded 2026-12-12; verify against Git before relying on it.
 
 **Repository state**
-- `main` at `561301c`, pushed; equals `origin/main` (2026-12-11). Commits of
-  2026-12-11: `cae3b87` (docs: ADR-037, approvals, spec, English MASTER_ROADMAP),
-  `e7ea5a0` (Matrix4 analysis), `5b1d154` (Vector2, Vector4, Euler code and
-  tests), `efffc21` (evidence harness), `061f431` (clang-format 22),
-  `561301c` (clang-tidy `auto`).
-- Not committed: `.claude/settings.local.json` (local settings) and the generated
-  `experiments/matrix4_evidence/output/` and `output_B_C/` (about 14 MB; the
-  scripts reproduce them). This `Resume here` update is committed separately.
-- **CI:** run `48874994267` on `561301c` passed all jobs (MSVC, GCC, Clang with
-  libstdc++ and libc++, no-exceptions, sanitizers, consumer, benchmarks-smoke,
-  static-checks). The first run on `efffc21` failed only static-checks
-  (clang-format, then clang-tidy `modernize-use-auto` in `euler.hpp`); both were
-  fixed in `061f431` and `561301c`.
+- `main` at `9be7a3b`, equal to `origin/main` (2026-12-12). Recent commits:
+  `561301c` (last code change that is committed), `abff487` and `9be7a3b` (docs).
+- **Uncommitted: the `Matrix4` part 1 implementation** (not committed, not
+  pushed): new `libs/math/include/arnsf/math/matrix4.hpp`,
+  `libs/math/tests/test_matrix4.cpp`, `config/matrix4_config_probe.cpp`,
+  `HeaderConfigChecks.cmake` (replaces the deleted `EulerConfigChecks.cmake`),
+  six `tests/termination/matrix4_*.cpp`; edited the two test `CMakeLists.txt`,
+  the `euler_config_probe.cpp` comment, the consumer and smoke programs, and
+  this section.
+- Also not committed: `.claude/settings.local.json` and the generated
+  `experiments/matrix4_evidence/output*` directories.
+- **CI:** run `48883969309` on `9be7a3b` succeeded. **CI has not run on the
+  uncommitted `Matrix4` code.**
 
 **Status**
 - ARNSF Stage 2 (Math Core) is **IN PROGRESS** (see Stage 2 below).
@@ -55,7 +55,9 @@ Recorded 2026-12-11; verify against Git before relying on it.
   accuracy are not established.
 - T2 specification (spec §8.4.1–§8.4.7): **partly approved** (`Vector2`,
   `Vector4`, Euler angles, 2026-12-11; **implemented, tested and passing CI**,
-  see Implementation status below); `Matrix4` part 1 (without inversion) approved 2026-12-11, not implemented; the inversion stays a
+  see Implementation status below); `Matrix4` part 1 (without inversion)
+  approved 2026-12-11, **implemented and tested locally, uncommitted, not run in
+  CI**; the inversion stays a
   **DRAFT, not approved, not implemented, non-normative.** A pre-approval audit found that the reference
   inversion sequence can accept an exactly singular matrix (finding F1); the
   owner approved a residual nonsingularity certificate (Option B, OB-1 … OB-5)
@@ -134,58 +136,52 @@ findings were applied, and **the corrections after Round 2 were not reviewed**
 (rounds used up). The specification (§8.4.1, §8.4.4, §8.4.7) was rewritten to
 match.
 
-**Implementation status (Vector2, Vector4, Euler; 2026-12-11).** Done: the three
-headers as specified, unit tests (float and double), six assert-failure tests,
-a configure-time test that `euler.hpp` rejects `/fp:fast`, smoke and consumer
-additions. **Checks that ran (MSVC 19.51 x64, Ninja presets):** `debug` (assert
-level 2), `release` (0), `checked` (1), `relwithdebinfo` (0): CTest 21/21 each,
-math tests 585501 assertions in 130 test cases (134 at level 0, which adds the
-level-0 tests); the consumer project built and passed in Debug and Release.
-Mutation check: eight deliberate defects in `euler.hpp` (sign, sigma, tau,
-intrinsic/extrinsic swap, wrap) each made a test fail.
-**Also run (2026-12-11, by the chat session, in WSL Ubuntu on a clean copy of the
-tree, build directories outside it):** GCC 15.2 and Clang 21.1 (libstdc++), Debug:
-21 of 21 CTest tests pass, including `static_source_checks` (an earlier run on a
-dirty copy had failed it because of build directories inside the copied tree).
-Clang with libc++ (Debug): 21 of 21. The `no-exceptions` configuration (Release,
-`ARNSF_DISABLE_EXCEPTIONS`) with GCC and Clang: 1 of 1. GCC and Clang with
-`-fsanitize=address,undefined` (Debug): all tests pass on the earlier dirty copy
-(GCC 19 of 19, static check excluded; Clang had no failure, its total was not
-read); not rerun on the clean tree. Release for GCC and Clang was run on the
-dirty copy only (termination tests skipped at level 0, as expected).
-`FLT_EVAL_METHOD != 0`: a new configure-time probe (`x87_eval_method` in
-`EulerConfigChecks.cmake`, with `config/eval_method_probe.cpp`) compiles
-`euler.hpp` with `-m32 -mfpmath=387 -mno-sse` and requires the header's own
-`#error`; it passed on GCC and Clang (it checks first that the flags really give
-`FLT_EVAL_METHOD != 0`, otherwise it is skipped). By hand with MSVC 19.51 x86
-(`/arch:IA32`): `euler.hpp` is rejected with the same `#error`, and compiles with
-the default SSE2 x86 code generation; this is not an automated test. Toolchain
-versions differ from the README's CI toolchains (GCC 14.2, Clang 19.1).
-**Since then (CI):** all jobs of run `48874994267` passed on the README toolchains.
-**Not run:** the full x86 (32-bit) test suite on any compiler, the `no-exceptions`
-configuration with tests (the preset builds none), MSVC 19.52 (not installed; only 19.51);
-micro-benchmark
-baselines (§8.4.7 Integration row; benchmark preset not run);
-the `-ffast-math` and `-ffinite-math-only` probes passed on GCC and
-Clang (configure step), the `/fp:fast` probe on MSVC. Accuracy stays UNVERIFIED
-(ADR-035); test tolerances are justified checks.
-**Reviews.** `Vector2`/`Vector4`: ROUTINE, `arnsf-reviewer-sonnet` (model
-`claude-sonnet-5-5` in the transcript): 0 BLOCKER / 0 MAJOR / 4 MINOR; the three
-test-coverage and comment findings were applied, the fourth (spec wording of
-"equal to `minLength`") left as the spec words it. Euler: CRITICAL,
-`arnsf-reviewer-opus` Round 1 of 2 (model `claude-opus-5-5` in the transcript):
-0 BLOCKER / 0 MAJOR / 2 MINOR, mathematics re-derived and confirmed; the
-findings on the identity-test strictness, probe comment and diagnostic regex
-were applied; the `FLT_EVAL_METHOD` probe was added later by the chat session (see above). The
-post-review test edits were not re-reviewed (no second round used). Reviews are
-not owner approval.
-**Spec questions closed (owner, 2026-12-11):** `long double` follows the `digits`
-rule (24 or 53); §8.4.4 and §8.4.7 were aligned. The `FLT_EVAL_METHOD` gap was
-closed by a probe (GCC and Clang) and a manual MSVC x86 check.
+**Implementation status (Vector2, Vector4, Euler).** Done, committed, CI green
+(run `48874994267` on `561301c`). Accuracy UNVERIFIED (ADR-035). Reviews:
+`Vector2`/`Vector4` one Sonnet review (0/0/4 MINOR); Euler one Opus round
+(0 BLOCKER / 0 MAJOR / 2 MINOR); post-review test edits not re-reviewed.
+No micro-benchmark baselines were recorded (§8.4.7 Integration row).
 
-**Next task:** implement `Matrix4` part 1 (approved 2026-12-11), through the
-review gates; then the owner's decision on the inversion part. Nothing else is
-authorized.
+**Implementation status (`Matrix4` part 1; 2026-12-12).** Done as specified:
+`matrix4.hpp` (storage, factories, access, algebra, determinant, `isFinite`,
+`approxEqual`, affine helpers without `tryAffineInverse`, header-wide
+compile-time checks), unit tests, six termination tests, configure-time tests,
+smoke and consumer additions. No inversion function exists, not even a stub.
+- **Checks that ran on the final tree:**
+  - MSVC 19.51 x64, `vs-multi-config`, warnings as errors, Debug and Release:
+    CTest 27/27 each (18 termination tests skip at level 0); math tests 626413
+    assertions in 180 cases (Debug), 626785 in 186 (Release, includes level 0).
+    Consumer project, Debug and Release: 2/2.
+  - WSL Ubuntu, clean copy, build directories outside it, warnings as errors:
+    GCC 15.2 `debug`, `release`, `checked`; Clang 21.1 with libstdc++ and with
+    libc++, `debug` and `release`; Clang `asan-ubsan`: CTest 27/27 in all eight.
+    `no-exceptions` (GCC, Clang): smoke passed. Consumer (GCC, Clang): 2/2.
+  - clang-format 22 clean, clang-tidy 22 clean (CI file set, 20 files),
+    `tools/check_sources.py` OK.
+  - Configure-time tests: fast-math, finite-math-only, `/fp:fast`, `long double`
+    and (GCC, Clang, `-m32` x87) `FLT_EVAL_METHOD` rejected with the header's
+    message; control probes compile. The `euler.hpp` checks still run.
+  - Mutation check (GCC Debug): 20 deliberate defects in `matrix4.hpp` (layout,
+    multiplication order, row-vector product, transposed determinant, each
+    term sign, reassociation, `fma`, translation in the last row, `isAffine`,
+    removed assertions and others) each made a test run fail. The bit-for-bit
+    evaluation-order tests were added because reassociation and `fma` first
+    went undetected.
+- **Not covered:** MSVC 19.52, GCC 14.2 and Clang 19.1 (the CI toolchains),
+  32-bit test suites, `relwithdebinfo` preset, micro-benchmarks, behaviour
+  under consumer flags that contract or reassociate. Accuracy is UNVERIFIED
+  (ADR-035); tolerances are justified checks.
+- **`FLT_EVAL_METHOD` in CI:** the probe prints "skipped" on every Linux job of
+  run `48883969309` (checked in the log, for `euler.hpp`); the CI images have no
+  32-bit toolchain. Only the local WSL run exercises it.
+- **Review.** CRITICAL, `arnsf-reviewer-opus`, model `claude-opus-5-5` in both
+  transcripts. Round 1: 0 BLOCKER / 0 MAJOR / 2 MINOR (one unsupported test
+  tolerance, fixed; a stale file name in spec §8.4.7, fixed afterwards). Round 2 (final,
+  corrections only): no findings. Hand analysis only, nothing run by the
+  reviewer. Reviews are not owner approval.
+
+**Next task:** check CI on the `Matrix4` part 1 commit; then the owner's
+decision on the inversion part. Nothing else is authorized.
 
 **Waiting on owner**
 - Whether to reword MASTER_ROADMAP §1, §2 and §8 for the fidelity target; the
@@ -204,17 +200,11 @@ authorized.
   `s·I` for `s` near `2·10⁻¹⁵` was accepted with an inverse wrong by about 6%.
 
 **Authorized (owner, 2026-12-11):** implementation of `Vector2`, `Vector4` and
-the Euler angles as specified in §8.4.2, §8.4.3, §8.4.5 and §8.4.6; done as
-described above, committed and pushed, CI green.
-The approval preceded the independent review (Euler had one Opus round and
-`Vector2`/`Vector4` one Sonnet review, see Reviews). **Also authorized (owner, 2026-12-11):** `Matrix4` part 1 (without inversion:
-storage, algebra, determinant, affine helpers except `tryAffineInverse`, and the
-header-wide compile-time checks), as specified in §8.4.4 and the matching §8.4.7
-rows; not started. One Opus review round of that part on 2026-12-11 (model
-verified; hand derivation only): 0 BLOCKER, 1 MAJOR (header-wide compile checks
-were outside the part), 5 MINOR (weak determinant tests, no no-FMA rule,
-overflow note, `transformDirection` reading, missing tests); all applied, plus
-`isAffine` precondition at level 1; **the corrections were not re-reviewed**.
+the Euler angles (done, committed, CI green) and of `Matrix4` part 1 (without
+inversion: storage, algebra, determinant, affine helpers except
+`tryAffineInverse`, header-wide compile-time checks; done, uncommitted). The
+`Matrix4` part 1 specification had one Opus review round before implementation
+(0 BLOCKER, 1 MAJOR, 5 MINOR; all applied; corrections not re-reviewed).
 **Not authorized:** the inversion (`tryInverse`, `inverse`, `tryAffineInverse`)
 and geometry. Next owner decisions: approval of the inversion part (with the
 ADR-037 item 9 criteria); whether to reword MASTER_ROADMAP §1, §2 and §8.
@@ -355,11 +345,11 @@ artifacts not required (D4).
 
 | Master Roadmap item | Status | Evidence / what is missing |
 |---|---|---|
-| Vector2 | NOT STARTED | Planned in Phase 1 (remainder); scope per ADR-035, detailed specification (task T2, spec §8.4) drafted, awaiting owner approval |
+| Vector2 | COMPLETE | Spec §8.4.2; tests and CI passed (commit `561301c`) |
 | Vector3 | COMPLETE | `vector3.hpp`, `test_vector3.cpp`; M0-AC-16, -17 |
-| Vector4 | NOT STARTED | Planned in Phase 1 (remainder); scope per ADR-035, detailed specification (task T2, spec §8.4) drafted, awaiting owner approval |
+| Vector4 | COMPLETE | Spec §8.4.3; tests and CI passed (commit `561301c`) |
 | Matrix3 | COMPLETE | `matrix3.hpp`, `test_matrix3.cpp`; M0-AC-16, -17 |
-| Matrix4 | NOT STARTED | Planned in Phase 1 (remainder); scope per ADR-035 (general column-major 4×4 with `tryInverse` and affine helpers), detailed specification (task T2, spec §8.4) drafted, awaiting owner approval |
+| Matrix4 | PARTIAL | Part 1 (without inversion) implemented (spec §8.4.4); the inversion (`tryInverse`, `inverse`, `tryAffineInverse`) is a draft, not approved |
 | Quaternion | COMPLETE | `quaternion.hpp`, `test_quaternion.cpp`; M0-AC-16, -17 |
 | Transform | COMPLETE | `transform.hpp`, `test_transform.cpp`; M0-AC-16, -17 |
 | Coordinate systems | **PARTIAL** | Frames, notation and composition (spec §8.1–8.2) implemented and covered by the five convention tests. Euler-angle conversions with named conventions (Phase 1 remainder) not implemented |

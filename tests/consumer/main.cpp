@@ -8,6 +8,7 @@
 #include <arnsf/core/handle_table.hpp>
 #include <arnsf/core/log.hpp>
 #include <arnsf/math/euler.hpp>
+#include <arnsf/math/matrix4.hpp>
 #include <arnsf/math/transform.hpp>
 #include <arnsf/math/vector2.hpp>
 #include <arnsf/math/vector4.hpp>
@@ -60,6 +61,14 @@ int main() {
     if (arnsf::math::length(v2) != 5.0 || arnsf::math::length(v4) != 5.0 ||
         !arnsf::math::sameRotation(q, arnsf::math::quaternionFromEuler(order, back), 1e-12)) {
         std::printf("consumer: FAILURE: Vector2, Vector4 or Euler angles\n");
+        ++failures;
+    }
+
+    const auto m4 = arnsf::math::Matrix4d::fromTransform(bodyToWorld);
+    if (!arnsf::math::isAffine(m4) ||
+        !arnsf::math::approxEqual(arnsf::math::transformPoint(m4, arnsf::math::Vector3d::unitX()), p, 1e-12, 0.0) ||
+        arnsf::math::determinant(arnsf::math::Matrix4d::diagonal({2.0, 3.0, 4.0, 5.0})) != 120.0) {
+        std::printf("consumer: FAILURE: Matrix4\n");
         ++failures;
     }
 
