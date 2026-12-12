@@ -2,6 +2,7 @@
 
 **Document version:** 1.0\
 **Status:** Planning\
+**Fidelity target:** physically plausible, game-grade (ADR-037)\
 **Development language:** C++23\
 **Initial primary platform:** Windows\
 **Build system:** CMake
@@ -14,11 +15,13 @@ The goal is to create an open ecosystem of our own for physical modeling, simula
 
 The initial idea was to create a game with extremely realistic car destruction, inspired by BeamNG.drive and The Matrix Awakens.
 
-The concept later expanded: to create our own physics framework, a 3D engine and tools that could potentially be used in the game industry, in engineering and in film.
+The concept later expanded: to create our own physics framework, a 3D engine and tools that could potentially be used in the game industry and in film.
+
+The current fidelity target is physically plausible, stable and fast behaviour for games and visual work, not engineering-grade accuracy (ADR-037). Engineering use is a possible later direction, not a goal of the current stages.
 
 ## Core principles
 
-1. High physical fidelity.
+1. Physically plausible behaviour, sufficient for games.
 
 2. Efficient use of RAM, VRAM and CPU.
 
@@ -38,7 +41,7 @@ The concept later expanded: to create our own physics framework, a 3D engine and
 
 **Priority No. 1.**
 
-A standalone C++23 framework for mathematical, physical and engineering simulation.
+A standalone C++23 framework for mathematical and physical simulation, aimed at physically plausible behaviour for games.
 
 ARNSF must be independent of ARNgine and of other graphics engines.
 
@@ -498,7 +501,7 @@ Potential directions:
 
 - Digital Twins.
 
-For engineering use, verification, validation and comparison of results with real experiments will be mandatory.
+Engineering use is not a goal of the current stages. If it is pursued later, verification, validation and comparison of results with real experiments will be mandatory, and no result may be presented as engineering-grade without them.
 
 ---
 
@@ -552,7 +555,7 @@ Stages may be refined depending on the results of research and testing.
 
 - Do not create all subsystems at once.
 
-- Do not sacrifice physical fidelity for an attractive demonstration.
+- Do not sacrifice plausibility or stability for an attractive demonstration, and never present unverified accuracy as established (ADR-035).
 
 - Do not optimize at random — measure first.
 

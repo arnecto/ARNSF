@@ -180,12 +180,15 @@ smoke and consumer additions. No inversion function exists, not even a stub.
   corrections only): no findings. Hand analysis only, nothing run by the
   reviewer. Reviews are not owner approval.
 
-**Next task:** check CI on the `Matrix4` part 1 commit; then the owner's
-decision on the inversion part. Nothing else is authorized.
+**CI:** run `48962782423` on `4255354` (`Matrix4` part 1, committed and pushed)
+passed all jobs; this supersedes the statements above that it is uncommitted or
+not run in CI.
+
+**Next task:** the owner's decision on the inversion part. Nothing else is authorized.
 
 **Waiting on owner**
-- Whether to reword MASTER_ROADMAP §1, §2 and §8 for the fidelity target; the
-  approval of the `Matrix4` inversion later.
+- Approval of the `Matrix4` inversion. (MASTER_ROADMAP §1, §2, §8 and §10 were
+  reworded for the fidelity target on 2026-12-12 at the owner's request.)
 - Approval of the T2 specification as a whole, or of its parts separately. The
   `ρ̂` disagreement between certificate copies is recorded as a documented limit
   (ADR-037 item 8); the further evidence work is covered by the acceptance
