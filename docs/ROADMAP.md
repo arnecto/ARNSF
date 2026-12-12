@@ -31,91 +31,42 @@ Current handoff note, **replaced** (not appended to) at the end of each task.
 Recorded 2026-12-12; verify against Git before relying on it.
 
 **Repository state**
-- `main` at `e531f48`, equal to `origin/main`. `Matrix4` part 1 is committed
-  (`4255354`).
-- **Uncommitted:**
-  - documentation from the approval task:
-    `docs/TECHNICAL_SPECIFICATION.md`, `docs/DECISIONS.md`, this section;
-  - the inversion implementation:
-    `libs/math/include/arnsf/math/matrix4.hpp`; in `libs/math/tests/`
-    `CMakeLists.txt`, `test_matrix4.cpp`, `config/matrix4_config_probe.cpp` and
-    the new `test_matrix4_inverse.cpp`, `test_matrix4_fusion.cpp`,
-    `matrix4_fusion_case.hpp`; in `tests/` `termination/` (three new tests and
-    `CMakeLists.txt`), `consumer/main.cpp`, `smoke/no_exceptions/main.cpp`;
-    `benchmarks/micro/math_benchmarks.cpp`.
-  - Untracked and unrelated: the generated `experiments/matrix4_evidence/output*`
-    directories.
-- **CI:** runs `48963792384` (`e531f48`) and `48962782423` (`4255354`)
-  succeeded. CI has **not** run on any uncommitted change.
+- `main`, equal to `origin/main` after the commit that records the acceptance.
+  Code: `c1f6885`; specification approval: `22a1d8d`.
+- Untracked and unrelated: the generated `experiments/matrix4_evidence/output*`
+  directories.
+- **CI:** run `48979356799` on `c1f6885` passed all jobs. CI on the later
+  documentation-only commit was not checked.
 
 **Status**
 - ARNSF Stage 2 (Math Core) is **IN PROGRESS** (see Stage 2 below).
-- `Vector2`, `Vector4`, Euler angles and `Matrix4` part 1: approved,
-  implemented, tested, passing CI. Accuracy UNVERIFIED (ADR-035). Not covered by
-  part 1: 32-bit test suites, `relwithdebinfo`, micro-benchmarks, consumer
-  flags that contract or reassociate; `FLT_EVAL_METHOD` rejection is exercised
-  only by a local WSL run.
-- **`Matrix4` inversion** (`tryInverse`, `inverse`, `tryAffineInverse`):
-  **implemented and tested locally, not committed, not accepted.** Approved by
-  the owner on 2026-12-12; the authorization to implement was given in the
-  coordinating chat and relayed to the implementing session.
-- **ADR-037 item 9 is not yet met:** it requires the CI toolchains, and CI has
-  not run. The "not implemented" wording in spec §8.4.4, the Stage 2 table below
-  and [DECISIONS.md](DECISIONS.md) has not been updated.
-
-**Checks run locally (2026-12-12), all passing**
-- WSL: GCC 15.2 debug, release, checked, no-exceptions; Clang 21.1 debug,
-  release (libstdc++ and libc++), asan-ubsan, no-exceptions; consumer with both.
-- Windows: MSVC Debug 30/30, Release 31/31, consumer.
-- Contraction off (`arnsf_math_tests`) and effective
-  (`arnsf_math_contraction_tests`, with a fusion probe). On MSVC the
-  contraction-effective test is registered for optimized configurations only.
-- clang-format 22, clang-tidy (CI file set), `tools/check_sources.py`; the
-  `bench` preset with GCC; mutation checks (the two survivors in
-  `tryAffineInverse` duplicate later checks).
-- Comment-only corrections after the last review were followed by the format and
-  source checks and a WSL Clang, libc++, GCC and asan-ubsan rerun; MSVC was not
-  rerun after them.
-
-**Implementation review.** CRITICAL, `arnsf-reviewer-opus`, model
-`claude-opus-5-5`, two rounds, nothing built or run by the reviewer.
-- Round 1: 0 BLOCKER / 0 MAJOR / 4 MINOR, all fixed (flush-mode test could be
-  optimized away; fusion probe wording; rank-1 case could be vacuous; a NaN row
-  after row 0 was skipped by the norm).
-- Round 2 (final): 0 BLOCKER / 0 MAJOR / 1 MINOR (comment wording), fixed and
-  **not reviewed**; the gate's two rounds are used up.
-- The review is not owner approval.
+- `Vector2`, `Vector4`, Euler angles and `Matrix4` (including `tryInverse`,
+  `inverse`, `tryAffineInverse`) are approved, implemented and pass CI; the
+  inversion was accepted by the owner on 2026-12-12 (ADR-037 item 9).
+- The Stage 2 table and remaining-work list below were updated only for
+  `Matrix4`; other rows (for example Euler angles, numerical accuracy, tests)
+  may be stale and need a status pass.
 
 **Not covered / UNVERIFIED**
-- Inverse and condition-estimate accuracy (ADR-035).
-- The F1 case (an exactly singular matrix accepted) has not been reproduced in
-  compiled code; the residual check is tested by injection. The harness under
-  `experiments/matrix4_evidence/` predates ADR-037
-  ([RESULTS_B_C.md](../experiments/matrix4_evidence/RESULTS_B_C.md)).
-- CI compilers (GCC 14, Clang 19, hosted MSVC).
-- The contraction test asserts that a rank-1 matrix gets a non-zero determinant;
-  fusion is permitted, not required, so another compiler could fail it without a
-  library defect.
-- Fusion is probed in `determinant` only, not in each expression of the inlined
-  inversion.
-- The spec §8.4.7 rank-1 case with a non-zero computed `d` can occur only with
-  contraction effective.
-- **Integration row:** two micro-benchmarks were added; no baseline is recorded
-  (it needs a clean committed tree), and part 1 operations have none.
+- Inverse and condition-estimate accuracy (ADR-035); AArch64.
+- `tryAffineInverse` may accept an exactly singular `A` (documented limit).
+- The F1 case has not been reproduced in compiled code; the residual check is
+  tested by injection.
+- The contraction test expects fusion where it is permitted, not required.
+- No micro-benchmark baseline is recorded (§8.4.7 Integration row).
+- The last comment-only and wording fixes after the two review gates were not
+  re-reviewed.
 
-**Separate investigation (not part of T2; needs its own task).** Hypotheses
-about `Matrix3::tryInverse`, not reproduced in compiled code: a NaN in the
-computed inverse may be accepted; with a subnormal determinant, `s·I` for `s`
-near `2·10⁻¹⁵` was accepted with an inverse wrong by about 6% (Python
-emulation). By an earlier reviewer's hand derivation, neither arises through
-`tryAffineInverse` at the default limit.
+**Separate investigation (needs its own task).** Hypotheses about
+`Matrix3::tryInverse`, not reproduced in compiled code: a NaN in the computed
+inverse may be accepted; with a subnormal determinant, `s·I` for `s` near
+`2·10⁻¹⁵` was accepted with an inverse wrong by about 6% (Python emulation).
 
-**Next task:** commit and push when the owner asks, then CI. Geometry is not
-authorized.
+**Next task:** the owner chooses it. Geometry is not authorized. A new coding
+session, not the long earlier one, should take the next implementation task.
 
 **Waiting on owner**
-- Commit and push (documentation and implementation).
-- After a green CI run: acceptance of the inversion part and the status wording.
+- Choice of the next task.
 
 **Boundaries**
 - Preserve all accepted architectural and mathematical decisions.
@@ -257,7 +208,7 @@ artifacts not required (D4).
 | Vector3 | COMPLETE | `vector3.hpp`, `test_vector3.cpp`; M0-AC-16, -17 |
 | Vector4 | COMPLETE | Spec §8.4.3; tests and CI passed (commit `561301c`) |
 | Matrix3 | COMPLETE | `matrix3.hpp`, `test_matrix3.cpp`; M0-AC-16, -17 |
-| Matrix4 | PARTIAL | Part 1 (without inversion) implemented (spec §8.4.4); the inversion (`tryInverse`, `inverse`, `tryAffineInverse`) is approved (2026-12-12), not implemented |
+| Matrix4 | COMPLETE | Spec §8.4.4, including the inversion; CI passed (commit `c1f6885`, run `48979356799`); accepted 2026-12-12. Accuracy UNVERIFIED (ADR-035) |
 | Quaternion | COMPLETE | `quaternion.hpp`, `test_quaternion.cpp`; M0-AC-16, -17 |
 | Transform | COMPLETE | `transform.hpp`, `test_transform.cpp`; M0-AC-16, -17 |
 | Coordinate systems | **PARTIAL** | Frames, notation and composition (spec §8.1–8.2) implemented and covered by the five convention tests. Euler-angle conversions with named conventions (Phase 1 remainder) not implemented |

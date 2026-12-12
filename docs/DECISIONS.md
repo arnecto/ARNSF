@@ -45,6 +45,7 @@ disposition record is in [Owner disposition record](#owner-disposition-record).
 | 2026-12-11 | ADR-037 proposed (fidelity target and simplified `Matrix4` inversion certificate); two Opus review rounds, revised twice; corrections after Round 2 not reviewed; accepted by the owner; specification not yet rewritten; not implemented |
 | 2026-12-11 | ADR-037 accepted by the owner as revised; ADR-029, ADR-035, ADR-036 unchanged; specification text to be rewritten; not implemented |
 | 2026-12-12 | `Matrix4` inversion part of T2 (spec §8.4.4, §8.4.7) approved by the owner, including the documented `tryAffineInverse` limit for singular `A`; implementation not authorized; not implemented |
+| 2026-12-12 | `Matrix4` inversion implementation authorized and then accepted by the owner (commit `c1f6885`, CI run `48979356799` passed; ADR-037 item 9); accuracy UNVERIFIED |
 
 | ADR | Title | Status |
 |---|---|---|

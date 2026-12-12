@@ -592,7 +592,7 @@ C++26).
 
 #### 8.4.1 Stage 2 additions: status and common rules
 
-> **Status: APPROVED (task T2); the inversion is not yet implemented.** `Vector2`, `Vector4`, the Euler
+> **Status: APPROVED AND IMPLEMENTED (task T2); accuracy UNVERIFIED.** `Vector2`, `Vector4`, the Euler
 > angles and `Matrix4` without inversion were approved by the owner on
 > 2026-12-11 (the first three are implemented and pass CI); the inversion
 > (`tryInverse`, `inverse`, `tryAffineInverse`) was approved on 2026-12-12. ADR-035 decides the scope. The decisions MC-1 … MC-7
@@ -627,6 +627,11 @@ C++26).
 > fixes were **not re-reviewed**. The approval does not authorize implementation,
 > which needs a separate owner authorization. The inversion part is accepted when
 > its tests pass on the CI toolchains with contraction effective and off.
+>
+> **Acceptance, inversion (owner, 2026-12-12).** Implemented in commit
+> `c1f6885`; CI run `48979356799` passed, including the contraction-effective
+> tests (on MSVC in optimized configurations only). The owner accepted the part.
+> Accuracy stays UNVERIFIED; AArch64 is not covered.
 
 | Header | Contents |
 |---|---|
@@ -867,8 +872,8 @@ the [residual certificate analysis](analysis/matrix4/RESIDUAL_CERTIFICATE_DRAFT.
 a historical, non-normative written proof with two independent Opus review
 rounds (2026-12-11, hand derivation only; corrections after Round 2 were not
 re-reviewed). The procedure below is the specification of the inversion part of
-T2; **approved by the owner on 2026-12-12; nothing is implemented and nothing is
-tested as compiled C++**.
+T2; **approved by the owner on 2026-12-12; implemented and accepted on
+2026-12-12 (§8.4.1)**.
 
 *Draft sequence.* The sixteen reference steps with the additions marked **new**;
 `(old n)` is the number in the reference list. Each arithmetic operation rounds
