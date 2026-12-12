@@ -1370,7 +1370,9 @@ OB-1 and OB-2 need an ADR is an open owner question.
 
 ### 8.5 `geometry` module — general-purpose geometry
 
-> **Status: DRAFT, partly approved (2026-11-21, 2026-11-22).** This section
+> **Status: APPROVED FOR IMPLEMENTATION (owner, 2026-12-12); not implemented.**
+> Implementation still needs a separate authorization. The open items of
+> §8.5.9 are not decided by this approval. This section
 > specifies the stage 2 (Math Core) part of the `geometry` module. Design
 > choices are marked **[G-n]** and collected in §8.5.9: G-1 … G-5 (ADR-026),
 > G-6 (ADR-028), G-7 (ADR-029), G-8 (ADR-033), G-9 (ADR-030, ADR-031),
@@ -1477,7 +1479,8 @@ approved decisions G-2 (ADR-026) and G-13 (ADR-027).
   `math::Vector3<T>`; their role is given by the parameter name and contract,
   exactly as `Transform::apply` (points) and `Transform::rotate` (directions) do
   today. A *direction* is a unit `Vector3` (`|‖d‖² − 1| ≤ √ε`, the `isUnit`
-  rule of §8.4 applied to vectors). There are no separate `Point3` or
+  rule of §8.4 applied to vectors, implemented as a `geometry`-internal
+  helper; the `math` API is unchanged). There are no separate `Point3` or
   `Direction3` wrapper types.
 - **Value semantics.** All primitives are trivially copyable, standard-layout
   value types without allocation, virtual functions or handles (ADR-008 applies
@@ -1540,7 +1543,7 @@ with `isValid(primitive)` (wide contract, `noexcept`).
 | `Line<T>` | private; accessors `origin()`, `direction()` | Infinite line `{origin + t·direction : t ∈ ℝ}` | Finite; `direction` unit — **guaranteed by construction [G-2]** | — | See "Line and Ray construction" below |
 | `Ray<T>` | private; accessors `origin()`, `direction()` | Half-line `{origin + t·direction : t ≥ 0}`; the origin belongs to the ray | Finite; `direction` unit — **guaranteed by construction [G-2]** | — | As `Line` |
 | `Segment<T>` | `start`, `end` | Closed segment `{start + t·(end − start) : t ∈ [0, 1]}`; both endpoints belong to it | Finite | `start == end` (a point) | — |
-| `Plane<T>` | private; accessors `normal()`, `distance()`; plus a private derived factor `k̂ = 1/‖normal‖` computed from the stored normal by every factory (no accessor, no normalization) **[G-7, ADR-029]** | Hessian normal form `{x : dot(normal, x) = distance}`; `distance` is the signed distance of the plane from the frame origin along `normal`. Positive side: the half-space `normal` points into | Finite unit `normal` (`isUnit` rule); finite `distance` — **guaranteed by construction [G-13]** | — | See "Plane, Sphere, Box and Capsule construction" below |
+| `Plane<T>` | private; accessors `normal()`, `distance()`; plus a private derived factor `k̂ = 1/‖normal‖` computed from the stored normal by every factory (no accessor, no normalization) **[G-7, ADR-029]** | Hessian normal form `{x : dot(normal, x) = distance}`; `distance` is the stored offset of that equation. The signed distance of the plane from the frame origin along `normal` is `distance/‖normal‖`, which equals `distance` only for an exactly unit normal. Positive side: the half-space `normal` points into | Finite unit `normal` (`isUnit` rule); finite `distance` — **guaranteed by construction [G-13]** | — | See "Plane, Sphere, Box and Capsule construction" below |
 | `Triangle<T>` | `a`, `b`, `c` | Closed triangle (interior and edges) with vertices in this order. Its normal is `normalize((b − a) × (c − a))`: the vertices are counter-clockwise when viewed from the side the normal points to (right-hand rule, §8.1) | Finite | Collinear or coincident vertices (zero area) — see §8.5.6 | — |
 | `Sphere<T>` | private; accessors `center()`, `radius()` | Closed solid ball `{x : ‖x − center‖ ≤ radius}` | Finite `center`; finite `radius ≥ 0` — **guaranteed by construction [G-13]** | `radius == 0` (a point) **[G-5, approved]** | See below |
 | `Box<T>` | private; accessors `pose()`, `halfExtents()` | Closed solid **oriented** box (OBB) **[G-3, approved]**. `pose` (`math::Transform<T>`, box-to-reference frame `T_RB`, §8.2) places the box center at `pose.translation` with edges along the rotated axes; in the box frame the box is `{q : abs(q_i) ≤ halfExtents_i}` | Valid `pose`: finite translation and a finite unit rotation quaternion (`isUnit` rule); every `halfExtents_i` finite and `≥ 0` — **guaranteed by construction [G-13]** | One, two or three zero extents (a rectangle, segment or point) **[G-5, approved]** | See below |
@@ -1561,6 +1564,13 @@ result alternatives already defined by G-6 and G-7 (§8.5.5.4); G-8 adds no
 alternative, no three-way (inside/on/outside) classification and no tolerance.
 How computed values are compared with zero is specified by G-7 (§8.5.6) and is
 not changed by G-8.
+
+**The set denoted by a `Box`.** The stored quaternion satisfies `isUnit` but
+need not be exactly unit. The box is the set
+`{translation + R(q̄)·x : |x_i| ≤ halfExtents_i}`, where `R(q̄)` is the rotation
+of the normalized quaternion `q̄ = q/‖q‖`. Every box query computes
+`q̂ = math::normalize(pose.rotation)` and rotates with `q̂` and its conjugate;
+the stored quaternion is not changed.
 
 **Line and Ray construction [G-2, approved].** Construction never normalizes
 silently; normalization is visible in the factory name and reported through
@@ -1590,19 +1600,24 @@ and on any violated invariant; none normalizes silently:
 | `Plane<T>::tryFromPointNormal(point, normal)` | Validates that `normal` is already unit length (`isUnit` rule) — it does **not** normalize; `distance = dot(normal, point)` must be finite |
 | `Plane<T>::tryNormalizingFromPointNormal(point, normal [, minLength])` | Explicitly normalizes `normal` (scaled `tryNormalize` computation; optional absolute `minLength`); `nullopt` if it is zero or non-finite |
 | `Plane<T>::tryFromNormalDistance(normal, distance)` | Validates a unit `normal` (no normalization) and a finite `distance` |
-| `Plane<T>::tryFromPoints(a, b, c)` | Normal derived by the right-hand rule `(b − a) × (c − a)` and normalized as part of that definition (`tryNormal`); `nullopt` ⇔ the points are degenerate by the DEG procedure or the distance is not finite (§8.5.6.6, **[G-7, ADR-029]**; degeneracy tolerance default 0) |
+| `Plane<T>::tryFromPoints(a, b, c [, degeneracy])` | Normal derived by the right-hand rule `(b − a) × (c − a)` and normalized as part of that definition (`tryNormal`); `nullopt` ⇔ the points are degenerate by the DEG procedure or the distance is not finite (§8.5.6.6, **[G-7, ADR-029]**; degeneracy tolerance default 0) |
 | `Sphere<T>::tryFromCenterRadius(center, radius)` | Finite `center`, finite `radius ≥ 0` |
 | `Box<T>::tryFromPoseHalfExtents(pose, halfExtents)` | Finite `pose.translation`; finite unit `pose.rotation` (`isUnit` rule, validated, not normalized); every half-extent finite and `≥ 0` |
 | `Capsule<T>::tryFromSegmentRadius(segment, radius)` | Finite `segment` endpoints; finite `radius ≥ 0` |
 | Default constructors | `Plane`: normal `+Z`, distance 0 (the plane `z = 0`). `Sphere`: center at the origin, radius 0. `Box`: identity pose, zero half-extents. `Capsule`: zero-length segment at the origin, radius 0. All are valid states (the zero-size defaults are valid degenerate forms under G-5) |
 
-No other normalizing factory is defined; a quaternion for `Box` is never
-renormalized implicitly. Like `Line` and `Ray`, these types have private
+"Non-finite input" above means the geometric inputs. A `degeneracy` tolerance
+follows §8.5.6.0 (finite and not negative, an asserted precondition, so a
+factory that takes one is not `noexcept`); its range is that of P1
+(§8.5.6.2), `[0, 1]`. A `minLength` argument follows
+`math::tryNormalize(v, minLength)`: it is not validated.
+
+No other normalizing factory is defined; the quaternion stored by a `Box` is
+never renormalized implicitly. Like `Line` and `Ray`, these types have private
 members, read-only accessors and no setters, remain trivially copyable and
 standard-layout, and compare members exactly with `operator==`. Operations that
 produce new instances (for example `transformed`, §8.5.5.6) preserve the
-invariants: rigid transformation keeps unit vectors and quaternions unit up to
-rounding, which stays within the `isUnit` tolerance.
+invariants; §8.5.5.6 states how.
 
 **Degenerate dimensions: operation-specific behaviour [G-5, approved].** Zero
 radius and zero half-extents are valid; every stage 2 operation is specified
@@ -1687,17 +1702,24 @@ Not implemented yet.
 
 | Operation | Output | Behaviour and edge cases |
 |---|---|---|
-| `closestPoint(Line, p)` | `{point, t}` | Orthogonal projection; `t = dot(p − origin, direction)` (unit direction) |
-| `closestPoint(Ray, p)` | `{point, t}` | As `Line`, with `t` clamped to `t ≥ 0` |
-| `closestPoint(Segment, p)` | `{point, t}` | Projection clamped to `[0, 1]`. Degenerate segment: `t = 0`, point = `start`. No division by a near-zero length: the clamped formula is used, so near-degenerate segments give a finite result |
+| `closestPoint(Line, p)` | `PointOnLine<T>{point, t}` | Orthogonal projection; `t = dot(p − origin, direction)` (unit direction) |
+| `closestPoint(Ray, p)` | `PointOnLine<T>` | As `Line`, with `t` clamped to `t ≥ 0` |
+| `closestPoint(Segment, p)` | `PointOnLine<T>` | Projection clamped to `[0, 1]`. Degenerate segment: `t = 0`, point = `start`. No division by a near-zero length: the clamped formula is used, so near-degenerate segments give a finite result |
 | `closestPoint(Plane, p)` | point | The Euclidean projection `p − h_E(p)·normal/‖normal‖`, computed in scaled units and returned in world units (§8.5.6.5); it does not assume an exactly unit normal |
-| `closestPoint(Triangle, p)` | `{point, barycentric}` | Region-based method (vertex, edge, face regions; no plane normal needed), so degenerate and nearly degenerate triangles return the closest point of their edges/vertices (tie order ab, bc, ca). Barycentric coordinates `(u, v, w)` with `u + v + w = 1` locate the result. Numerical accuracy and representable range: **UNVERIFIED** (§8.5.6.12); no accuracy guarantee is given |
+| `closestPoint(Triangle, p)` | `TriangleClosestPoint<T>{point, barycentric}` | Region-based method (vertex, edge, face regions; no plane normal needed), so degenerate and nearly degenerate triangles return the closest point of their edges/vertices (tie order ab, bc, ca). Barycentric coordinates `(u, v, w)` with `u + v + w = 1` locate the result. Numerical accuracy and representable range: **UNVERIFIED** (§8.5.6.12); no accuracy guarantee is given |
 | `closestPoint(Sphere, p)` | point | Closest point of the **solid**: `p` itself if inside; otherwise on the surface toward `p` |
-| `closestPoint(Box, p)` | point | `p` transformed into the box frame, each coordinate clamped to `±halfExtents_i`, transformed back. Inside points map to themselves |
+| `closestPoint(Box, p)` | point | `p` transformed into the box frame (`rotate(conjugate(q̂), p − translation)`, §8.5.4). If every local coordinate is within `±halfExtents_i`, `p` itself is returned, unchanged; otherwise each coordinate is clamped and the point is transformed back with `q̂`. `contains` and `signedDistance` use the same local coordinates |
 | `closestPoint(Capsule, p)` | point | Closest point of the solid: from the segment's closest point, move toward `p` by `radius` if `p` is outside |
 
 Sphere/box/capsule `closestPoint` refers to the solid; a surface-only variant is
 not part of stage 2 **[G-12, approved; ADR-035]**.
+
+**Accuracy and range of the point queries: UNVERIFIED.** This covers
+`closestPoint`, `distance`, `signedDistance` and `contains` for `Line`, `Ray`,
+`Segment`, `Sphere`, `Box` and `Capsule`. "Exact" in these tables describes the
+mathematical contract, not the floating-point result. No bound and no
+representable input range is stated; intermediate overflow or underflow can
+make a result non-finite or wrong, never undefined behaviour.
 
 ##### 8.5.5.2 Distances
 
@@ -1877,19 +1899,49 @@ queries; ROADMAP owner decision D3) and are not part of stage 2.
 
 | Operation | Output | Behaviour |
 |---|---|---|
-| `isValid(Triangle)` | `bool` (wide contract) | All coordinates finite; zero-area triangles are valid |
+| `isValid(Triangle)` | `bool` (wide contract) | All coordinates finite; zero-area triangles are valid. `isValid` exists for every primitive; for the types that are valid by construction it returns `true` |
 | `isDegenerate(Triangle, degeneracy = 0)` | `bool` | DEG procedure (§8.5.6.6); precondition `isValid` |
 | `tryNormal(Triangle, degeneracy = 0)` | `std::optional<Vector3<T>>` | `nullopt` ⇔ degenerate (PROVEN, §8.5.6.6); otherwise the unit normal (right-hand rule) with the error bound of Lemma U |
-| `tryBarycentric(Triangle, p, degeneracy = 0)` | `std::optional<{u, v, w}>` | Barycentric coordinates of the projection of `p` onto the triangle plane (§8.5.6.6, Lemma B); `nullopt` ⇔ degenerate under the CONDITIONAL range of §8.5.6.6, otherwise `nullopt` may also mean "not representable" |
+| `tryBarycentric(Triangle, p, degeneracy = 0)` | `std::optional<Barycentric<T>>`, `Barycentric<T>{u, v, w}` = weights of `a`, `b`, `c` (in §8.5.6.6: `u = λ̂₂`, `v = λ̂₃`, `w = λ̂₁`) | Barycentric coordinates of the projection of `p` onto the triangle plane (§8.5.6.6, Lemma B); `nullopt` ⇔ degenerate under the CONDITIONAL range of §8.5.6.6, otherwise `nullopt` may also mean "not representable" |
 | `flipped(Plane)` / `flipped(Triangle)` | same type | Opposite orientation (`-normal, -distance`; vertex order `a, c, b`) |
 
 ##### 8.5.5.6 Rigid transformation
 
 `transformed(const math::Transform<T>& T_AB, const Primitive& inB) →
-Primitive` (in frame A) for every primitive type: points via `apply`,
-directions and normals via `rotate`, plane `distance` recomputed, box `pose`
-composed (`T_AB * pose`), radii and extents unchanged. Rigid transforms
-preserve every invariant; no scaling is supported (§8.1).
+Primitive` (in frame A) for every primitive type. No scaling is supported
+(§8.1); radii and half-extents are unchanged.
+
+The `isUnit` rule accepts quaternions and directions that are not exactly unit,
+and `math::rotate` with such a quaternion is not a rotation: the errors can add
+up beyond the tolerance. `transformed` therefore renormalizes explicitly, as
+part of its contract:
+
+- `q̂ = math::normalize(T_AB.rotation)` is used for every rotation.
+- Points (including `Segment` and `Triangle` vertices, `Line` and `Ray` origins,
+  centers and capsule endpoints) become `rotate(q̂, p) + T_AB.translation`.
+- A `Line` or `Ray` direction is rotated with `q̂` and normalized again by the
+  `tryNormalizing` factory that builds the result (once).
+- A `Plane` normal is rotated with `q̂` and normalized again with
+  `math::tryNormalize`, giving `n′`.
+- A `Plane` offset becomes
+  `distance/‖normal‖ + dot(n′, T_AB.translation)`.
+- A `Box` rotation becomes `normalize(q̂ * pose.rotation)`; its center is
+  transformed as a point.
+- A validated result is built through its public factory
+  (`Line`/`Ray` `tryNormalizing`, `tryFromNormalDistance`,
+  `tryFromCenterRadius`, `tryFromPoseHalfExtents`, `tryFromSegmentRadius`), so
+  a `Plane` recomputes `k̂` as every factory does. Under the precondition the
+  factory succeeds. It can fail only when a precondition is violated; then
+  `transformed` returns the default-constructed value of the type, never
+  dereferences an empty `std::optional` and never throws (ADR-011).
+
+Preconditions, checked by `ARNSF_ASSERT`: `T_AB` has a finite translation and a
+rotation that satisfies `isUnit`; the primitive is valid; every coordinate of
+its points, every component of `T_AB.translation` and a plane offset are
+≤ `B_T` in magnitude (§8.5.6.3), which keeps every intermediate far from
+overflow. A result may exceed `B_T`. Because of the renormalization, the
+identity transform need not return a bitwise equal primitive. Numerical
+accuracy: UNVERIFIED.
 
 ##### 8.5.5.7 Explicitly not in stage 2
 
@@ -1926,7 +1978,7 @@ approved; ADR-035]**, swept or continuous queries, spatial partitioning.
 | Topic | Rule |
 |---|---|
 | Invalid input | `Line`, `Ray`, `Plane`, `Sphere`, `Box` and `Capsule` cannot hold invalid values (G-2, G-13): invalid input is rejected by their factories with `nullopt`. For `Segment`, `Triangle` and plain arguments (points, tolerances), violating the stated preconditions (non-finite values, negative tolerances where not allowed) is a precondition violation: asserted (§8.5.3); with assertions disabled the result is unspecified (may be NaN or meaningless) but never undefined behaviour. `isValid` lets callers check aggregates first |
-| Non-finite values | Never valid input. `try` factories return `nullopt` for non-finite input, like `tryNormalize` |
+| Non-finite values | Never valid input. `try` factories return `nullopt` for non-finite geometric input, like `tryNormalize` (tolerance and `minLength` arguments: §8.5.4) |
 | Near-zero vectors and directions | Directions are only created through `tryNormalize`-based factories (§8.4: `nullopt` only for zero or non-finite input; optional caller `minLength`). Operations never normalize internally where a clamped or unnormalized formula exists (segments, triangles) |
 | Degenerate segment | Exact `start == end` handled as a point; near-degenerate segments are handled by clamping without dividing by a near-zero length |
 | Boundary inclusion | Closed sets: endpoints, edges, surfaces included **[G-8, approved; ADR-033]** (§8.5.4). The procedures of §8.5.6.8 use this closed-set convention (a zero computed value counts as inside); their branch conditions, certificates, uncertainty bands and guarantees are those of G-7 and are not changed by G-8 |
@@ -2811,12 +2863,19 @@ the tolerance-justification rule of §8.4:
 
 - Reference values for hand-computable cases (axis-aligned, right angles,
   unit primitives).
-- Property tests with the deterministic RNG: symmetry where it holds
-  (`distance(s1, s2) == distance(s2, s1)`), **rigid-motion invariance**
+- Property tests with the deterministic RNG: argument symmetry
+  (`distance(s1, s2)` against `distance(s2, s1)`), **rigid-motion invariance**
   (transforming all inputs by the same `Transform` transforms results and
   preserves distances), closest-point optimality (no sampled point of the
   primitive is closer), consistency between `distance`, `signedDistance`,
-  `closestPoint` and `contains`.
+  `closestPoint` and `contains`. These are mathematical properties; no
+  guarantee of §8.5.6 covers them bitwise or for every input. A test asserts
+  one only where the expected result follows exactly (exact inputs, or
+  configurations proven outside every band) or where a tolerance is justified
+  as §8.4 requires; "follows exactly" includes a result fixed by the specified
+  operation sequence. Otherwise the test records the observation and asserts
+  nothing. Each property listed above has at least one set of inputs for which
+  the test asserts it.
 - Degenerate and boundary coverage: zero-length segments, collinear triangle
   vertices, zero radii and extents, points exactly on boundaries, parallel and
   nearly parallel configurations around the certificate and band boundaries
@@ -2854,7 +2913,7 @@ Plane, scaling and construction:
 | SD-2 [R4 #9; R5 K4] | Same plane, p = (1000, 5, 5) | `closestPoint` within 7ε·(‖p‖ + 999) of (1, 5, 5) (the uncorrected formula is 0.244 off the plane) | `closestPoint` bound |
 | CR-1 [R4 #10] | Criteria A and P with non-unit normals, both sides of each threshold: σ = τa(1 − 16u) and abs(h_E) = τd(1 − 16u) inside; soundness bound plus margin outside | "parallel"/"in plane" inside; the opposite outside | G1, G2, soundness of A and P |
 | K1 [R5] | Planes from every factory, including the default | k̂ == f(stored n) bit for bit; default k̂ == 1 | k̂ initialization |
-| K2 [R5] | `tryFromPointNormal(n, p)` versus `tryFromNormalDistance(n, fl(n·p))` | identical k̂; `operator==` true. **Assumes uniform contraction** (§8.5.6.11, row 5 of the guarantee matrix: CONDITIONAL); valid in ARNSF's own test builds, where k̂ is computed by the one compiled function under ARNSF's flags (§8.5.2) | determinism under FA |
+| K2 [R5] | `tryFromPointNormal(p, n)` versus `tryFromNormalDistance(n, fl(n·p))` | identical k̂; `operator==` true. **Assumes uniform contraction** (§8.5.6.11, row 5 of the guarantee matrix: CONDITIONAL); valid in ARNSF's own test builds, where k̂ is computed by the one compiled function under ARNSF's flags (§8.5.2) | determinism under FA |
 | K3 [R5] | Copy, assign and move a Plane | equal to the original; `signedDistance` bit-identical | invariant preserved |
 | PF-1 [R4 #12] | Planes with the same (n, dist) built by different factories | bitwise-identical k̂, so `operator==` holds. **Assumes uniform contraction** (§8.5.6.11, row 5 of the guarantee matrix: CONDITIONAL); valid in ARNSF's own test builds, where k̂ is computed by the one compiled function under ARNSF's flags (§8.5.2) | k̂ determinism across factories |
 | S-zero [R6] | Segments, planes and triangle origins with o = a, d₁ = d₂ = 0, or start = end | the zero-branch results of the S5 table; `ilogb(0)` never called | S1 |
@@ -2978,7 +3037,7 @@ stages:
   EPA/SAT penetration, ray/shape casts and overlap queries; collision-specific
   use of `Sphere`, `Box`, `Capsule` through the stage 2 types.
 
-#### 8.5.9 Open design decisions (owner approval required)
+#### 8.5.9 Design decisions and open items
 
 | Id | Question | Status | Decision / proposal | Alternatives |
 |---|---|---|---|---|
@@ -2995,6 +3054,18 @@ stages:
 | G-11 | API shape | **APPROVED** (owner, 2026-11-22; [ADR-032](DECISIONS.md#adr-032--geometry-public-api-shape-g-11)) — not implemented | §8.5.5: free function templates for every operation; static member factories and member accessors; canonical argument order without reversed overloads; tolerances last (separate `IntersectionTolerances<T>` overloads for intersections); `try…` for every `std::optional` return (`barycentric` renamed `tryBarycentric`), `is…` for predicates; `transformed`, `flipped` kept; read-only internal access to private state through `detail::PlaneAccess` | Member functions on primitives; a mixed member/free style; reversed-order overloads; a public or `detail/` header accessor for `k̂` |
 | G-12 | Surface variants and measures | **APPROVED** (owner, 2026-11-24; [ADR-035](DECISIONS.md#adr-035--stage-2-scope-closure)) | Not in stage 2: closest-point and distance operations stay solid-only; surface-only variants are outside stage 2; volume and area are deferred to stage 3 with the mass properties; no stage 2 work added | Add surface closest points and volume/area as general geometry in stage 2 |
 | G-13 | Construction form of `Plane`, `Sphere`, `Box`, `Capsule` (raised while applying G-2) | **APPROVED with refinement** (owner, 2026-11-21; ADR-027) | Validated construction: private members, read-only accessors, no setters, `std::optional` factories, valid default states; `Segment` and `Triangle` stay aggregates. No factory normalizes silently: `Plane::tryFromPointNormal` validates a unit normal, normalization only through `tryNormalizingFromPointNormal`; unit length checked with the `isUnit` rule (§8.5.4) | Aggregates with invariants as preconditions plus `isValid` |
+
+**Open items (review of 2026-12-12).** Each is settled before the part of the
+implementation that needs it; none is decided yet.
+
+| Item | Needed before |
+|---|---|
+| `closestPoint(Triangle)`: procedure for degenerate and nearly degenerate triangles (the textbook region method can divide 0 by 0), meaning of the tie order, whether the barycentric sum is exact, and whether G-7 governs it (compiled, explicitly instantiated) | Triangle queries |
+| `intersect(Plane, Plane)`: operation order and scaling of the line origin `p₀` | Plane–Plane intersection |
+| Segment–Triangle, zero-length segment: whether the `f̂ᵢ` of `tryBarycentric` stay finite for a tiny triangle and a far point inside `B_T` | Ray/segment–triangle |
+| Line–Triangle intersection: listed in the roadmap scope (D3), not defined here | Stage 2 sign-off |
+| FP2: which tests of this section form the "G-7 property tests" run with contraction enabled | First needed when the contraction test build is set up (scaling and Plane) |
+| G-10 tests named but not defined (SS-1 … SS-12, SS-16, SS-17, NP-1(b), NP-2(c), NP-4), and whether test D1 exists in Stage 2 although `tryClosestPoints(Line, Line)` is deferred (LR-3, NP-4) | Segment pairs |
 
 ### 8.6 `dynamics` module (rigid bodies, Phase 2+)
 

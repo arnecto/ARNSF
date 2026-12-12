@@ -31,36 +31,35 @@ Current handoff note, **replaced** (not appended to) at the end of each task.
 Recorded 2026-12-12; verify against Git before relying on it.
 
 **Repository state**
-- `main`: benchmarks `1da67e4`; the baseline files are in the latest commit that
+- `main`: the §8.5 corrections and approval are in the latest commit that
   touches this file (check Git for its hash and whether it is pushed).
 - Untracked and unrelated: the generated `experiments/matrix4_evidence/output*`
   directories.
-- **CI:** run `48994882900` on `c8f2891` passed all jobs, including the x87
-  check. CI on the later documentation-only commits was not checked; `1da67e4`
-  has not run in CI.
+- **CI:** run `48999458620` on `1bee015` passed all jobs. The result for the later
+  documentation commit is not recorded here.
 
 **Status**
-- ARNSF Stage 2 (Math Core) is **IN PROGRESS** (see Stage 2 below).
-- `Vector2`, `Vector4`, Euler angles and `Matrix4` (including `tryInverse`,
-  `inverse`, `tryAffineInverse`) and the `Matrix3` inversion fix (`a0a86fb`)
-  are implemented and pass CI.
+- ARNSF Stage 2 (Math Core) is **IN PROGRESS** (see Stage 2 below). Of its
+  remaining work, the micro-benchmark baselines of the math types are recorded;
+  general-purpose geometry and the final sign-off are left.
+- Geometry is **not implemented**. Spec §8.5 is **approved for implementation**
+  (owner, 2026-12-12). Only part 0 below is authorized (2026-12-12).
 
-**Micro-benchmarks of the new Stage 2 types (2026-12-12)**
-- `1da67e4` adds 11 benchmarks in `double` for `Vector2` and `Vector4` (dot,
-  `tryNormalize`), `Matrix4` (multiply, matrix-vector, determinant,
-  `transformPoint`, `fromTransform`) and both Euler conversions.
-- Baseline recorded from that commit:
-  [notes](../benchmarks/results/2026-12-12_stage2_msvc-19.51_win-x64.md) (22
-  benchmarks, 5 repetitions, two runs). The machine was **not idle** and some
-  rows differ widely between the two runs; no targets.
-- Checks for `1da67e4` (MSVC 19.51, Windows): `bench` preset build;
-  `ctest --preset bench -R benchmarks` (2 of 2); clang-format 22; clang-tidy 22
-  on the CI file set; `check_sources.py`. `benchmarks/` is outside the CI
-  clang-tidy set; run on the benchmark file it reports findings in both old and
-  new lines. Both result JSON files pass `check_benchmark_json.py`.
-- Review of the benchmark code: one round, no findings. The
-  `arnsf-reviewer-sonnet` definition ran on Opus 5.5 because the model-router
-  hook blocked the Sonnet run. The result files and notes were not reviewed.
+**§8.5 review and approval (2026-12-12)**
+- Consistency review: 0 blocker, 4 major, 10 minor. Corrected: the
+  `transformed` contract, the `Box` set and its point queries, the UNVERIFIED
+  status of the simple point queries, the property-test assertion rule and
+  status wording. Left open, bound to a part: see the table in §8.5.9.
+- Critical review of the corrections (Opus 5.5): round 1 found 0 blocker, 1
+  major, 3 minor, all corrected; round 2, the last one, found nothing.
+
+**Implementation split (only part 0 authorized)**
+0 module skeleton; 1 primitive types and `transformed`; 2 point queries of line,
+ray, segment, sphere, box, capsule; 3 scaling procedure, `Plane` (with the
+degeneracy test and `tryNormal` that its factory needs, and `transformed` of a
+`Plane`) and the contraction test build; 4 triangle operations; 5 intersections
+with planes; 6 ray and segment against triangle; 7 segment pairs; 8 test
+comparison, benchmarks, sign-off.
 
 **Open limitations (no decision recorded)**
 - Exact or computed condition number: with contraction, a `float` matrix with
@@ -75,14 +74,13 @@ Recorded 2026-12-12; verify against Git before relying on it.
 - `tryAffineInverse` may accept an exactly singular `A` (documented limit).
 - The `Matrix4` F1 case has not been reproduced in compiled code; the residual
   check is tested by injection.
-- The contraction test expects fusion where it is permitted, not required.
-- The baseline covers one machine, one compiler and `double` only.
+- The micro-benchmark baseline covers one machine that was not idle, one
+  compiler and `double` only; the owner kept it.
 
-**Next task:** the owner chooses it. Geometry is not authorized.
+**Next task:** geometry part 0 (module skeleton).
 
 **Waiting on owner**
-- Nothing on the baseline: on 2026-12-12 the owner kept it as it is, although
-  the machine was not idle.
+- Whether Line–Triangle intersection (roadmap D3) is in stage 2.
 - Whether the §8.4 `Matrix3` rule should promise anything about the exact
   condition number.
 

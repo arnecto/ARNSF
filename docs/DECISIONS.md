@@ -46,6 +46,7 @@ disposition record is in [Owner disposition record](#owner-disposition-record).
 | 2026-12-11 | ADR-037 accepted by the owner as revised; ADR-029, ADR-035, ADR-036 unchanged; specification text to be rewritten; not implemented |
 | 2026-12-12 | `Matrix4` inversion part of T2 (spec §8.4.4, §8.4.7) approved by the owner, including the documented `tryAffineInverse` limit for singular `A`; implementation not authorized; not implemented |
 | 2026-12-12 | `Matrix4` inversion implementation authorized and then accepted by the owner (commit `c1f6885`, CI run `48979356799` passed; ADR-037 item 9); accuracy UNVERIFIED |
+| 2026-12-12 | Specification §8.5 (`geometry`, stage 2) approved by the owner for implementation after review, including the `transformed` precondition and silent default-value fallback; the open items of §8.5.9 stay open; implementation not authorized; not implemented |
 
 | ADR | Title | Status |
 |---|---|---|
