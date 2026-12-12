@@ -11,6 +11,7 @@
 #include <arnsf/core/assert.hpp>
 #include <arnsf/geometry/detail/rigid.hpp>
 #include <arnsf/geometry/detail/scalar.hpp>
+#include <arnsf/geometry/point_on_line.hpp>
 #include <arnsf/math/quaternion.hpp>
 #include <arnsf/math/transform.hpp>
 #include <arnsf/math/vector3.hpp>
@@ -57,6 +58,53 @@ template <class T>
     const math::Quaternion<T> qHat = math::normalize(t_ab.rotation);
     return {detail::transformedPoint(qHat, t_ab.translation, inB.start),
             detail::transformedPoint(qHat, t_ab.translation, inB.end)};
+}
+
+namespace detail {
+/// `closestPoint(Segment, p)` without the precondition checks, also used by `Capsule`.
+template <class T>
+[[nodiscard]] PointOnLine<T> closestPointOfSegment(const Segment<T>& segment, const math::Vector3<T>& p) noexcept {
+    // A zero-length segment is its start; handled apart so that an overflowing p − start cannot
+    // turn the projection into NaN.
+    if (segment.start == segment.end) {
+        return {segment.start, T{0}};
+    }
+    const math::Vector3<T> axis = segment.end - segment.start;
+    const T projection = math::dot(p - segment.start, axis);
+    if (projection <= T{0}) {
+        return {segment.start, T{0}};
+    }
+    const T axisSquared = math::lengthSquared(axis);
+    if (projection >= axisSquared) {
+        return {segment.end, T{1}};
+    }
+    // Without overflow, 0 < projection < axisSquared here, so a near-degenerate segment divides
+    // by a positive number and t stays in [0, 1].
+    const T t = projection / axisSquared;
+    return {segment.start + axis * t, t};
+}
+}  // namespace detail
+
+/// The closest point of the closed segment to `p`: the projection clamped to `t ∈ [0, 1]`
+/// (§8.5.5.1). At `t = 0` and `t = 1` the point is `start` and `end` exactly; a zero-length
+/// segment gives `t = 0` and `start`. Near-degenerate segments are handled by clamping, without
+/// a length threshold. Numerical accuracy and representable range: UNVERIFIED; intermediate
+/// overflow or underflow can make the result non-finite or wrong.
+///
+/// Preconditions (expensive asserts): `isValid(segment)`; `p` is finite. With assertions
+/// disabled, the result of a violation is unspecified.
+template <class T>
+[[nodiscard]] PointOnLine<T> closestPoint(const Segment<T>& segment, const math::Vector3<T>& p) {
+    ARNSF_ASSERT_EXPENSIVE(isValid(segment));
+    ARNSF_ASSERT_EXPENSIVE(math::isFinite(p));
+    return detail::closestPointOfSegment(segment, p);
+}
+
+/// `‖p − closestPoint(segment, p).point‖` (§8.5.5.2). Accuracy and range UNVERIFIED;
+/// preconditions as `closestPoint`.
+template <class T>
+[[nodiscard]] T distance(const Segment<T>& segment, const math::Vector3<T>& p) {
+    return math::length(p - closestPoint(segment, p).point);
 }
 
 }  // namespace arnsf::geometry

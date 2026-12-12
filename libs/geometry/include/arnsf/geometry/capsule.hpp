@@ -9,6 +9,7 @@
 /// zero-length segment (a sphere), `radius == 0` (the segment) and both (a point) are valid.
 
 #include <arnsf/core/assert.hpp>
+#include <arnsf/geometry/detail/ball.hpp>
 #include <arnsf/geometry/detail/rigid.hpp>
 #include <arnsf/geometry/detail/scalar.hpp>
 #include <arnsf/geometry/segment.hpp>
@@ -17,6 +18,7 @@
 #include <arnsf/math/transform.hpp>
 #include <arnsf/math/vector3.hpp>
 
+#include <algorithm>
 #include <optional>
 #include <type_traits>
 
@@ -80,6 +82,50 @@ template <class T>
                              detail::transformedPoint(qHat, t_ab.translation, inB.segment().end)};
     const std::optional<Capsule<T>> result = Capsule<T>::tryFromSegmentRadius(segment, inB.radius());
     return result ? *result : Capsule<T>{};
+}
+
+// Point queries (§8.5.5.1–§8.5.5.3). They refer to the closed solid, as the ball of
+// radius `radius` around the closest point of the central segment. Numerical accuracy and
+// representable range: UNVERIFIED; "true if and only if" describes the mathematical contract,
+// which the floating-point result may miss near the surface, for degenerate shapes and for
+// extreme magnitudes; intermediate overflow or underflow can make a result non-finite or wrong.
+//
+// Preconditions (expensive asserts): `p` and `tolerance` are finite. With assertions disabled,
+// the result of a violation is unspecified.
+
+/// `p` itself if it is inside; otherwise the point of the surface towards `p`.
+template <class T>
+[[nodiscard]] math::Vector3<T> closestPoint(const Capsule<T>& capsule, const math::Vector3<T>& p) {
+    ARNSF_ASSERT_EXPENSIVE(math::isFinite(p));
+    return detail::closestPointOfBall(detail::closestPointOfSegment(capsule.segment(), p).point, capsule.radius(), p);
+}
+
+/// Negative inside, zero on the surface, positive outside.
+template <class T>
+[[nodiscard]] T signedDistance(const Capsule<T>& capsule, const math::Vector3<T>& p) {
+    ARNSF_ASSERT_EXPENSIVE(math::isFinite(p));
+    return detail::signedDistanceToBall(detail::closestPointOfSegment(capsule.segment(), p).point, capsule.radius(), p);
+}
+
+/// Distance to the solid: `max(signedDistance(capsule, p), 0)`.
+template <class T>
+[[nodiscard]] T distance(const Capsule<T>& capsule, const math::Vector3<T>& p) {
+    return std::max(signedDistance(capsule, p), T{0});
+}
+
+/// Whether `p` belongs to the closed solid, evaluated with zero tolerance on squared lengths.
+template <class T>
+[[nodiscard]] bool contains(const Capsule<T>& capsule, const math::Vector3<T>& p) {
+    ARNSF_ASSERT_EXPENSIVE(math::isFinite(p));
+    return detail::isInBall(detail::closestPointOfSegment(capsule.segment(), p).point, capsule.radius(), p);
+}
+
+/// `signedDistance(capsule, p) ≤ tolerance` (inclusive). The tolerance is an absolute length; a
+/// negative one shrinks the set.
+template <class T>
+[[nodiscard]] bool contains(const Capsule<T>& capsule, const math::Vector3<T>& p, T tolerance) {
+    ARNSF_ASSERT_EXPENSIVE(math::isFinite(tolerance));
+    return signedDistance(capsule, p) <= tolerance;
 }
 
 }  // namespace arnsf::geometry

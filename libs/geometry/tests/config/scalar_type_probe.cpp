@@ -8,6 +8,7 @@
 #include <arnsf/geometry/box.hpp>
 #include <arnsf/geometry/capsule.hpp>
 #include <arnsf/geometry/line.hpp>
+#include <arnsf/geometry/point_on_line.hpp>
 #include <arnsf/geometry/ray.hpp>
 #include <arnsf/geometry/segment.hpp>
 #include <arnsf/geometry/sphere.hpp>

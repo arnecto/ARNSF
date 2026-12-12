@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # arnsf::geometry — static library (ARCHITECTURE §2; TECHNICAL_SPECIFICATION §8.5.2; ADR-030).
-# The primitive types and their non-G-7 procedures (factories, transformed) are defined in the
-# public headers; the only compiled source so far holds the floating-point model guard query.
+# The primitive types and their non-G-7 procedures (factories, transformed, point queries) are
+# defined in the public headers; the only compiled source so far holds the floating-point model
+# guard query.
 
 arnsf_add_module(geometry
     SOURCES

@@ -8,6 +8,7 @@
 /// valid point.
 
 #include <arnsf/core/assert.hpp>
+#include <arnsf/geometry/detail/ball.hpp>
 #include <arnsf/geometry/detail/rigid.hpp>
 #include <arnsf/geometry/detail/scalar.hpp>
 #include <arnsf/math/quaternion.hpp>
@@ -15,6 +16,7 @@
 #include <arnsf/math/transform.hpp>
 #include <arnsf/math/vector3.hpp>
 
+#include <algorithm>
 #include <optional>
 #include <type_traits>
 
@@ -77,6 +79,49 @@ template <class T>
     const std::optional<Sphere<T>> result =
         Sphere<T>::tryFromCenterRadius(detail::transformedPoint(qHat, t_ab.translation, inB.center()), inB.radius());
     return result ? *result : Sphere<T>{};
+}
+
+// Point queries (§8.5.5.1–§8.5.5.3). They refer to the closed solid ball. Numerical accuracy and
+// representable range: UNVERIFIED; "true if and only if" describes the mathematical contract,
+// which the floating-point result may miss near the surface, for degenerate shapes and for
+// extreme magnitudes; intermediate overflow or underflow can make a result non-finite or wrong.
+//
+// Preconditions (expensive asserts): `p` and `tolerance` are finite. With assertions disabled,
+// the result of a violation is unspecified.
+
+/// `p` itself if it is inside; otherwise the point of the surface towards `p`.
+template <class T>
+[[nodiscard]] math::Vector3<T> closestPoint(const Sphere<T>& sphere, const math::Vector3<T>& p) {
+    ARNSF_ASSERT_EXPENSIVE(math::isFinite(p));
+    return detail::closestPointOfBall(sphere.center(), sphere.radius(), p);
+}
+
+/// Negative inside, zero on the surface, positive outside.
+template <class T>
+[[nodiscard]] T signedDistance(const Sphere<T>& sphere, const math::Vector3<T>& p) {
+    ARNSF_ASSERT_EXPENSIVE(math::isFinite(p));
+    return detail::signedDistanceToBall(sphere.center(), sphere.radius(), p);
+}
+
+/// Distance to the solid: `max(signedDistance(sphere, p), 0)`.
+template <class T>
+[[nodiscard]] T distance(const Sphere<T>& sphere, const math::Vector3<T>& p) {
+    return std::max(signedDistance(sphere, p), T{0});
+}
+
+/// Whether `p` belongs to the closed solid, evaluated with zero tolerance on squared lengths.
+template <class T>
+[[nodiscard]] bool contains(const Sphere<T>& sphere, const math::Vector3<T>& p) {
+    ARNSF_ASSERT_EXPENSIVE(math::isFinite(p));
+    return detail::isInBall(sphere.center(), sphere.radius(), p);
+}
+
+/// `signedDistance(sphere, p) ≤ tolerance` (inclusive). The tolerance is an absolute length; a
+/// negative one shrinks the set.
+template <class T>
+[[nodiscard]] bool contains(const Sphere<T>& sphere, const math::Vector3<T>& p, T tolerance) {
+    ARNSF_ASSERT_EXPENSIVE(math::isFinite(tolerance));
+    return signedDistance(sphere, p) <= tolerance;
 }
 
 }  // namespace arnsf::geometry

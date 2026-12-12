@@ -11,6 +11,7 @@
 #include <arnsf/geometry/detail/direction.hpp>
 #include <arnsf/geometry/detail/rigid.hpp>
 #include <arnsf/geometry/detail/scalar.hpp>
+#include <arnsf/geometry/point_on_line.hpp>
 #include <arnsf/math/quaternion.hpp>
 #include <arnsf/math/transform.hpp>
 #include <arnsf/math/vector3.hpp>
@@ -106,6 +107,26 @@ template <class T>
     const std::optional<Line<T>> result = Line<T>::tryNormalizing(
         detail::transformedPoint(qHat, t_ab.translation, inB.origin()), math::rotate(qHat, inB.direction()));
     return result ? *result : Line<T>{};
+}
+
+/// The orthogonal projection of `p` onto the line, with `t = dot(p − origin, direction)`
+/// (§8.5.5.1). Numerical accuracy and representable range: UNVERIFIED; intermediate overflow or
+/// underflow can make the result non-finite or wrong.
+///
+/// Precondition (expensive assert): `p` is finite. With assertions disabled, the result of a
+/// violation is unspecified.
+template <class T>
+[[nodiscard]] PointOnLine<T> closestPoint(const Line<T>& line, const math::Vector3<T>& p) {
+    ARNSF_ASSERT_EXPENSIVE(math::isFinite(p));
+    const T t = math::dot(p - line.origin(), line.direction());
+    return {line.origin() + line.direction() * t, t};
+}
+
+/// `‖p − closestPoint(line, p).point‖` (§8.5.5.2). Accuracy and range UNVERIFIED; precondition
+/// as `closestPoint`.
+template <class T>
+[[nodiscard]] T distance(const Line<T>& line, const math::Vector3<T>& p) {
+    return math::length(p - closestPoint(line, p).point);
 }
 
 }  // namespace arnsf::geometry

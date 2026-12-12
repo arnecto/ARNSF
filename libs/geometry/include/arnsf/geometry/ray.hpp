@@ -12,6 +12,7 @@
 #include <arnsf/geometry/detail/direction.hpp>
 #include <arnsf/geometry/detail/rigid.hpp>
 #include <arnsf/geometry/detail/scalar.hpp>
+#include <arnsf/geometry/point_on_line.hpp>
 #include <arnsf/math/quaternion.hpp>
 #include <arnsf/math/transform.hpp>
 #include <arnsf/math/vector3.hpp>
@@ -107,6 +108,28 @@ template <class T>
     const std::optional<Ray<T>> result = Ray<T>::tryNormalizing(
         detail::transformedPoint(qHat, t_ab.translation, inB.origin()), math::rotate(qHat, inB.direction()));
     return result ? *result : Ray<T>{};
+}
+
+/// The closest point of the ray to `p`: the projection of `p` with `t` clamped to `t ≥ 0`
+/// (§8.5.5.1). Numerical accuracy and representable range: UNVERIFIED; intermediate overflow or
+/// underflow can make the result non-finite or wrong.
+///
+/// Precondition (expensive assert): `p` is finite. With assertions disabled, the result of a
+/// violation is unspecified.
+template <class T>
+[[nodiscard]] PointOnLine<T> closestPoint(const Ray<T>& ray, const math::Vector3<T>& p) {
+    ARNSF_ASSERT_EXPENSIVE(math::isFinite(p));
+    const T projection = math::dot(p - ray.origin(), ray.direction());
+    // Written so that a NaN projection (after overflow) is not turned into the origin.
+    const T t = projection <= T{0} ? T{0} : projection;
+    return {ray.origin() + ray.direction() * t, t};
+}
+
+/// `‖p − closestPoint(ray, p).point‖` (§8.5.5.2). Accuracy and range UNVERIFIED; precondition
+/// as `closestPoint`.
+template <class T>
+[[nodiscard]] T distance(const Ray<T>& ray, const math::Vector3<T>& p) {
+    return math::length(p - closestPoint(ray, p).point);
 }
 
 }  // namespace arnsf::geometry

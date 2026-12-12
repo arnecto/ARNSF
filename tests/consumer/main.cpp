@@ -158,6 +158,31 @@ int main() {
         ++failures;
     }
 
+    // Geometry point queries.
+    const arnsf::math::Vector3d query{5.0, 0.0, 0.0};
+    const arnsf::math::Vector3f queryF{5.0F, 0.0F, 0.0F};
+    const geometry::Segmentd axis{{}, arnsf::math::Vector3d::unitX()};
+    if (!line || !ray || !sphere || !box || !capsule) {
+        std::printf("consumer: FAILURE: geometry primitives for queries\n");
+        ++failures;
+    } else {
+        const geometry::PointOnLined onLine = geometry::closestPoint(*line, query);
+        if (onLine.t != 5.0 || geometry::distance(*line, query) != 0.0 ||
+            geometry::closestPoint(*ray, queryF).t != 0.0F || geometry::distance(*ray, queryF) != 5.0F ||
+            geometry::closestPoint(axis, query).t != 1.0 || geometry::distance(axis, query) != 4.0 ||
+            geometry::signedDistance(*sphere, query) != 2.0 || geometry::distance(*sphere, query) != 2.0 ||
+            geometry::closestPoint(*sphere, query).x != 3.0 || geometry::contains(*sphere, query) ||
+            !geometry::contains(*sphere, query, 2.0) || geometry::signedDistance(*capsule, query) != 3.0 ||
+            geometry::distance(*capsule, query) != 3.0 || geometry::closestPoint(*capsule, query).x != 2.0 ||
+            geometry::contains(*capsule, query) || !geometry::contains(*capsule, query, 3.0) ||
+            geometry::contains(*box, query) || !(geometry::signedDistance(*box, query) > 0.0) ||
+            !(geometry::distance(*box, query) > 0.0) ||
+            !geometry::contains(*box, geometry::closestPoint(*box, query), 1e-12)) {
+            std::printf("consumer: FAILURE: geometry point queries\n");
+            ++failures;
+        }
+    }
+
     ARNSF_LOG(arnsf::core::LogLevel::Info, "consumer: {} failure(s)", failures);
     return failures == 0 ? 0 : 1;
 }
