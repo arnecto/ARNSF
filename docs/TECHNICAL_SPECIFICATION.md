@@ -592,12 +592,12 @@ C++26).
 
 #### 8.4.1 Stage 2 additions: status and common rules
 
-> **Status: PARTLY APPROVED (task T2).** `Vector2`, `Vector4`, the Euler
+> **Status: APPROVED (task T2); the inversion is not yet implemented.** `Vector2`, `Vector4`, the Euler
 > angles and `Matrix4` without inversion were approved by the owner on
 > 2026-12-11 (the first three are implemented and pass CI); the inversion
-> (`tryInverse`, `inverse`, `tryAffineInverse`) is a DRAFT awaiting owner review. ADR-035 decides the scope. The decisions MC-1 … MC-7
+> (`tryInverse`, `inverse`, `tryAffineInverse`) was approved on 2026-12-12. ADR-035 decides the scope. The decisions MC-1 … MC-7
 > are made (§8.4.7): MC-3 by ADR-036, the others by the owner on 2026-12-09.
-> Those decisions do not by themselves approve the draft part.
+> Those decisions did not by themselves approve any part.
 >
 > The owner also approved on 2026-12-09 the five **Option B** decisions OB-1 …
 > OB-5 (residual nonsingularity certificate for `Matrix4` inversion, §8.4.4,
@@ -618,11 +618,15 @@ C++26).
 > rows) was approved after one independent Opus review round (0 BLOCKER, 1
 > MAJOR, 5 MINOR; hand derivation only). The findings were applied to the text
 > and **not re-reviewed**. Implementation is authorized as a result; it is not
-> done. **The rest of T2** (the inversion: `tryInverse`, `inverse`,
-> `tryAffineInverse`) **stays a draft and non-normative** until the owner
-> approves it, or its parts, separately. Implementation of a part is authorized only after its approval; the
-> inversion part is accepted when its tests pass on the CI toolchains with
-> contraction effective and off.
+> done.
+>
+> **Part approval, inversion (owner, 2026-12-12).** `tryInverse`, `inverse` and
+> `tryAffineInverse` (§8.4.4, with the matching §8.4.7 rows) were approved after
+> two independent Opus review rounds (Round 1: 0 BLOCKER, 2 MAJOR, 5 MINOR;
+> Round 2: 0 BLOCKER, 0 MAJOR, 2 MINOR; hand derivation only). The two Round 2
+> fixes were **not re-reviewed**. The approval does not authorize implementation,
+> which needs a separate owner authorization. The inversion part is accepted when
+> its tests pass on the CI toolchains with contraction effective and off.
 
 | Header | Contents |
 |---|---|
@@ -778,11 +782,11 @@ that behaviour under a consumer's compiler flags (§8.4.1). This is model **M1**
 of the residual-certificate analysis (reference evaluation order).
 
 **The sixteen steps below are the reference sequence of the closure record,
-retained unchanged and not renumbered, as historical draft material.** They
-are not the complete draft procedure: Option B adds an exponent check and a
-residual certificate. The complete draft sequence is given under *Residual
-certificate (Option B)* below. Neither sequence is normative until T2 is
-approved.
+retained unchanged and not renumbered, as historical material.** They are not
+the complete procedure: Option B adds an exponent check and a residual
+certificate. The complete sequence is given under *Residual certificate
+(Option B)* below. It is normative since the approval of 2026-12-12; the text
+below still calls it the *draft sequence*, which is now only its name.
 
 1. Return `nullopt` unless `maxCondition` is finite and `> 0`.
 2. Return `nullopt` if `m` has a non-finite element or is the zero matrix.
@@ -863,8 +867,8 @@ the [residual certificate analysis](analysis/matrix4/RESIDUAL_CERTIFICATE_DRAFT.
 a historical, non-normative written proof with two independent Opus review
 rounds (2026-12-11, hand derivation only; corrections after Round 2 were not
 re-reviewed). The procedure below is the specification of the inversion part of
-T2; **the inversion part is not approved, nothing is implemented and nothing is tested
-as compiled C++**.
+T2; **approved by the owner on 2026-12-12; nothing is implemented and nothing is
+tested as compiled C++**.
 
 *Draft sequence.* The sixteen reference steps with the additions marked **new**;
 `(old n)` is the number in the reference list. Each arithmetic operation rounds
@@ -902,7 +906,10 @@ The residual (steps 16–18) comes after the condition tests and **before** the
 final rescale: the guard of step 15 is what bounds the residual evaluation
 (no overflow, no NaN). The exponent check (step 4) is placed immediately after
 `e` is known, before any matrix arithmetic and before `e` is negated or used as
-a `scalbn` argument: `FP_ILOGB0`, `FP_ILOGBNAN` and `INT_MAX` fall outside the
+a `scalbn` argument. Step 20 cannot fire inside the exponent range and the guard
+while the one-evaluation rule holds (by hand derivation, `|R|` stays below about
+`2¹²²` for `float` and `2¹⁰¹⁸` for `double`); it is kept as defence in depth.
+At step 4 `FP_ILOGB0`, `FP_ILOGBNAN` and `INT_MAX` fall outside the
 range, so no signed-integer overflow and no out-of-domain integer argument can
 occur, given a conforming `ilogb` (ADR-037 item 3). `B` and `N` are each
 computed once into local storage and every consumer reads that storage (see
@@ -969,8 +976,10 @@ documentation.
 - *For the tested nonsingularity property:* round-to-nearest-even (a documented
   consumer precondition; a condition of the property, not a call precondition;
   the library does not detect or enforce it); gradual underflow (no FTZ or DAZ);
-  the platform's `ilogb` and `scalbn` conform (`scalbn` exact for a normal
-  operand with a normal result, `±∞` on overflow, which the finite test rejects);
+  the platform's `ilogb` and `scalbn` conform (`scalbn` as IEEE 754 `scaleB`
+  under round-to-nearest: exact whenever the exact result is representable,
+  including a subnormal operand scaled into the normal range, correctly rounded
+  for a subnormal result, `±∞` on overflow, which the finite test rejects);
   the one-evaluation rule below holds in the compiled code; FMA contraction and
   association are chosen by the consumer's compiler and are of the kind model
   M2 allows (ARNSF's own flags apply to ARNSF targets only, §8.4.1). Excess
@@ -990,6 +999,11 @@ not covered, and the compiled evidence on MSVC 19.51 did not establish how
 often it occurs. The exponent `e` needs no such rule: inside the exponent range
 `max |m|` is normal, so any re-evaluation returns the same `e`, and outside it
 the matrix is rejected.
+
+*Shared tail (normative implementation rule).* `tryInverse` and `inverse` run
+draft steps 12–21 by calling one internal `detail` function that takes `B`, `N`,
+`e` and `maxCondition`. The injection tests of §8.4.7 call that same function, so
+they test the code the public functions run.
 
 *Scope.* This analysis does **not** cover `Matrix3::tryInverse` or
 `tryAffineInverse`, whose behaviour is unchanged by Option B.
@@ -1066,7 +1080,7 @@ M = [ A  t ]      A: 3×3 linear part, t: translation
 | `linearPart(m)` → `Matrix3`, `translationPart(m)` → `Vector3` | The upper-left block and the upper three elements of column 3, for any `m`. `noexcept` |
 | `transformPoint(m, p)` → `Vector3` | `A·p + t` (`w = 1`). Precondition (`ARNSF_ASSERT`, level 1, owner decision 2026-12-11): `isAffine(m)`. No perspective divide |
 | `transformDirection(m, v)` → `Vector3` | `A·v`, evaluated as the `Matrix3` product of `linearPart(m)` and `v`; column 3 is not read (so a non-finite translation has no effect); no normalization. Same precondition. Not the transformation rule for surface normals |
-| `tryAffineInverse(m, maxCondition = 1/√ε_T)` → `std::optional<Matrix4>` | Inverse of an affine matrix: power-of-two scaling of `A`, then `Matrix3` `tryInverse`; procedure below. `noexcept` |
+| `tryAffineInverse(m, maxCondition = 1/√ε_T)` → `std::optional<Matrix4>` | Inverse candidate of an affine matrix: power-of-two scaling of `A`, then `Matrix3` `tryInverse`; procedure below. No nonsingularity certificate (see the limits below). `noexcept` |
 
 Composition: `fromTranslation(t) * fromRotation(q) * fromScale(s)` scales first,
 then rotates, then translates.
@@ -1084,7 +1098,12 @@ computed `κ`; which matrices it accepts near that threshold is UNVERIFIED.
 2. Return `nullopt` if `m` is not affine or has a non-finite element.
 3. `A = linearPart(m)`, `t = translationPart(m)`. Return `nullopt` if every
    element of `A` is zero (before `ilogb`).
-4. `e_A = ilogb(max |A(r,c)|)`. The translation does not take part.
+4. `e_A = ilogb(max |A(r,c)|)`. The translation does not take part. Return
+   `nullopt` unless `−149 ≤ e_A ≤ 127` (`float`) or `−1074 ≤ e_A ≤ 1023`
+   (`double`), before `−e_A` is formed. A conforming `ilogb` of a non-zero finite
+   value is always inside this range, so the check changes no decision in the
+   default environment; it keeps `FP_ILOGB0`, `FP_ILOGBNAN` and `INT_MAX` (for
+   example under a flush mode) away from the negation and from `scalbn`.
 5. `S = scalbn(A, −e_A)`, element by element, that is `S = A·2^(−e_A)` up to
    the rounding of elements that leave the normal range.
 6. `N = math::tryInverse(S, maxCondition)` (the `Matrix3` function, unchanged);
@@ -1106,6 +1125,13 @@ Properties and limits:
 - The scaling keeps a uniformly very large or very small `A` from driving the
   determinant out of range. It **does not** help when the elements of `A` differ
   greatly in magnitude: intermediates can still overflow or underflow.
+- **Nonsingularity of `A` is not established (documented limit, owner decision
+  2026-12-12).** The zero-determinant test sees a rounded determinant and this
+  path has no residual check, so an exactly singular `A` can be accepted, even at
+  the default limit. Example, by hand derivation and not reproduced in compiled
+  code: `float` `A` with three equal columns `(1, 0.1f, 0.3f)` when the compiler
+  fuses a product in the cross product. A returned value is not evidence that `A`
+  is invertible.
 - **No equivalence with `math::tryInverse(A)` is claimed**, neither bit for bit
   nor in accept/reject decisions.
 - `tryAffineInverse` and the general `tryInverse` may decide differently on the
@@ -1283,21 +1309,22 @@ use inputs whose arithmetic is exact (small integers, powers of two).
 | `Vector2`, `Vector4` | Layout `static_assert`s; default zero; unit factories; every operator and compound form (*exact*); `==` with `−0` and NaN; `dot`, `length` (*exact*); `Vector2` `cross` sign, antisymmetry, parallel inputs; `isFinite` and `approxEqual` with one differing component at each position; `tryNormalize` of zero, `−0`, NaN, infinity, subnormal, huge and tiny vectors; `minLength` below, equal to and above the length; termination test for `normalize(zero)` |
 | `Matrix4` structure | Layout `static_assert`s; every factory; `data()[col*4+row] == m(row, col)`; translation at `data()[12..14]`; `row`/`column`/`setColumn`; termination test for an index of 4; `==` with `−0` and NaN; `isFinite` and `approxEqual` with one differing element at each of the 16 positions; `linearPart` and `translationPart`; **compile-time configuration tests for `matrix4.hpp` (part 1 includes the header-wide checks of §8.4.4, owner decision 2026-12-11)**: `-ffast-math`, `-ffinite-math-only` and `/fp:fast` fail to compile with the header's own message, `long double` with other than 24 or 53 digits and `FLT_EVAL_METHOD ≠ 0` are rejected, a control probe compiles (as the Euler row; the mechanism of `HeaderConfigChecks.cmake`) |
 | `Matrix4` algebra | Non-symmetric `M·v` and `A·B` against hand-computed values (*exact*), including `(A·B)·v == A·(B·v)`; identity and zero; `transpose`; element-wise `+`, `−`, `m·s` and `s·m` (*exact*); `determinant` (*exact*): identity, a triangular, a permuted (sign) and a general integer matrix with all six terms `sᵢ·cⱼ` non-zero, one permutation matrix per term isolating its sign (for example the cyclic permutation with ones at `(0,1)`, `(1,2)`, `(2,3)`, `(3,0)` isolates `s3·c2` and gives `−1`), a rank-deficient integer matrix (exact result `0`), and the closure record's matrix X1 (rows `[1 1 0 0] [0 0 1 t] [1 1 0 0] [0 0 1 1]`, `t = 2⁻³⁰` for `float`, `2⁻⁶⁰` for `double`) with the bit-exact expected value `−t` (a transposed implementation returns `0`); the unbalanced example of the overflow note returns NaN (documents the limit, not a guarantee) |
-| Inversion | Property `tryInverse(m)·m ≈ I` on diagonally dominant random matrices (an **empirical sanity check only**: it concerns the left residual `R·m`, which the certificate does not bound, so its tolerance is not derived from the proof and is not a guarantee; owner decision, 2026-12-11); rejection of zero, rank 1, 2 and 3 integer matrices, NaN and infinity; `diag(1,1,1,d)` on each side of the default and of a caller limit; NaN, `±∞`, `±0` and negative limits return `nullopt` from `tryInverse` and `tryAffineInverse` on the identity; a limit of 0.5 rejects the identity and the largest finite `T` accepts it (*exact*); `m·2^k` gives exactly `inverse·2^−k` for `k` inside the exponent range of OB-3, including magnitudes where `determinant(m·2^k)` is zero or infinite (for example `k = −100`, `110` in `float`; `−960`, `1000` in `double`), and `nullopt` for `k` just outside it (`e = −104`, `120` in `float`; `−971`, `1016` in `double`); unrepresentable inverse returns `nullopt`; `inverse` equals `tryInverse`; termination test for `inverse(zero)` |
-| Inversion certificate (Option B) | Exactly singular rank 1, 2 and 3 matrices whose computed `d` is non-zero (including the audit's F1 examples, once reproduced in compiled code) return `nullopt`; at least one test, by injection of `B` and `N`, shows that the residual check (not an earlier rejection) rejects an F1-type matrix (it tests the wiring, not that the compiled adjugate reproduces F1); every accepted matrix has exact residual (evaluated by the test in exact arithmetic) `‖B·N − I‖∞` below 1 and `‖m·R − I‖∞ < 1`; boundary matrices on each side of `κ̂ = 1/(16·ε_T)` and of `ρ̂ = 1/2`; `e` at `e_lo`, `e_lo − 1`, `e_hi`, `e_hi + 1`; a `maxCondition` above `1/(16·ε_T)` is a valid argument and does not widen acceptance; `inverse(m)` at level 1 asserts that the shared procedure accepted `m` and returns the value that procedure computes (no path less restrictive than `tryInverse`); an input with all elements subnormal and DAZ set under the UBSan job passes the integer path of step 4 without signed overflow; compile-time configuration tests (as FP1, §8.5): `-ffast-math`, `-ffinite-math-only` and `/fp:fast` each fail to compile, `long double` (where `digits` is not 24 or 53) and `FLT_EVAL_METHOD ≠ 0` are rejected; runs with FTZ/DAZ enabled and disabled (mode set by the test, not detected by the library; no guarantee is claimed under FTZ/DAZ); runs with contraction **effective** (on x86-64 `/fp:contract /arch:AVX2`, or `-ffp-contract=fast -mfma` or `-march=x86-64-v3`) and with contraction off, including a probe test that fails if no fusion occurred (the contraction-effective test target is an exception, for tests only, to the contraction-off rule of §10.9 and ROADMAP M0-AC-07); the acceptance criterion of ADR-037 item 9 |
-| Affine helpers (part 1; the `tryAffineInverse` cases are listed after the semicolon at the end of this row and belong to the inversion part, ADR-037 items 9 and 10) | Each factory's elements; `linearPart` and `translationPart` on a non-trivial matrix; `isAffine` true on composed products of finite factories; termination tests (level 1) for a non-affine matrix passed to `transformPoint` and `transformDirection`, and (level 2) for a non-unit quaternion passed to `fromRotation` and `fromTransform`; composition order on a non-commuting example; `transformPoint(fromTransform(T), p) ≈ T.apply(p)`; `fromTransform(T1 * T2) ≈ product`; `transformDirection` ignores translation, including a non-finite one (`fromTranslation({+∞, 0, 0})` with `v = (1, 0, 0)` gives `(1, 0, 0)`, not NaN); `isAffine` rejects a one-ulp change of the last row and accepts a last row of `(−0, 0, 0, 1)`; **inversion part:** `tryAffineInverse` succeeds for a large translation where `tryInverse` returns `nullopt`, and rejects singular and zero `A`, non-affine and non-finite input; `A = 2^k·I` is inverted to `2^−k·I` (*exact*) for `k` where the unscaled determinant is zero or infinite (for example `−50`, `43` in `float`; `−400`, `400` in `double`); non-finite inverse translation returns `nullopt` |
+| Inversion | Property `tryInverse(m)·m ≈ I` on diagonally dominant random matrices (an **empirical sanity check only**: it concerns the left residual `R·m`, which the certificate does not bound, so its tolerance is not derived from the proof and is not a guarantee; owner decision, 2026-12-11); rejection of zero, rank 1, 2 and 3 integer matrices, NaN and infinity; `diag(1,1,1,d)` on each side of the default and of a caller limit; NaN, `±∞`, `±0` and negative limits return `nullopt` from `tryInverse` and `tryAffineInverse` on the identity; a limit of 0.5 rejects the identity and the largest finite `T` accepts it (*exact*); `m·2^k` gives exactly `inverse·2^−k` for `k` inside the exponent range of OB-3, including magnitudes where `determinant(m·2^k)` is zero or infinite (for example `k = −100`, `110` in `float`; `−960`, `1000` in `double`), and `nullopt` for `k` just outside it (`e = −104`, `120` in `float`; `−971`, `1016` in `double`); a non-finite `N` (step 11) returns `nullopt` (for example `diag(1,1,1,2⁻¹⁴⁰)` in `float`, `diag(1,1,1,2⁻¹⁰⁶⁰)` in `double`); `inverse` equals `tryInverse`; termination test for `inverse(zero)`. Exact equality between two separate calls (`m·2^k` against `inverse·2^−k`, `inverse` against `tryInverse`) is asserted with contraction off; with contraction effective it is asserted only for inputs whose arithmetic is exact (§8.4.4, `inverse(m)`, last bullet) |
+| Inversion certificate (Option B) | Exactly singular rank 1, 2 and 3 matrices whose computed `d` is non-zero (including the audit's F1 examples, once reproduced in compiled code) return `nullopt`; at least one test, by injection of `B` and `N`, shows that the residual check (not an earlier rejection) rejects an F1-type matrix (it tests the wiring, not that the compiled adjugate reproduces F1); every accepted matrix has exact residual (evaluated by the test in exact arithmetic) `‖B·N − I‖∞` below 1 and `‖m·R − I‖∞ < 1`; boundary matrices on each side of `κ̂ = 1/(16·ε_T)`; boundary cases on each side of `ρ̂ = 1/2` by injection of `B` and `N` (this and the F1 injection use the internal `detail` function of §8.4.4, *Shared tail*, with given `B`, `N`, `e` and `maxCondition`); `e` at `e_lo`, `e_lo − 1`, `e_hi`, `e_hi + 1`; a `maxCondition` above `1/(16·ε_T)` is a valid argument and does not widen acceptance; `inverse(m)` at level 1 asserts that the shared procedure accepted `m` and returns the value that procedure computes (no path less restrictive than `tryInverse`; value equality as in the Inversion row); a smoke test with all elements subnormal and DAZ set under the UBSan job returns without a diagnostic (where DAZ applies to the zero test the input is rejected at step 2, so this does not exercise step 4); compile-time configuration tests (as FP1, §8.5): `-ffast-math`, `-ffinite-math-only` and `/fp:fast` each fail to compile, `long double` (where `digits` is not 24 or 53) and `FLT_EVAL_METHOD ≠ 0` are rejected; runs with FTZ/DAZ enabled and disabled (mode set by the test, not detected by the library; no guarantee is claimed under FTZ/DAZ, so with a flush mode enabled the only pass criterion is that the calls return without a sanitizer diagnostic: no accept/reject or value is asserted); runs with contraction **effective** (on x86-64 `/fp:contract /arch:AVX2`, or `-ffp-contract=fast -mfma` or `-march=x86-64-v3`) and with contraction off, including a probe test that fails if no fusion occurred (the contraction-effective test target is an exception, for tests only, to the contraction-off rule of §10.9 and ROADMAP M0-AC-07); the acceptance criterion of ADR-037 item 9 |
+| Affine helpers (part 1; the `tryAffineInverse` cases are listed after the semicolon at the end of this row and belong to the inversion part, ADR-037 items 9 and 10) | Each factory's elements; `linearPart` and `translationPart` on a non-trivial matrix; `isAffine` true on composed products of finite factories; termination tests (level 1) for a non-affine matrix passed to `transformPoint` and `transformDirection`, and (level 2) for a non-unit quaternion passed to `fromRotation` and `fromTransform`; composition order on a non-commuting example; `transformPoint(fromTransform(T), p) ≈ T.apply(p)`; `fromTransform(T1 * T2) ≈ product`; `transformDirection` ignores translation, including a non-finite one (`fromTranslation({+∞, 0, 0})` with `v = (1, 0, 0)` gives `(1, 0, 0)`, not NaN); `isAffine` rejects a one-ulp change of the last row and accepts a last row of `(−0, 0, 0, 1)`; **inversion part:** `tryAffineInverse` succeeds for a large translation where `tryInverse` returns `nullopt`, and rejects zero `A`, singular `A` with small-integer elements (all intermediates exact, so the determinant is exactly zero with and without contraction; a general singular `A` is not promised to be rejected, §8.4.4), non-affine and non-finite input; `A = 2^k·I` is inverted to `2^−k·I` (*exact*) for `k` where the unscaled determinant is zero or infinite (for example `−50`, `43` in `float`; `−400`, `400` in `double`); non-finite inverse translation returns `nullopt` |
 | Euler construction | For all 24 orders, `quaternionFromEuler` against the explicit product of three `fromAxisAngle` quaternions written out independently of the implementation; at least one hand-computed matrix distinguishing intrinsic from extrinsic; the reversal identity for constructed rotations (not for decomposition at gimbal lock); zero angles give identity |
 | Euler decomposition | For all 24 orders: random rotations round-trip (`sameRotation`) and satisfy the ranges; canonical input angles away from singularities are recovered; both singularities give `third == 0` and the exact singular `second`, **and the snapped result reproduces the rotation**: for every order and both bands, inputs with both outer angles non-zero and unequal (for example the extrinsic proper order XYX with angles `(0.3, π, 0.5)` and the intrinsic Tait–Bryan order ZXY at `(α, −π/2, γ)`) satisfy `sameRotation(q, quaternionFromEuler(order, result), tol)`, with `tol` justified from the snap distance (about `τ` plus rounding slack) so that a sign or `σ` error in the singular branch fails; offsets from each singularity comfortably inside `τ` (about `4·ε_T`, snapped, with the same `sameRotation` check) and comfortably outside it (about `1000·ε_T`, `second` not a snapped value), not only boundary cases; outer angles at `±π`; `q` and `−q` give the same rotation; identity input (for Tait–Bryan orders compared with a stated tolerance, not exactly, because the result depends on `atan2` and `hypot` of the platform library); random rotations from a generator that uses only `sqrt` (for example rejection sampling in the 4-ball and normalization) when inputs must be identical across platforms (§10.5); termination tests for a non-unit quaternion, a non-finite angle and an unlisted `EulerOrder` value (both functions); compile-time configuration tests for `euler.hpp` as for `matrix4.hpp` |
 | Integration | The no-exceptions smoke executable (§6.5) and the consumer project exercise the new APIs; micro-benchmark baselines recorded (no targets) |
 
-**Decisions.** All are made; T2 as a whole is not yet approved.
+**Decisions.** All are made; all parts of T2 are approved (the last on
+2026-12-12).
 
 | Id | Decision | Authority | Specified in |
 |---|---|---|---|
 | MC-1 | `Vector2` `cross(a, b)` returns the scalar; no `perpDot` | Owner, 2026-12-09 | §8.4.2 |
 | MC-2 | No conversions between vector sizes and no swizzles | Owner, 2026-12-09 | §8.4.3 |
 | MC-3 | `Matrix4` inversion by cofactors on a power-of-two scaled copy | ADR-036 | §8.4.4 |
-| MC-4 | Full affine helper set; `tryAffineInverse` scales `A` by a power of two and delegates to `Matrix3` `tryInverse`; no separate 3×3 LU | Owner, 2026-12-09 | §8.4.4 |
+| MC-4 | Full affine helper set; `tryAffineInverse` scales `A` by a power of two and delegates to `Matrix3` `tryInverse`; no separate 3×3 LU. A wrong accept of an exactly singular `A` is a documented limit (owner, 2026-12-12) | Owner, 2026-12-09 | §8.4.4 |
 | MC-5 | 24 Euler orders: 12 intrinsic and 12 extrinsic | Owner, 2026-12-09 | §8.4.5 |
 | MC-6 | One `EulerOrder` enum; no default order | Owner, 2026-12-09 | §8.4.5 |
 | MC-7 | `τ = 64·ε_T`; snapped `second`, `third = 0`; no flag | Owner, 2026-12-09 | §8.4.6 |
