@@ -28,63 +28,65 @@ the technical phases.
 ## Resume here
 
 Current handoff note, **replaced** (not appended to) at the end of each task.
-Recorded 2026-12-12; verify against Git before relying on it.
+Recorded 2026-12-13; verify against Git before relying on it.
 
 **Repository state**
-- `main`: geometry part 1 is commit `1634f27`, pushed.
-- The documentation wording update described under Status is in the latest
-  commit that touches this file.
+- `main`: geometry part 2 is commit `50f7721`.
+- The status wording for part 2 is in the latest commit that touches this file.
 - Untracked and unrelated: the generated `experiments/matrix4_evidence/output*`
   directories.
-- **CI:** run `49026643909` on `1634f27` passed. The run on the documentation
-  commit is not recorded here.
+- **CI:** run `49028556000` on `45b0464` passed (`gh run view`). The run on the
+  part 2 commits is not recorded here.
 
 **Status**
 - ARNSF Stage 2 (Math Core) is **IN PROGRESS** (see Stage 2 below).
-- Geometry part 1 is **implemented, reviewed and accepted by the owner**: `Line`, `Ray`,
-  `Segment`, `Triangle`, `Sphere`, `Box`, `Capsule` and `transformed` for them
-  (authorized and accepted 2026-12-12). `Plane` and every other geometry
-  operation do not exist.
-- Numerical accuracy of `transformed` is **UNVERIFIED** (§8.5.5.6).
-- Geometry status wording in README, ARCHITECTURE, spec §8.5 and this roadmap
-  was updated to match part 1, and §8.5.5.6 now says Point and Direction have
-  no `transformed`. ADR texts and the DECISIONS index still say "not
-  implemented" and were not changed.
+- Geometry part 1 (primitive types except `Plane`, and `transformed`) is
+  **implemented, reviewed and accepted by the owner**.
+- Geometry part 2 (authorized 2026-12-12) is **implemented, reviewed and
+  accepted by the owner** (2026-12-13): `closestPoint` and `distance` of
+  `Line`, `Ray`, `Segment`, `Sphere`, `Box`, `Capsule`; `signedDistance` and `contains` (with and without
+  tolerance) of `Sphere`, `Box`, `Capsule`; `PointOnLine<T>`.
+- `Plane`, triangle queries, segment pairs and intersections do not exist.
+- Numerical accuracy and representable range of `transformed` and of the point
+  queries are **UNVERIFIED** (§8.5.5.1, §8.5.5.6, G-8).
 
-**Implementation choices made in part 1** (accepted with part 1)
-- Factories and `transformed` are defined in the public headers (not G-7
-  procedures, §8.5.2), so a consumer compiles them with its own flags.
-- `tryFromPoints` halves the points if their difference overflows.
-- No `transformed` or `isValid` for a bare `Vector3` point or direction: one
-  type serves both roles; use `Transform::apply` and `Transform::rotate`
-  (the `transformed` part is stated in §8.5.5.6).
-- The vector `isUnit` helper of §8.5.3 is deferred to `Plane` (part 3).
+**Implementation choices made in part 2** (accepted with part 2)
+- The queries are defined in the public headers (not G-7 procedures, §8.5.2),
+  so a consumer compiles them with its own flags.
+- A segment query returns `start` or `end` itself at `t = 0` and `t = 1`.
+- The squared-length form of `contains` for `Sphere` and `Capsule` can differ
+  from `signedDistance <= 0` next to the surface; extreme magnitudes can give
+  wrong results (for example an overflowing squared distance).
+- A non-finite `tolerance` of `contains` is a precondition violation.
 
-**Part 1 checks** (2026-12-12, on the final code)
-- MSVC: Debug 39/39, Release 40/40, consumer 2/2 in both.
-- WSL, GCC 15.2 and Clang 21: Debug and Release 40/40, no-exceptions, consumer
-  and the configure checks passed (the x87 check with GCC Debug);
+**Part 2 checks** (2026-12-13, on the final code)
+- MSVC: Debug 42/42, Release 43/43, consumer 2/2 in both, no warnings.
+- WSL, GCC 15.2 and Clang 21: Debug and Release 43/43, no-exceptions 1/1,
+  consumer 2/2 and the configure checks passed (the x87 check with GCC Debug);
   clang-format 22 clean; clang-tidy 22 clean on the set CI lints
   (`libs/*/src` and the per-header units).
 - `tools/check_sources.py` passed.
 
-**Part 1 review** (Opus 5.5, model checked in the transcripts; both rounds of the
+**Part 2 review** (Opus 5.5, model checked in the transcripts; both rounds of the
 gate used)
-- Round 1: 0 blocker, 0 major, 2 minor (unjustified test tolerances; a stale
-  CMake comment). Both fixed.
-- Round 2, on the corrections: 0 blocker, 0 major, 2 minor (the written
-  justification of two test tolerances did not support them). Fixed by widening
-  both tolerances to 64 eps and rewriting the comments; this last change was
-  **not reviewed**. The estimates are first-order hand bounds; the reviewer
-  also questioned the "< 40u per rotation" figure for a composed rotation.
+- Round 1: 0 blocker, 0 major, 4 minor (a segment test input that did not test
+  what its comment said; a README overstatement; an incomplete rule for
+  tolerance-free assertions; a partly false sensitivity claim in a test comment).
+  All fixed.
+- Round 2, on the corrections: no findings.
+- The test tolerances rest on first-order hand estimates, not proven bounds;
+  the rotated-box ones also assume `sin` and `cos` are accurate to about an ulp.
 
-**Carried over from part 0**
+**Carried over**
 - On GCC and Clang, reassociation flags that define no fast-math macro are
   neither detected nor overridden; this matters once compiled numerical code
   exists (part 3 onwards at latest). Raw `-flto`/`/GL` and custom-configuration
   IPO variables are not overridden.
+- The vector `isUnit` helper of §8.5.3 is deferred to `Plane` (part 3).
+- The last test-tolerance correction of part 1 is unreviewed; the owner
+  accepted it.
 
-**Implementation split (parts 0 and 1 authorized)**
+**Implementation split (parts 0 to 2 authorized)**
 0 module skeleton; 1 primitive types and `transformed`; 2 point queries of line,
 ray, segment, sphere, box, capsule; 3 scaling procedure, `Plane` (with the
 degeneracy test and `tryNormal` that its factory needs, and `transformed` of a
@@ -100,20 +102,22 @@ comparison, benchmarks, sign-off.
   only.
 
 **Not covered / UNVERIFIED**
-- Inverse and condition-estimate accuracy (ADR-035); `transformed` accuracy;
-  AArch64; flush-to-zero modes; `transformed` compiled with FMA contraction in
-  consumer code.
+- Inverse and condition-estimate accuracy (ADR-035); accuracy and range of
+  `transformed` and the point queries; AArch64; flush-to-zero modes;
+  `transformed` and the point queries compiled with FMA contraction in consumer
+  code.
+- Micro-benchmarks of the queries (part 8).
 - `tryAffineInverse` may accept an exactly singular `A` (documented limit).
-- The last test-tolerance correction of part 1 is unreviewed; the owner
-  accepted it.
 - The `Matrix4` F1 case has not been reproduced in compiled code; the residual
   check is tested by injection.
 - The micro-benchmark baseline covers one machine that was not idle, one
   compiler and `double` only; the owner kept it.
 
-**Next task:** part 2 (point queries), which needs its own authorization.
+**Next task:** part 3, which needs its own authorization.
 
 **Waiting on owner**
+- Whether the DECISIONS index may say "partly implemented" for ADR-030 to
+  ADR-033; it still says "not implemented" and was not changed.
 - A GCC or Clang consumer that compiles everything with `-ffast-math` can no
   longer build ARNSF, even without using geometry. Accept and document this,
   keep `arnsf_geometry` out of such a consumer's default build, or override the
@@ -267,7 +271,7 @@ artifacts not required (D4).
 | Quaternion | COMPLETE | `quaternion.hpp`, `test_quaternion.cpp`; M0-AC-16, -17 |
 | Transform | COMPLETE | `transform.hpp`, `test_transform.cpp`; M0-AC-16, -17 |
 | Coordinate systems | COMPLETE | Frames, notation and composition (spec §8.1–8.2) with the five convention tests; Euler-angle conversions for the 24 named orders (spec §8.4.5, §8.4.6; `euler.hpp`, `test_euler.cpp`; commit `561301c`, CI run `48874994267`) |
-| Geometric operations | **PARTIAL** (scope per D3, D5) | Algebraic operations exist (dot, cross, rotate, apply, compose, inverse). The stage 2 general-purpose geometry of D3 and D5 (primitives including sphere, box and capsule; distances, projections, closest points, containment, basic intersections) is drafted in spec §8.5 — decisions G-1 … G-6 (ADR-026, ADR-028) and G-13 (ADR-027) approved; G-7 (numerical accuracy, ADR-029) **APPROVED — NOT IMPLEMENTED**; G-9 (module form: hybrid static library, ADR-030, clarified by ADR-031) approved; G-11 (public API shape, ADR-032) approved; G-8 (boundary inclusion: closed sets, ADR-033) approved; G-10 (segment and line pair closest points, ADR-034) approved; G-12 closed — not in Stage 2 (ADR-035); `tryClosestPoints(Line, Line)` deferred from Stage 2 (ADR-035). Implemented: the primitive types except `Plane` and their `transformed` (accuracy UNVERIFIED); no query, intersection or G-7 procedure is implemented and no G-7 regression test except FP1 (configure-time guard check) has been executed. Mass properties belong to stage 3, collision-specific geometry to stage 4 |
+| Geometric operations | **PARTIAL** (scope per D3, D5) | Algebraic operations exist (dot, cross, rotate, apply, compose, inverse). The stage 2 general-purpose geometry of D3 and D5 (primitives including sphere, box and capsule; distances, projections, closest points, containment, basic intersections) is drafted in spec §8.5 — decisions G-1 … G-6 (ADR-026, ADR-028) and G-13 (ADR-027) approved; G-7 (numerical accuracy, ADR-029) **APPROVED — NOT IMPLEMENTED**; G-9 (module form: hybrid static library, ADR-030, clarified by ADR-031) approved; G-11 (public API shape, ADR-032) approved; G-8 (boundary inclusion: closed sets, ADR-033) approved; G-10 (segment and line pair closest points, ADR-034) approved; G-12 closed — not in Stage 2 (ADR-035); `tryClosestPoints(Line, Line)` deferred from Stage 2 (ADR-035). Implemented: the primitive types except `Plane`, their `transformed`, and the point queries of line, ray, segment, sphere, box and capsule (accuracy and range UNVERIFIED); no `Plane` or triangle query, segment pair, intersection or G-7 procedure is implemented and no G-7 regression test except FP1 (configure-time guard check) has been executed. Mass properties belong to stage 3, collision-specific geometry to stage 4 |
 | Numerical accuracy | COMPLETE (ADR-035 sign-off policy) | Rules of spec §8.4 (no global epsilon, scaled normalization, relative condition limit, justified tolerances) implemented and tested. Accuracy items marked UNVERIFIED in the specification stay UNVERIFIED and are not guarantees |
 | Tests of math operations | COMPLETE | Unit, property, convention, termination and configure-time tests pass in CI, including the x87 check (commit `c8f2891`, run `48994882900`). A §8.4.7 comparison found 141 of 149 cases covered; the gaps it listed are closed, and the comparison was not repeated. Owner decision 2026-12-12: for the Integration row, a representative set of the new APIs in smoke and consumer is enough. Micro-benchmark baselines: see remaining work 2 |
 
@@ -277,9 +281,11 @@ artifacts not required (D4).
    G-7 (ADR-029) is **APPROVED — NOT IMPLEMENTED** (spec §8.5.6); G-9
    (ADR-030) is approved: `arnsf_geometry` is a hybrid static library
    (spec §8.5.2); the target, floating-point guards, primitive types except
-   `Plane` and their `transformed` exist (part 1 of the split in Resume here); G-11 (ADR-032) is approved: free function
-   templates for every operation (spec §8.5.5). `Plane`, queries,
-   intersections and closest points are not implemented. G-8 (ADR-033) is approved: closed sets, G-7 unchanged, `contains`
+   `Plane`, their `transformed` and the point queries of line, ray, segment,
+   sphere, box and capsule exist (parts 1 and 2 of the split in Resume here);
+   G-11 (ADR-032) is approved: free function templates for every operation
+   (spec §8.5.5). `Plane`, triangle queries, segment pairs and intersections
+   are not implemented. G-8 (ADR-033) is approved: closed sets, G-7 unchanged, `contains`
    numerically UNVERIFIED (spec §8.5.5.3). G-10 (ADR-034) is approved:
    segment-pair closest points (spec §8.5.5.2, §8.5.6.13); floating-point
    accuracy UNVERIFIED; `tryClosestPoints(Line, Line)` is deferred from
@@ -438,8 +444,9 @@ Scope:
   G-7 approved — not implemented (ADR-029), G-9 approved — partly implemented
   (ADR-030, ADR-031; hybrid static
   library `arnsf_geometry`), G-11 approved — partly implemented (ADR-032;
-  free function templates; primitive types except `Plane` and `transformed`
-  implemented), G-8 approved — not implemented (ADR-033; closed
+  free function templates; primitive types except `Plane`, `transformed` and
+  the point queries of line, ray, segment, sphere, box and capsule
+  implemented), G-8 approved — partly implemented (ADR-033; closed
   sets), G-10 approved — not implemented (ADR-034; segment and line pair
   closest points; `tryClosestPoints(Line, Line)` deferred from Stage 2 by
   ADR-035), G-12 closed — not in Stage 2 (ADR-035)):
