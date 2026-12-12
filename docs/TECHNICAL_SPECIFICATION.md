@@ -577,9 +577,30 @@ C++26).
 | `tryNormalize(v)` → `std::optional` | `nullopt` **iff** `v` is zero or has a non-finite component. Implementation scales by the largest absolute component before computing the length, so tiny or huge finite vectors normalize without underflow/overflow. | A vector has no intrinsic scale; any built-in non-zero threshold would be a unit-dependent global epsilon. |
 | `tryNormalize(v, minLength)` | Also `nullopt` if `length(v) < minLength`. `minLength` is **absolute**, in `v`'s units, chosen by the caller. | Only the caller knows the physical scale (e.g. a contact normal from a 1 nm separation). |
 | `normalize(v)` | Precondition: `v` finite and non-zero (asserted). Not `noexcept`. | Narrow contract (§6.4). |
-| `tryInverse(m, maxCondition = 1/√ε_T)` → `std::optional` | `nullopt` if `det(m)` is zero or non-finite, or if the ∞-norm condition number `κ∞ = ‖m‖∞ · ‖m⁻¹‖∞` exceeds `maxCondition`. Default ≈ 6.7·10⁷ (double), ≈ 2.9·10³ (float). | **Relative** criterion: invariant under `m → s·m` (units), unlike a threshold on `det`. The relative error of the inverse is roughly `κ·ε`, so the default keeps about half of the significant digits. |
-| `inverse(m)` | Precondition: invertible. Level 1 asserts `det ≠ 0` and finite; level 2 also asserts `κ∞ ≤ 1/√ε_T`. | Narrow contract. |
+| `tryInverse(m, maxCondition = 1/√ε_T)` → `std::optional` | `Matrix3`. `nullopt` if the computed `det(m)` is not a normal number (zero, subnormal, `±∞`, NaN), if an element of the computed inverse is `±∞` or NaN, or unless the computed `κ∞ = ‖m‖∞ · ‖m⁻¹‖∞` is `≤ maxCondition` (a norm or product that overflows gives `±∞` or NaN there). Default ≈ 6.7·10⁷ (double), ≈ 2.9·10³ (float). | The condition limit is **relative** (units), unlike a chosen threshold on `det`. The determinant test is not scale invariant: see the note below. |
+| `inverse(m)` | `Matrix3`. Precondition: `tryInverse(m)` accepts `m`. Level 1 asserts that the computed `det(m)` is a normal number; level 2 also asserts that the computed inverse is finite and `κ∞ ≤ 1/√ε_T`. | Narrow contract. |
 | `isUnit(q, tol = √ε_T)` | `|‖q‖² − 1| ≤ tol`; used in unit-quaternion preconditions. | Tolerates rounding from chains of products and renormalization while catching unnormalized input. |
+
+**`Matrix3` inversion: rejections and limits** (owner, 2026-12-12; replaces the
+earlier rule "`det` is zero or non-finite, or `κ∞` exceeds `maxCondition`")
+
+- Rounding into the subnormal range adds an absolute error of up to half the
+  smallest subnormal, so near the bottom of that range the computed `det` can be
+  wrong in magnitude and sign while the matrix is well conditioned. The whole
+  subnormal range is rejected, for simplicity. A consequence: a
+  well-conditioned matrix whose determinant falls below the normal range is
+  rejected too (for `s·I`, about `s < 2.3·10⁻¹³` for `float` and
+  `s < 2.8·10⁻¹⁰³` for `double`).
+- The inverse is tested for finiteness before its norm is taken: an overflow in
+  a cofactor can give a NaN element although `m` and `det` are finite.
+- `maxCondition` is not validated. With `maxCondition = +∞` an infinite `κ∞` is
+  accepted, but a non-finite inverse never is.
+- **Open limitation.** The tests apply to computed values. They do not establish
+  that `m` is nonsingular or that the exact `κ∞` is within the limit: a `float`
+  matrix with three equal columns `(1, 0.1f, 0.3f)` can be accepted when the
+  compiler fuses a product in the cross products. Whether the limit should
+  promise anything about the exact condition number is undecided.
+- Accuracy is **UNVERIFIED** (ADR-035).
 
 **Mandatory convention tests (M0)**
 
@@ -1111,7 +1132,7 @@ computed `κ`; which matrices it accepts near that threshold is UNVERIFIED.
    example under a flush mode) away from the negation and from `scalbn`.
 5. `S = scalbn(A, −e_A)`, element by element, that is `S = A·2^(−e_A)` up to
    the rounding of elements that leave the normal range.
-6. `N = math::tryInverse(S, maxCondition)` (the `Matrix3` function, unchanged);
+6. `N = math::tryInverse(S, maxCondition)` (the `Matrix3` function, called on `S`);
    return `nullopt` if it does.
 7. `R = scalbn(N, −e_A)`, element by element. Since `A = S·2^(e_A)`,
    `A⁻¹ = S⁻¹·2^(−e_A)`: the exponent has the **same sign** in steps 5 and 7.
@@ -1124,19 +1145,20 @@ computed `κ`; which matrices it accepts near that threshold is UNVERIFIED.
 
 Properties and limits:
 
-- The condition limit and the zero-determinant test of `Matrix3` apply to `S`,
-  and to `A` only: the result says nothing about the accuracy of the
+- The condition limit, the determinant test and the finiteness test of
+  `Matrix3` (§8.4) apply to `S` only (`det(A)` itself may be subnormal). They
+  concern the linear part: the result says nothing about the accuracy of the
   translation column.
 - The scaling keeps a uniformly very large or very small `A` from driving the
   determinant out of range. It **does not** help when the elements of `A` differ
   greatly in magnitude: intermediates can still overflow or underflow.
 - **Nonsingularity of `A` is not established (documented limit, owner decision
-  2026-12-12).** The zero-determinant test sees a rounded determinant and this
+  2026-12-12).** The determinant test sees a rounded determinant and this
   path has no residual check, so an exactly singular `A` can be accepted, even at
-  the default limit. Example, by hand derivation and not reproduced in compiled
-  code: `float` `A` with three equal columns `(1, 0.1f, 0.3f)` when the compiler
-  fuses a product in the cross product. A returned value is not evidence that `A`
-  is invertible.
+  the default limit. Example: `float` `A` with three equal columns
+  `(1, 0.1f, 0.3f)` when the compiler fuses a product in the cross product
+  (reproduced in compiled code with MSVC, contraction effective, 2026-12-12). A
+  returned value is not evidence that `A` is invertible.
 - **No equivalence with `math::tryInverse(A)` is claimed**, neither bit for bit
   nor in accept/reject decisions.
 - `tryAffineInverse` and the general `tryInverse` may decide differently on the
@@ -1315,6 +1337,7 @@ use inputs whose arithmetic is exact (small integers, powers of two).
 | `Matrix4` structure | Layout `static_assert`s; every factory; `data()[col*4+row] == m(row, col)`; translation at `data()[12..14]`; `row`/`column`/`setColumn`; termination test for an index of 4; `==` with `−0` and NaN; `isFinite` and `approxEqual` with one differing element at each of the 16 positions; `linearPart` and `translationPart`; **compile-time configuration tests for `matrix4.hpp` (part 1 includes the header-wide checks of §8.4.4, owner decision 2026-12-11)**: `-ffast-math`, `-ffinite-math-only` and `/fp:fast` fail to compile with the header's own message, `long double` with other than 24 or 53 digits and `FLT_EVAL_METHOD ≠ 0` are rejected, a control probe compiles (as the Euler row; the mechanism of `HeaderConfigChecks.cmake`) |
 | `Matrix4` algebra | Non-symmetric `M·v` and `A·B` against hand-computed values (*exact*), including `(A·B)·v == A·(B·v)`; identity and zero; `transpose`; element-wise `+`, `−`, `m·s` and `s·m` (*exact*); `determinant` (*exact*): identity, a triangular, a permuted (sign) and a general integer matrix with all six terms `sᵢ·cⱼ` non-zero, one permutation matrix per term isolating its sign (for example the cyclic permutation with ones at `(0,1)`, `(1,2)`, `(2,3)`, `(3,0)` isolates `s3·c2` and gives `−1`), a rank-deficient integer matrix (exact result `0`), and the closure record's matrix X1 (rows `[1 1 0 0] [0 0 1 t] [1 1 0 0] [0 0 1 1]`, `t = 2⁻³⁰` for `float`, `2⁻⁶⁰` for `double`) with the bit-exact expected value `−t` (a transposed implementation returns `0`); the unbalanced example of the overflow note returns NaN (documents the limit, not a guarantee) |
 | Inversion | Property `tryInverse(m)·m ≈ I` on diagonally dominant random matrices (an **empirical sanity check only**: it concerns the left residual `R·m`, which the certificate does not bound, so its tolerance is not derived from the proof and is not a guarantee; owner decision, 2026-12-11); rejection of zero, rank 1, 2 and 3 integer matrices, NaN and infinity; `diag(1,1,1,d)` on each side of the default and of a caller limit; NaN, `±∞`, `±0` and negative limits return `nullopt` from `tryInverse` and `tryAffineInverse` on the identity; a limit of 0.5 rejects the identity and the largest finite `T` accepts it (*exact*); `m·2^k` gives exactly `inverse·2^−k` for `k` inside the exponent range of OB-3, including magnitudes where `determinant(m·2^k)` is zero or infinite (for example `k = −100`, `110` in `float`; `−960`, `1000` in `double`), and `nullopt` for `k` just outside it (`e = −104`, `120` in `float`; `−971`, `1016` in `double`); a non-finite `N` (step 11) returns `nullopt` (for example `diag(1,1,1,2⁻¹⁴⁰)` in `float`, `diag(1,1,1,2⁻¹⁰⁶⁰)` in `double`); `inverse` equals `tryInverse`; termination test for `inverse(zero)`. Exact equality between two separate calls (`m·2^k` against `inverse·2^−k`, `inverse` against `tryInverse`) is asserted with contraction off; with contraction effective it is asserted only for inputs whose arithmetic is exact (§8.4.4, `inverse(m)`, last bullet) |
+| `Matrix3` inversion rejections | `float` and `double`: subnormal `det` (`s·I`, a non-diagonal well-conditioned matrix whose computed `det` has the wrong sign, an exactly singular matrix), `s·I` on each side of the smallest normal `det`; a non-finite inverse from finite input with the default `maxCondition` and with `+∞`; an overflowing norm; termination tests of `inverse(m)` for a subnormal `det` (level 1) and a non-finite inverse (level 2); the unit tests also run with contraction effective |
 | Inversion certificate (Option B) | Exactly singular rank 1, 2 and 3 matrices whose computed `d` is non-zero (including the audit's F1 examples, once reproduced in compiled code) return `nullopt`; at least one test, by injection of `B` and `N`, shows that the residual check (not an earlier rejection) rejects an F1-type matrix (it tests the wiring, not that the compiled adjugate reproduces F1); every accepted matrix has exact residual (evaluated by the test in exact arithmetic) `‖B·N − I‖∞` below 1 and `‖m·R − I‖∞ < 1`; boundary matrices on each side of `κ̂ = 1/(16·ε_T)`; boundary cases on each side of `ρ̂ = 1/2` by injection of `B` and `N` (this and the F1 injection use the internal `detail` function of §8.4.4, *Shared tail*, with given `B`, `N`, `e` and `maxCondition`); `e` at `e_lo`, `e_lo − 1`, `e_hi`, `e_hi + 1`; a `maxCondition` above `1/(16·ε_T)` is a valid argument and does not widen acceptance; `inverse(m)` at level 1 asserts that the shared procedure accepted `m` and returns the value that procedure computes (no path less restrictive than `tryInverse`; value equality as in the Inversion row); a smoke test with all elements subnormal and DAZ set under the UBSan job returns without a diagnostic (where DAZ applies to the zero test the input is rejected at step 2, so this does not exercise step 4); compile-time configuration tests (as FP1, §8.5): `-ffast-math`, `-ffinite-math-only` and `/fp:fast` each fail to compile, `long double` (where `digits` is not 24 or 53) and `FLT_EVAL_METHOD ≠ 0` are rejected; runs with FTZ/DAZ enabled and disabled (mode set by the test, not detected by the library; no guarantee is claimed under FTZ/DAZ, so with a flush mode enabled the only pass criterion is that the calls return without a sanitizer diagnostic: no accept/reject or value is asserted); runs with contraction **effective** (on x86-64 `/fp:contract /arch:AVX2`, or `-ffp-contract=fast -mfma` or `-march=x86-64-v3`) and with contraction off, including a probe test that fails if no fusion occurred (the contraction-effective test target is an exception, for tests only, to the contraction-off rule of §10.9 and ROADMAP M0-AC-07); the acceptance criterion of ADR-037 item 9 |
 | Affine helpers (part 1; the `tryAffineInverse` cases are listed after the semicolon at the end of this row and belong to the inversion part, ADR-037 items 9 and 10) | Each factory's elements; `linearPart` and `translationPart` on a non-trivial matrix; `isAffine` true on composed products of finite factories; termination tests (level 1) for a non-affine matrix passed to `transformPoint` and `transformDirection`, and (level 2) for a non-unit quaternion passed to `fromRotation` and `fromTransform`; composition order on a non-commuting example; `transformPoint(fromTransform(T), p) ≈ T.apply(p)`; `fromTransform(T1 * T2) ≈ product`; `transformDirection` ignores translation, including a non-finite one (`fromTranslation({+∞, 0, 0})` with `v = (1, 0, 0)` gives `(1, 0, 0)`, not NaN); `isAffine` rejects a one-ulp change of the last row and accepts a last row of `(−0, 0, 0, 1)`; **inversion part:** `tryAffineInverse` succeeds for a large translation where `tryInverse` returns `nullopt`, and rejects zero `A`, singular `A` with small-integer elements (all intermediates exact, so the determinant is exactly zero with and without contraction; a general singular `A` is not promised to be rejected, §8.4.4), non-affine and non-finite input; `A = 2^k·I` is inverted to `2^−k·I` (*exact*) for `k` where the unscaled determinant is zero or infinite (for example `−50`, `43` in `float`; `−400`, `400` in `double`); non-finite inverse translation returns `nullopt` |
 | Euler construction | For all 24 orders, `quaternionFromEuler` against the explicit product of three `fromAxisAngle` quaternions written out independently of the implementation; at least one hand-computed matrix distinguishing intrinsic from extrinsic; the reversal identity for constructed rotations (not for decomposition at gimbal lock); zero angles give identity |

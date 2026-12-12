@@ -108,9 +108,9 @@ TEMPLATE_TEST_CASE("tryInverse uses a relative condition-number limit", "[matrix
     REQUIRE(tryInverse(M::diagonal({T{1}, T{1}, illConditioned}), T(1e12)).has_value());
     REQUIRE_FALSE(tryInverse(M::diagonal({T{1}, T{1}, T(0.1)}), T{5}).has_value());
 
-    // Scale invariance: a well-conditioned matrix scaled by tiny or huge factors stays
-    // invertible (a threshold on det would reject the tiny one), and an
-    // ill-conditioned one stays rejected.
+    // Scale invariance inside the normal range of det: a well-conditioned matrix scaled by
+    // tiny or huge factors stays invertible (a unit-dependent threshold on det would reject
+    // the tiny one), and an ill-conditioned one stays rejected.
     arnsf_test::DeterministicRng rng(202U);
     const auto m = wellConditioned<T>(rng);
     const T tinyScale = std::is_same_v<T, float> ? T(1e-12) : T(1e-30);

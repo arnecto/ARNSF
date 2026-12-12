@@ -31,12 +31,14 @@ Current handoff note, **replaced** (not appended to) at the end of each task.
 Recorded 2026-12-12; verify against Git before relying on it.
 
 **Repository state**
-- `main`, equal to `origin/main` after the commit that records the acceptance.
-  Code: `c1f6885`; specification approval: `22a1d8d`.
-- Untracked and unrelated: the generated `experiments/matrix4_evidence/output*`
-  directories.
-- **CI:** run `48979356799` on `c1f6885` passed all jobs. CI on the later
-  documentation-only commit was not checked.
+- `main`, HEAD `1afc421`, equal to `origin/main`.
+- Uncommitted (commit and push are not authorized): the `Matrix3` inversion fix
+  in `matrix3.hpp`; `test_matrix3_inverse.cpp` and two termination tests (new);
+  edits to the math and termination `CMakeLists.txt`, `test_matrix3.cpp`,
+  `test_matrix4_inverse.cpp`, the specification and this file. Untracked and
+  unrelated: the generated `experiments/matrix4_evidence/output*` directories.
+- **CI:** run `48979962419` on `1afc421` passed. The uncommitted fix has not
+  run in CI.
 
 **Status**
 - ARNSF Stage 2 (Math Core) is **IN PROGRESS** (see Stage 2 below).
@@ -46,27 +48,49 @@ Recorded 2026-12-12; verify against Git before relying on it.
 - The Stage 2 table and remaining-work list below were updated only for
   `Matrix4`; other rows (for example Euler angles, numerical accuracy, tests)
   may be stale and need a status pass.
+- **`Matrix3` inversion fix: implemented, checked locally, not yet accepted or
+  committed** (owner authorized the small option on 2026-12-12).
+
+**`Matrix3` inversion fix (2026-12-12)**
+- `tryInverse` now rejects a `det` that is not a normal number and a computed
+  inverse with a NaN or Inf element; `inverse` asserts the same (level 1: `det`;
+  level 2: finite inverse and condition limit). Rules and limits: specification
+  §8.4, "`Matrix3` inversion: rejections and limits".
+- Closed: a NaN inverse accepted from finite input, and wrong inverses (up to a
+  wrong sign) from a subnormal `det`, also through `tryAffineInverse`.
+- Cost: a well-conditioned matrix with `det` below the normal range is now
+  rejected (`s·I`: about `s < 2.3e-13` `float`, `2.8e-103` `double`).
+- Checks: MSVC 19.51 Debug and Release; GCC 15.2 and Clang 21.1.8 Debug and
+  Release on WSL; the new unit tests also with contraction effective;
+  clang-format, clang-tidy, `check_sources.py`. On WSL the
+  `static_source_checks` test timed out on the Windows-mounted tree; the same
+  script passes on Windows.
+- Review: one Opus round (0 blocker, 0 major, 3 minor, all wording). The wording
+  fixes were **not re-reviewed**.
+
+**Open limitations (no decision recorded)**
+- Exact or computed condition number: with contraction, a `float` matrix with
+  three equal columns `(1, 0.1f, 0.3f)` is still accepted.
+- With contraction, `inverse(m)` and `*tryInverse(m)` can differ in the last
+  bits (seen with MSVC `float` after the change and with Clang before and after;
+  not with GCC). The existing test of bit equality therefore runs with
+  contraction off only.
 
 **Not covered / UNVERIFIED**
-- Inverse and condition-estimate accuracy (ADR-035); AArch64.
+- Inverse and condition-estimate accuracy (ADR-035); AArch64; flush-to-zero
+  modes.
 - `tryAffineInverse` may accept an exactly singular `A` (documented limit).
-- The F1 case has not been reproduced in compiled code; the residual check is
-  tested by injection.
+- The `Matrix4` F1 case has not been reproduced in compiled code; the residual
+  check is tested by injection.
 - The contraction test expects fusion where it is permitted, not required.
 - No micro-benchmark baseline is recorded (§8.4.7 Integration row).
-- The last comment-only and wording fixes after the two review gates were not
-  re-reviewed.
 
-**Separate investigation (needs its own task).** Hypotheses about
-`Matrix3::tryInverse`, not reproduced in compiled code: a NaN in the computed
-inverse may be accepted; with a subnormal determinant, `s·I` for `s` near
-`2·10⁻¹⁵` was accepted with an inverse wrong by about 6% (Python emulation).
-
-**Next task:** the owner chooses it. Geometry is not authorized. A new coding
-session, not the long earlier one, should take the next implementation task.
+**Next task:** the owner chooses it. Geometry is not authorized.
 
 **Waiting on owner**
-- Choice of the next task.
+- Acceptance of the `Matrix3` fix and its §8.4 wording; authorization to commit.
+- Whether the §8.4 `Matrix3` rule should promise anything about the exact
+  condition number.
 
 **Boundaries**
 - Preserve all accepted architectural and mathematical decisions.

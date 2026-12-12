@@ -203,17 +203,28 @@ template <std::floating_point T>
 }
 }  // namespace detail
 
-/// Inverse, or `std::nullopt` if `det(m)` is zero or non-finite, or if the
-/// ∞-norm condition number `κ∞ = ‖m‖∞ · ‖m⁻¹‖∞` exceeds `maxCondition`
-/// (default `1/√ε`). The criterion is relative, i.e. invariant under `m → s·m`.
+/// Inverse, or `std::nullopt` if any of the following holds:
+/// - the computed `det(m)` is not a normal number (zero, subnormal, ±∞ or NaN);
+/// - an element of the computed inverse is ±∞ or NaN;
+/// - the computed `κ∞ = ‖m‖∞ · ‖m⁻¹‖∞` is not `<= maxCondition` (default
+///   `1/√ε`); a norm or product that overflows gives ±∞ or NaN here.
+///
+/// The condition limit is relative, but the determinant test is not: a matrix
+/// whose determinant falls below the normal range is rejected even if it is
+/// well conditioned (for `s·I`, about `s < 2.3e-13` for `float` and
+/// `s < 2.8e-103` for `double`). A returned value is not proof that `m` is
+/// invertible, and its accuracy is UNVERIFIED.
 template <std::floating_point T>
 [[nodiscard]] std::optional<Matrix3<T>> tryInverse(const Matrix3<T>& m,
                                                    T maxCondition = defaultMaxCondition<T>()) noexcept {
     const T det = determinant(m);
-    if (det == T{0} || !isFinite(det)) {
+    if (!std::isnormal(det)) {  // Subnormal det is rejected: it can be badly rounded.
         return std::nullopt;
     }
     const Matrix3<T> inv = detail::inverseUnchecked(m, det);
+    if (!isFinite(inv)) {  // Must precede the norm: std::max in it would drop a NaN.
+        return std::nullopt;
+    }
     const T condition = detail::infinityNorm(m) * detail::infinityNorm(inv);
     if (!(condition <= maxCondition)) {  // Also rejects NaN.
         return std::nullopt;
@@ -221,14 +232,16 @@ template <std::floating_point T>
     return inv;
 }
 
-/// Inverse. Precondition: `m` invertible. Level 1 asserts `det ≠ 0` and finite;
-/// level 2 also asserts `κ∞ ≤ 1/√ε`.
+/// Inverse. Precondition: `tryInverse(m)` accepts `m`. Level 1 asserts that the
+/// computed `det(m)` is a normal number; level 2 also asserts that the computed
+/// inverse is finite and `κ∞ ≤ 1/√ε`.
 template <std::floating_point T>
 [[nodiscard]] Matrix3<T> inverse(const Matrix3<T>& m) {
     const T det = determinant(m);
-    ARNSF_ASSERT(det != T{0} && isFinite(det));
+    ARNSF_ASSERT(std::isnormal(det));
     const Matrix3<T> inv = detail::inverseUnchecked(m, det);
-    ARNSF_ASSERT_EXPENSIVE(detail::infinityNorm(m) * detail::infinityNorm(inv) <= defaultMaxCondition<T>());
+    ARNSF_ASSERT_EXPENSIVE(isFinite(inv) &&
+                           detail::infinityNorm(m) * detail::infinityNorm(inv) <= defaultMaxCondition<T>());
     return inv;
 }
 

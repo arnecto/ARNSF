@@ -9,6 +9,7 @@ arnsf_add_catch_test(arnsf_math_tests
         test_conventions.cpp
         test_euler.cpp
         test_matrix3.cpp
+        test_matrix3_inverse.cpp
         test_matrix4.cpp
         test_matrix4_inverse.cpp
         test_quaternion.cpp
@@ -26,14 +27,14 @@ include("${CMAKE_CURRENT_LIST_DIR}/HeaderConfigChecks.cmake")
 arnsf_header_config_checks(euler.hpp "${CMAKE_CURRENT_LIST_DIR}/config/euler_config_probe.cpp")
 arnsf_header_config_checks(matrix4.hpp "${CMAKE_CURRENT_LIST_DIR}/config/matrix4_config_probe.cpp")
 
-# Contraction-effective build of the Matrix4 inversion tests (§8.4.7, ADR-037 item 9): an
-# exception, for tests only, to the contraction-off rule of §10.9 (ROADMAP M0-AC-07). The
+# Contraction-effective build of the Matrix3 and Matrix4 inversion tests (§8.4.7, ADR-037 item 9):
+# an exception, for tests only, to the contraction-off rule of §10.9 (ROADMAP M0-AC-07). The
 # fusion probe in test_matrix4_fusion.cpp fails if the flags produce no fusion. The options added
 # here come after ARNSF's own and override them. Running it needs a CPU with FMA (and AVX2 on
 # MSVC).
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$")
     set(_arnsf_contraction arnsf_math_contraction_tests)
-    add_executable(${_arnsf_contraction} test_matrix4_inverse.cpp test_matrix4_fusion.cpp)
+    add_executable(${_arnsf_contraction} test_matrix3_inverse.cpp test_matrix4_inverse.cpp test_matrix4_fusion.cpp)
     target_link_libraries(${_arnsf_contraction} PRIVATE arnsf_test_main arnsf::math)
     target_compile_definitions(${_arnsf_contraction} PRIVATE ARNSF_TEST_CONTRACTION_EFFECTIVE)
     arnsf_apply_build_flags(${_arnsf_contraction})

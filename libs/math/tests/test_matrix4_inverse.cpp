@@ -643,3 +643,22 @@ TEMPLATE_TEST_CASE("Matrix4 inversion returns under FTZ and DAZ (no decision or 
     REQUIRE(calls == 24);  // every call returned; the sanitizer configuration checks for UB
 }
 #endif
+
+TEMPLATE_TEST_CASE("tryAffineInverse rejects a subnormal determinant of the scaled linear part", "[matrix4]", float,
+                   double) {
+    using T = TestType;
+    const T u = std::numeric_limits<T>::denorm_min();
+    // Exactly singular: columns 0 and 2 are equal and column 1 is subnormal. No scaling takes
+    // place (the largest element is in [1, 2)).
+    const std::array<T, 3> v{T(1.0625), T(1.21875), T(1.765625)};
+    const std::array<T, 3> c1{T{-15} * u, T{-5} * u, T{39} * u};
+    auto m = Matrix4<T>::identity();
+    for (std::size_t r = 0; r < 3; ++r) {
+        volatile T a = v[r];
+        volatile T b = c1[r];
+        m(r, 0) = a;
+        m(r, 1) = b;
+        m(r, 2) = a;
+    }
+    REQUIRE_FALSE(tryAffineInverse(m).has_value());
+}
