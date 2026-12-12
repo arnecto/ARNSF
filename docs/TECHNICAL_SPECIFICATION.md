@@ -512,7 +512,7 @@ conversions through one generic algorithm covering all 12 axis sequences, each
 explicitly identified as intrinsic or extrinsic. Only this scope is decided.
 The detailed specification of these types and conversions is drafted in
 §8.4.1–§8.4.7 (task T2). The owner approved `Vector2`, `Vector4`, the Euler
-angles and `Matrix4` without inversion on 2026-12-11; the inversion awaits owner approval.
+angles and `Matrix4` without inversion on 2026-12-11, and the inversion on 2026-12-12.
 
 Header-only (`arnsf_math` is an INTERFACE target linking `arnsf::core`).
 `constexpr` where the standard permits (`std::sqrt` is not `constexpr` before

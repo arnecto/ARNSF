@@ -32,6 +32,8 @@ Recorded 2026-12-12; verify against Git before relying on it.
 
 **Repository state**
 - `main`, equal to `origin/main`. `Matrix3` inversion fix: `a0a86fb`.
+- The Stage 2 status pass is the latest change to this file; check Git whether
+  it is committed.
 - Untracked and unrelated: the generated `experiments/matrix4_evidence/output*`
   directories.
 - **CI:** run `48987451691` on `a0a86fb` passed all jobs. CI on the later
@@ -42,9 +44,9 @@ Recorded 2026-12-12; verify against Git before relying on it.
 - `Vector2`, `Vector4`, Euler angles and `Matrix4` (including `tryInverse`,
   `inverse`, `tryAffineInverse`) are approved, implemented and pass CI; the
   inversion was accepted by the owner on 2026-12-12 (ADR-037 item 9).
-- The Stage 2 table and remaining-work list below were updated only for
-  `Matrix4`; other rows (for example Euler angles, numerical accuracy, tests)
-  may be stale and need a status pass.
+- The Stage 2 table and remaining-work list were brought up to date on
+  2026-12-12. Open: geometry (specified, not implemented), micro-benchmark
+  baselines and a case-by-case check of the §8.4.7 test rows.
 - **`Matrix3` inversion fix: implemented, committed, CI passed** (owner chose the
   small option and authorized the commit on 2026-12-12).
 
@@ -80,7 +82,8 @@ Recorded 2026-12-12; verify against Git before relying on it.
 - The `Matrix4` F1 case has not been reproduced in compiled code; the residual
   check is tested by injection.
 - The contraction test expects fusion where it is permitted, not required.
-- No micro-benchmark baseline is recorded (§8.4.7 Integration row).
+- No micro-benchmark baseline is recorded for the new Stage 2 types (§8.4.7
+  Integration row).
 
 **Next task:** the owner chooses it. Geometry is not authorized.
 
@@ -228,26 +231,17 @@ artifacts not required (D4).
 | Vector2 | COMPLETE | Spec §8.4.2; tests and CI passed (commit `561301c`) |
 | Vector3 | COMPLETE | `vector3.hpp`, `test_vector3.cpp`; M0-AC-16, -17 |
 | Vector4 | COMPLETE | Spec §8.4.3; tests and CI passed (commit `561301c`) |
-| Matrix3 | COMPLETE | `matrix3.hpp`, `test_matrix3.cpp`; M0-AC-16, -17 |
+| Matrix3 | COMPLETE | `matrix3.hpp`, `test_matrix3.cpp`, `test_matrix3_inverse.cpp`; M0-AC-16, -17; inversion rejections fixed in `a0a86fb` (CI run `48987451691`) |
 | Matrix4 | COMPLETE | Spec §8.4.4, including the inversion; CI passed (commit `c1f6885`, run `48979356799`); accepted 2026-12-12. Accuracy UNVERIFIED (ADR-035) |
 | Quaternion | COMPLETE | `quaternion.hpp`, `test_quaternion.cpp`; M0-AC-16, -17 |
 | Transform | COMPLETE | `transform.hpp`, `test_transform.cpp`; M0-AC-16, -17 |
-| Coordinate systems | **PARTIAL** | Frames, notation and composition (spec §8.1–8.2) implemented and covered by the five convention tests. Euler-angle conversions with named conventions (Phase 1 remainder) not implemented |
+| Coordinate systems | COMPLETE | Frames, notation and composition (spec §8.1–8.2) with the five convention tests; Euler-angle conversions for the 24 named orders (spec §8.4.5, §8.4.6; `euler.hpp`, `test_euler.cpp`; commit `561301c`, CI run `48874994267`) |
 | Geometric operations | **PARTIAL** (scope per D3, D5) | Algebraic operations exist (dot, cross, rotate, apply, compose, inverse). The stage 2 general-purpose geometry of D3 and D5 (primitives including sphere, box and capsule; distances, projections, closest points, containment, basic intersections) is drafted in spec §8.5 — decisions G-1 … G-6 (ADR-026, ADR-028) and G-13 (ADR-027) approved; G-7 (numerical accuracy, ADR-029) **APPROVED — NOT IMPLEMENTED**; G-9 (module form: hybrid static library, ADR-030, clarified by ADR-031) approved; G-11 (public API shape, ADR-032) approved; G-8 (boundary inclusion: closed sets, ADR-033) approved; G-10 (segment and line pair closest points, ADR-034) approved; G-12 closed — not in Stage 2 (ADR-035); `tryClosestPoints(Line, Line)` deferred from Stage 2 (ADR-035) — and not implemented; no G-7 regression test has been executed. Mass properties belong to stage 3, collision-specific geometry to stage 4 |
-| Numerical accuracy | **PARTIAL** | Rules of spec §8.4 (no global epsilon, scaled normalization, relative condition limit, justified tolerances) implemented and tested for the M0 types; still needed for Vector2, Vector4, Matrix4 |
-| Tests of math operations | **PARTIAL** | Unit, property and convention tests pass in CI for the M0 types; tests for the remaining types are missing |
+| Numerical accuracy | COMPLETE (ADR-035 sign-off policy) | Rules of spec §8.4 (no global epsilon, scaled normalization, relative condition limit, justified tolerances) implemented and tested. Accuracy items marked UNVERIFIED in the specification stay UNVERIFIED and are not guarantees |
+| Tests of math operations | **PARTIAL** | Unit, property, convention, termination and configure-time tests of the math types pass in CI (run `48987451691`). The §8.4.7 rows were not re-compared case by case in the 2026-12-12 status pass (remaining work 3); micro-benchmark baselines are remaining work 2 |
 
 **Stage 2 remaining work:**
-1. `Vector2`, `Vector4`, `Matrix4` with the conventions, comparison and
-   threshold rules of spec §8.2/§8.4, with unit and property tests. Scope per
-   ADR-035: `Vector2` and `Vector4` as aggregates following the `Vector3`
-   rules; `Matrix4` general column-major 4×4 with `tryInverse` and affine
-   helpers. Their detailed specification (task T2, spec §8.4) is drafted and
-   must be approved first.
-2. Euler-angle conversions: one generic algorithm covering all 12 axis
-   sequences, each explicitly identified as intrinsic or extrinsic (ADR-035);
-   specification drafted in task T2 (spec §8.4), awaiting approval.
-3. General-purpose geometry per D3 and D5: the specification is drafted in
+1. General-purpose geometry per D3 and D5: the specification is drafted in
    spec §8.5; G-1 … G-6 (ADR-026, ADR-028) and G-13 (ADR-027) are approved;
    G-7 (ADR-029) is **APPROVED — NOT IMPLEMENTED** (spec §8.5.6); G-9
    (ADR-030) is approved: `arnsf_geometry` will be a hybrid static library
@@ -267,8 +261,13 @@ artifacts not required (D4).
    exception; the production configuration keeps contraction disabled,
    ADR-015; ADR-031). Geometry templates support `float` and `double` only
    (spec §8.5.2, ADR-031).
-4. Micro-benchmark baselines for the new types (Phase 1 exit criterion).
-5. Full CI run on the final commit, then record stage 2 here.
+2. Micro-benchmark baselines for the new types (Phase 1 exit criterion, spec
+   §8.4.7 Integration row). Benchmarks exist for `Matrix4` `tryInverse` and
+   `tryAffineInverse` without a recorded baseline; there are none for
+   `Vector2`, `Vector4`, the other `Matrix4` operations or the Euler
+   conversions.
+3. Compare the §8.4.7 rows with the tests case by case, then a full CI run on
+   the final commit, then record stage 2 here.
 
 **Stage 2 sign-off policy (ADR-035).** Stage 2 may be declared complete when
 all in-scope functionality is implemented and its specified mandatory tests
@@ -402,7 +401,7 @@ was recorded on 2026-11-21 from commit `a69b6cd`.
 Scope:
 - `math`: `Vector2`, `Vector4`, `Matrix4`, Euler-angle conversions for all
   12 axis sequences, each named intrinsic or extrinsic (scope per ADR-035;
-  specification drafted in task T2, awaiting approval).
+  task T2, approved and implemented; accuracy UNVERIFIED).
 - `geometry` (stage 2 part, owner decisions D3 and D5; specification draft
   in spec §8.5 — G-1 … G-6 and G-13 approved (ADR-026, ADR-027, ADR-028),
   G-7 and G-9 approved — not implemented (ADR-029, ADR-030, ADR-031; hybrid static
