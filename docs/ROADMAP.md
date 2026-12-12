@@ -31,19 +31,39 @@ Current handoff note, **replaced** (not appended to) at the end of each task.
 Recorded 2026-12-12; verify against Git before relying on it.
 
 **Repository state**
-- `main`: the §8.5 corrections and approval are in the latest commit that
-  touches this file (check Git for its hash and whether it is pushed).
+- `main`: geometry part 0 is in the latest commit that touches this file (check
+  Git for its hash and whether it is pushed).
 - Untracked and unrelated: the generated `experiments/matrix4_evidence/output*`
   directories.
-- **CI:** run `48999458620` on `1bee015` passed all jobs. The result for the later
-  documentation commit is not recorded here.
+- **CI:** the run on the part 0 commit is not recorded here. Run `48999458620`
+  on `1bee015` passed.
 
 **Status**
-- ARNSF Stage 2 (Math Core) is **IN PROGRESS** (see Stage 2 below). Of its
-  remaining work, the micro-benchmark baselines of the math types are recorded;
-  general-purpose geometry and the final sign-off are left.
-- Geometry is **not implemented**. Spec §8.5 is **approved for implementation**
-  (owner, 2026-12-12). Only part 0 below is authorized (2026-12-12).
+- ARNSF Stage 2 (Math Core) is **IN PROGRESS** (see Stage 2 below).
+- Geometry part 0 (module skeleton: `arnsf_geometry`, floating-point model
+  guards, FP1 configure checks, wiring) is **implemented and reviewed**; the
+  owner asked for its commit on 2026-12-12. No geometry type or operation
+  exists. Spec §8.5 is approved (owner, 2026-12-12).
+
+**Part 0 checks** (2026-12-12, on the final code)
+- MSVC: Debug 34/34, Release 35/35, consumer 2/2 in both.
+- WSL, GCC 15.2 and Clang 21: Debug and Release 35/35, no-exceptions, consumer
+  and the configure checks including x87 passed; clang-format 22 and
+  clang-tidy 22 clean.
+- `tools/check_sources.py` passed. An earlier WSL `static_source_checks`
+  failure came from build directories named `b_*` inside the copied tree: the
+  checker skips only known names and `build*`.
+
+**Part 0 review**
+- Sonnet: 0 blocker, 0 major, 2 minor, escalation recommended.
+- Opus 5.5, round 1: 0 blocker, 0 major, 3 minor. Round 2, the last one, on the
+  corrections: 1 minor, fixed by narrowing a comment (not re-reviewed).
+- Fixed: guard comment and message wording; IPO pinned off on `arnsf_geometry`
+  (checked with MSVC only).
+- Open: the consumer fast-math question below. On GCC and Clang, reassociation
+  flags that define no fast-math macro are neither detected nor overridden;
+  this matters once compiled numerical code exists (part 3 onwards at latest).
+  Raw `-flto`/`/GL` and custom-configuration IPO variables are not overridden.
 
 **§8.5 review and approval (2026-12-12)**
 - Consistency review: 0 blocker, 4 major, 10 minor. Corrected: the
@@ -77,9 +97,14 @@ comparison, benchmarks, sign-off.
 - The micro-benchmark baseline covers one machine that was not idle, one
   compiler and `double` only; the owner kept it.
 
-**Next task:** geometry part 0 (module skeleton).
+**Next task:** part 1, which needs its own authorization.
 
 **Waiting on owner**
+- A GCC or Clang consumer that compiles everything with `-ffast-math` can no
+  longer build ARNSF, even without using geometry. Accept and document this,
+  keep `arnsf_geometry` out of such a consumer's default build, or override the
+  flags on ARNSF targets (changes the §10.9 flag set).
+- Whether "no IPO/LTO" (§8.5.2) also binds consumer-built geometry.
 - Whether Line–Triangle intersection (roadmap D3) is in stage 2.
 - Whether the §8.4 `Matrix3` rule should promise anything about the exact
   condition number.
@@ -237,9 +262,9 @@ artifacts not required (D4).
    spec §8.5; G-1 … G-6 (ADR-026, ADR-028) and G-13 (ADR-027) are approved;
    G-7 (ADR-029) is **APPROVED — NOT IMPLEMENTED** (spec §8.5.6); G-9
    (ADR-030) is approved: `arnsf_geometry` will be a hybrid static library
-   (spec §8.5.2), not yet created; G-11 (ADR-032) is approved: free function
-   templates for every operation (spec §8.5.5). Geometry implementation has
-   not started. G-8 (ADR-033) is approved: closed sets, G-7 unchanged, `contains`
+   (spec §8.5.2); its skeleton (target and floating-point guards) exists; G-11 (ADR-032) is approved: free function
+   templates for every operation (spec §8.5.5). No geometry type or
+   operation is implemented yet. G-8 (ADR-033) is approved: closed sets, G-7 unchanged, `contains`
    numerically UNVERIFIED (spec §8.5.5.3). G-10 (ADR-034) is approved:
    segment-pair closest points (spec §8.5.5.2, §8.5.6.13); floating-point
    accuracy UNVERIFIED; `tryClosestPoints(Line, Line)` is deferred from

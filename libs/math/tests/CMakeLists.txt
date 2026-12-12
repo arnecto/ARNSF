@@ -24,8 +24,8 @@ arnsf_add_catch_test(arnsf_math_tests
 # Configure-time compile tests of the floating-point configuration checks of euler.hpp and
 # matrix4.hpp (§8.4.7).
 include("${CMAKE_CURRENT_LIST_DIR}/HeaderConfigChecks.cmake")
-arnsf_header_config_checks(euler.hpp "${CMAKE_CURRENT_LIST_DIR}/config/euler_config_probe.cpp")
-arnsf_header_config_checks(matrix4.hpp "${CMAKE_CURRENT_LIST_DIR}/config/matrix4_config_probe.cpp")
+arnsf_header_config_checks(math euler.hpp "${CMAKE_CURRENT_LIST_DIR}/config/euler_config_probe.cpp")
+arnsf_header_config_checks(math matrix4.hpp "${CMAKE_CURRENT_LIST_DIR}/config/matrix4_config_probe.cpp")
 
 # Contraction-effective build of the Matrix3 and Matrix4 inversion tests (§8.4.7, ADR-037 item 9):
 # an exception, for tests only, to the contraction-off rule of §10.9 (ROADMAP M0-AC-07). The

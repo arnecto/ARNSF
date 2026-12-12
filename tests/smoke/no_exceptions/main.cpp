@@ -10,6 +10,7 @@
 #include <arnsf/core/handle_table.hpp>
 #include <arnsf/core/log.hpp>
 #include <arnsf/core/types.hpp>
+#include <arnsf/geometry/fp_model.hpp>
 #include <arnsf/math/euler.hpp>
 #include <arnsf/math/matrix3.hpp>
 #include <arnsf/math/matrix4.hpp>
@@ -185,6 +186,9 @@ int main() {
     const auto byRows = math::Matrix4d::fromRows(a0, a1, a2, a3);
     check(byColumns.column(1) == a1 && byRows.row(1) == a1 && math::transpose(byColumns) == byRows,
           "math: Matrix4 fromColumns, fromRows and transpose");
+
+    // Geometry module skeleton (stage 2): the compiled library links.
+    check(geometry::detail::compiledFltEvalMethod() == 0, "geometry: library linked");
 
     if (g_failures == 0) {
         std::fprintf(stdout, "arnsf smoke: all checks passed\n");

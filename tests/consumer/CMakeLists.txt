@@ -21,7 +21,7 @@ add_subdirectory("${_arnsf_source}" arnsf)
 enable_testing()
 
 add_executable(arnsf_consumer main.cpp)
-target_link_libraries(arnsf_consumer PRIVATE arnsf::core arnsf::math)
+target_link_libraries(arnsf_consumer PRIVATE arnsf::core arnsf::math arnsf::geometry)
 target_compile_definitions(arnsf_consumer PRIVATE "ARNSF_CONSUMER_CONFIG_NAME=\"$<CONFIG>\"")
 add_test(NAME consumer.run COMMAND arnsf_consumer)
 

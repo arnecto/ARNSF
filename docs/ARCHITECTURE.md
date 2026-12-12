@@ -131,7 +131,8 @@ Notes on specific edges:
   pipeline can compose lower modules directly.
 
 **Enforcement:** from M0, the static include-rule check (spec §11.5) plus the
-CMake target graph. In M0 only `core` and `math` exist.
+CMake target graph. In M0 only `core` and `math` existed; `geometry` was added in Phase 1 as a
+skeleton.
 
 ## 4. Repository layout
 
@@ -159,7 +160,8 @@ ARNSF/
 │   │   ├── src/                      # .cpp + PRIVATE headers
 │   │   └── tests/                    # unit tests for this module
 │   ├── math/        (same layout; header-only)
-│   ├── geometry/    numerics/  collision/  dynamics/      (added in later phases)
+│   ├── geometry/    (compiled library; skeleton)
+│   ├── numerics/    collision/  dynamics/                 (added in later phases)
 │   └── materials/   deformation/  world/                  (added in later phases)
 ├── tests/
 │   ├── support/                # approx helpers, deterministic RNG, allocation counter,

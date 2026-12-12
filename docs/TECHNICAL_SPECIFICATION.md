@@ -1409,7 +1409,8 @@ material, feature ids or contact data).
   dependency (ADR-013).
 - **Module form [G-9, approved; [ADR-030](DECISIONS.md#adr-030--geometry-module-form-hybrid-static-library)].**
   `arnsf_geometry` is a **static library** (ADR-018) with public headers and
-  compiled sources. It is not implemented yet.
+  compiled sources. Its skeleton (target and floating-point guards, no geometry
+  type or operation) is implemented.
   - *Public headers* (`include/arnsf/geometry/`) contain: class templates and
     their data layouts; trivial accessors and default states; tolerance types;
     result tags, payloads and variant aliases; declarations of the numerical

@@ -32,9 +32,10 @@ endif()
 
 include(ArnsfDependencies)
 
-# Library modules (ARCHITECTURE §2–§3). Only core and math exist in M0.
+# Library modules (ARCHITECTURE §2–§3). Only core, math and geometry exist so far.
 add_subdirectory(libs/core)
 add_subdirectory(libs/math)
+add_subdirectory(libs/geometry)
 
 # The framework-free smoke executable is built whenever tests are built and in
 # the no-exceptions configuration (TECHNICAL_SPECIFICATION §6.5).
@@ -46,6 +47,7 @@ if(ARNSF_BUILD_TESTS)
     add_subdirectory(tests/support)
     add_subdirectory(libs/core/tests)
     add_subdirectory(libs/math/tests)
+    add_subdirectory(libs/geometry/tests)
     add_subdirectory(tests/termination)
     add_subdirectory(tests/static_checks)
 endif()

@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 //
-// Host-style consumer of arnsf::core and arnsf::math via add_subdirectory
+// Host-style consumer of arnsf::core, arnsf::math and arnsf::geometry via add_subdirectory
 // (M0-AC-06) that also checks configuration propagation (M0-AC-08).
 
 #include <arnsf/core/config.hpp>
 #include <arnsf/core/error.hpp>
 #include <arnsf/core/handle_table.hpp>
 #include <arnsf/core/log.hpp>
+#include <arnsf/geometry/fp_model.hpp>
 #include <arnsf/math/euler.hpp>
 #include <arnsf/math/matrix4.hpp>
 #include <arnsf/math/transform.hpp>
@@ -119,6 +120,12 @@ int main() {
         affine * Vector4d{1.0, 1.0, 1.0, 1.0} != Vector4d{3.0, 6.0, 7.0, 1.0} || byColumns.column(1) != a1 ||
         byRows.row(1) != a1 || arnsf::math::transpose(byColumns) != byRows) {
         std::printf("consumer: FAILURE: Matrix4 construction, parts or products\n");
+        ++failures;
+    }
+
+    // Geometry: the compiled library links (module skeleton, no geometry API yet).
+    if (arnsf::geometry::detail::compiledFltEvalMethod() != 0) {
+        std::printf("consumer: FAILURE: geometry\n");
         ++failures;
     }
 
