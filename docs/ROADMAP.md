@@ -31,11 +31,14 @@ Current handoff note, **replaced** (not appended to) at the end of each task.
 Recorded 2026-12-12; verify against Git before relying on it.
 
 **Repository state**
-- `main`; test-coverage change: `c8f2891`.
+- `main` at `fa6be43`.
+- Uncommitted: `benchmarks/micro/math_benchmarks.cpp` (new benchmarks) and this
+  section.
 - Untracked and unrelated: the generated `experiments/matrix4_evidence/output*`
   directories.
 - **CI:** run `48994882900` on `c8f2891` passed all jobs, including the x87
-  check. CI on the later documentation-only commit was not checked.
+  check. CI on the later documentation-only commits was not checked, and the
+  uncommitted benchmarks have not run in CI.
 
 **Status**
 - ARNSF Stage 2 (Math Core) is **IN PROGRESS** (see Stage 2 below).
@@ -43,28 +46,24 @@ Recorded 2026-12-12; verify against Git before relying on it.
   `inverse`, `tryAffineInverse`) and the `Matrix3` inversion fix (`a0a86fb`)
   are implemented and pass CI.
 
-**Test-coverage gaps (2026-12-12, tests and CI only)**
-- A §8.4.7 comparison in the coordinating chat found 141 of 149 required cases
-  covered. It was not repeated here, and this change was not checked against it
-  case by case.
-- Closed: the x87 (`FLT_EVAL_METHOD != 0`) rejection check is required in the
-  `linux-gcc` debug CI job (`ARNSF_REQUIRE_X87_CHECK=ON` with
-  `g++-14-multilib`; elsewhere it still skips); smoke and consumer call the
-  listed `Vector2`, `Vector4` and `Matrix4` functions; `float` termination
-  programs for the two `Matrix3` inversion assertions; the exactly singular
-  `Matrix3` case asserts a subnormal `det`.
-- Checks: MSVC 19.51 Debug and Release; GCC 15.2 and Clang 21.1.8 Debug and
-  Release on WSL, the x87 check executing in GCC Debug and Release and Clang
-  Debug (option ON); GCC and Clang `no-exceptions`; consumer (MSVC, GCC,
-  Clang); clang-format 22; clang-tidy 22 on the CI file set;
-  `check_sources.py` (on WSL run on a clean copy, not through CTest).
-- Review: two `arnsf-reviewer-sonnet` rounds. Round 1: 0 blocker, 0 major, 1
-  minor; its consumer and matrix-symmetry points were applied. Round 2 (changed
-  parts): no findings.
-- Owner decision 2026-12-12: a representative set is enough for the Integration
-  row. Smoke and consumer do not call every Stage 2 function (for
-  example `Matrix4` `+`, `-`, scalar `*`, `setColumn`, `isFinite`, and the
-  `minLength` overloads).
+**Micro-benchmarks of the new Stage 2 types (2026-12-12): PARTIAL**
+- Added, not committed: 11 benchmarks in `double` for `Vector2` and `Vector4`
+  (dot, `tryNormalize`), `Matrix4` (multiply, matrix-vector, determinant,
+  `transformPoint`, `fromTransform`) and both Euler conversions.
+- **No baseline is recorded yet.** It needs a clean committed tree (M0 procedure,
+  `benchmarks/results/`, spec §9.8), and the commit is not authorized. The
+  untracked `output*` directories make this checkout count as dirty, so measure
+  from a separate clean clone of the commit.
+- Checks (MSVC 19.51, Windows): `bench` preset build;
+  `ctest --preset bench -R benchmarks` (2 of 2); clang-format 22; clang-tidy 22
+  on the CI file set; `check_sources.py`. `benchmarks/` is outside the CI
+  clang-tidy set; run on the benchmark file it reports findings in both old and
+  new lines.
+- Review: one round, no findings. The `arnsf-reviewer-sonnet` definition ran on
+  Opus 5.5 because the model-router hook blocked the Sonnet run.
+- Limits to record with the baseline: the Euler figures average all 24 orders;
+  the gimbal-lock branch is effectively never measured; the `Matrix4` inputs are
+  one class of well-conditioned affine matrices.
 
 **Open limitations (no decision recorded)**
 - Exact or computed condition number: with contraction, a `float` matrix with
@@ -83,10 +82,11 @@ Recorded 2026-12-12; verify against Git before relying on it.
 - No micro-benchmark baseline is recorded for the new Stage 2 types (§8.4.7
   Integration row).
 
-**Next task:** the owner chooses it. Geometry is not authorized. Micro-benchmark
-baselines are a separate task.
+**Next task:** after the owner authorizes a commit of the benchmark code, record
+the baseline from that commit on an idle machine. Geometry is not authorized.
 
 **Waiting on owner**
+- Authorization to commit the benchmark code.
 - Whether the §8.4 `Matrix3` rule should promise anything about the exact
   condition number.
 
