@@ -31,12 +31,11 @@ Current handoff note, **replaced** (not appended to) at the end of each task.
 Recorded 2026-12-12; verify against Git before relying on it.
 
 **Repository state**
-- `main`; the test-coverage change below is the latest commit that touches
-  this file (check Git for its hash and whether it is pushed).
+- `main`; test-coverage change: `c8f2891`.
 - Untracked and unrelated: the generated `experiments/matrix4_evidence/output*`
   directories.
-- **CI:** run `48988600443` on `ef30b43` passed. The result for the
-  test-coverage commit, including the x87 job, is not recorded yet.
+- **CI:** run `48994882900` on `c8f2891` passed all jobs, including the x87
+  check. CI on the later documentation-only commit was not checked.
 
 **Status**
 - ARNSF Stage 2 (Math Core) is **IN PROGRESS** (see Stage 2 below).
@@ -62,10 +61,10 @@ Recorded 2026-12-12; verify against Git before relying on it.
 - Review: two `arnsf-reviewer-sonnet` rounds. Round 1: 0 blocker, 0 major, 1
   minor; its consumer and matrix-symmetry points were applied. Round 2 (changed
   parts): no findings.
-- Not covered: smoke and consumer still do not call every Stage 2 function (for
+- Owner decision 2026-12-12: a representative set is enough for the Integration
+  row. Smoke and consumer do not call every Stage 2 function (for
   example `Matrix4` `+`, `-`, scalar `*`, `setColumn`, `isFinite`, and the
-  `minLength` overloads). The §8.4.7 Integration row does not say whether
-  every function is required.
+  `minLength` overloads).
 
 **Open limitations (no decision recorded)**
 - Exact or computed condition number: with contraction, a `float` matrix with
@@ -88,7 +87,6 @@ Recorded 2026-12-12; verify against Git before relying on it.
 baselines are a separate task.
 
 **Waiting on owner**
-- Whether "exercise the new APIs" (§8.4.7 Integration) means every function.
 - Whether the §8.4 `Matrix3` rule should promise anything about the exact
   condition number.
 
@@ -238,7 +236,7 @@ artifacts not required (D4).
 | Coordinate systems | COMPLETE | Frames, notation and composition (spec §8.1–8.2) with the five convention tests; Euler-angle conversions for the 24 named orders (spec §8.4.5, §8.4.6; `euler.hpp`, `test_euler.cpp`; commit `561301c`, CI run `48874994267`) |
 | Geometric operations | **PARTIAL** (scope per D3, D5) | Algebraic operations exist (dot, cross, rotate, apply, compose, inverse). The stage 2 general-purpose geometry of D3 and D5 (primitives including sphere, box and capsule; distances, projections, closest points, containment, basic intersections) is drafted in spec §8.5 — decisions G-1 … G-6 (ADR-026, ADR-028) and G-13 (ADR-027) approved; G-7 (numerical accuracy, ADR-029) **APPROVED — NOT IMPLEMENTED**; G-9 (module form: hybrid static library, ADR-030, clarified by ADR-031) approved; G-11 (public API shape, ADR-032) approved; G-8 (boundary inclusion: closed sets, ADR-033) approved; G-10 (segment and line pair closest points, ADR-034) approved; G-12 closed — not in Stage 2 (ADR-035); `tryClosestPoints(Line, Line)` deferred from Stage 2 (ADR-035) — and not implemented; no G-7 regression test has been executed. Mass properties belong to stage 3, collision-specific geometry to stage 4 |
 | Numerical accuracy | COMPLETE (ADR-035 sign-off policy) | Rules of spec §8.4 (no global epsilon, scaled normalization, relative condition limit, justified tolerances) implemented and tested. Accuracy items marked UNVERIFIED in the specification stay UNVERIFIED and are not guarantees |
-| Tests of math operations | **PARTIAL** | Unit, property, convention, termination and configure-time tests of the math types pass in CI (run `48988600443`). A §8.4.7 comparison found a few gaps; the listed ones are closed in an uncommitted change that CI has not run (see Resume here). Micro-benchmark baselines are remaining work 2 |
+| Tests of math operations | COMPLETE | Unit, property, convention, termination and configure-time tests pass in CI, including the x87 check (commit `c8f2891`, run `48994882900`). A §8.4.7 comparison found 141 of 149 cases covered; the gaps it listed are closed, and the comparison was not repeated. Owner decision 2026-12-12: for the Integration row, a representative set of the new APIs in smoke and consumer is enough. Micro-benchmark baselines are remaining work 2 |
 
 **Stage 2 remaining work:**
 1. General-purpose geometry per D3 and D5: the specification is drafted in
@@ -266,8 +264,7 @@ artifacts not required (D4).
    `tryAffineInverse` without a recorded baseline; there are none for
    `Vector2`, `Vector4`, the other `Matrix4` operations or the Euler
    conversions.
-3. Compare the §8.4.7 rows with the tests case by case, then a full CI run on
-   the final commit, then record stage 2 here.
+3. Full CI run on the final commit, then record stage 2 here.
 
 **Stage 2 sign-off policy (ADR-035).** Stage 2 may be declared complete when
 all in-scope functionality is implemented and its specified mandatory tests
