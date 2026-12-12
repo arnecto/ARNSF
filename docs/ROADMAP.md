@@ -31,14 +31,11 @@ Current handoff note, **replaced** (not appended to) at the end of each task.
 Recorded 2026-12-12; verify against Git before relying on it.
 
 **Repository state**
-- `main`, HEAD `1afc421`, equal to `origin/main`.
-- Uncommitted (commit and push are not authorized): the `Matrix3` inversion fix
-  in `matrix3.hpp`; `test_matrix3_inverse.cpp` and two termination tests (new);
-  edits to the math and termination `CMakeLists.txt`, `test_matrix3.cpp`,
-  `test_matrix4_inverse.cpp`, the specification and this file. Untracked and
-  unrelated: the generated `experiments/matrix4_evidence/output*` directories.
-- **CI:** run `48979962419` on `1afc421` passed. The uncommitted fix has not
-  run in CI.
+- `main`, equal to `origin/main`. `Matrix3` inversion fix: `a0a86fb`.
+- Untracked and unrelated: the generated `experiments/matrix4_evidence/output*`
+  directories.
+- **CI:** run `48987451691` on `a0a86fb` passed all jobs. CI on the later
+  documentation-only commit was not checked.
 
 **Status**
 - ARNSF Stage 2 (Math Core) is **IN PROGRESS** (see Stage 2 below).
@@ -48,8 +45,8 @@ Recorded 2026-12-12; verify against Git before relying on it.
 - The Stage 2 table and remaining-work list below were updated only for
   `Matrix4`; other rows (for example Euler angles, numerical accuracy, tests)
   may be stale and need a status pass.
-- **`Matrix3` inversion fix: implemented, checked locally, not yet accepted or
-  committed** (owner authorized the small option on 2026-12-12).
+- **`Matrix3` inversion fix: implemented, committed, CI passed** (owner chose the
+  small option and authorized the commit on 2026-12-12).
 
 **`Matrix3` inversion fix (2026-12-12)**
 - `tryInverse` now rejects a `det` that is not a normal number and a computed
@@ -88,7 +85,7 @@ Recorded 2026-12-12; verify against Git before relying on it.
 **Next task:** the owner chooses it. Geometry is not authorized.
 
 **Waiting on owner**
-- Acceptance of the `Matrix3` fix and its §8.4 wording; authorization to commit.
+- Choice of the next task.
 - Whether the §8.4 `Matrix3` rule should promise anything about the exact
   condition number.
 
