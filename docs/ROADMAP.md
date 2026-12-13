@@ -28,17 +28,18 @@ the technical phases.
 ## Resume here
 
 Current handoff note, **replaced** (not appended to) at the end of each task.
-Recorded 2026-12-13; verify against Git before relying on it.
+Recorded 2026-12-14; verify against Git before relying on it.
 
 **Repository state**
-- Branch `main`. ADR-040 (Accepted) with its specification edits, its
-  implementation and geometry part 6 are committed, together with this section,
-  in one commit on top of `f6134ef`. The owner asked for the commit, **not for a
-  push**: `origin/main` was `f6134ef` when it was made.
+- `main`: `5e71aa8`
+  (`feat(geometry): add the triangle intersections and apply ADR-040`) holds
+  ADR-040 with its specification edits, its implementation and geometry part 6.
+  A documentation commit with this section follows it; both were committed and
+  pushed at the owner's request.
 - Untracked and unrelated: the generated `experiments/matrix4_evidence/output*`
   directories.
-- **CI:** run `49135006071` on `f6134ef` passed, all 17 jobs (`gh run view`,
-  2026-12-13). Neither part 6 nor ADR-040 has **run in CI**.
+- **CI:** run `49169324146` on `5e71aa8` passed, all 17 jobs (`gh run view`,
+  2026-12-14). No job runs on macOS.
 
 **Status**
 - ARNSF Stage 2 (Math Core) is **IN PROGRESS** (see Stage 2 below).
@@ -194,7 +195,7 @@ comparison, benchmarks, sign-off.
   modes (η then acts as 0); header code compiled with FMA contraction by a
   consumer.
 - Parts 3 to 6 and ADR-040 with GCC 14 or Clang 19 locally; part 6 and ADR-040
-  on macOS or in CI.
+  on macOS.
 - No preset or CI job runs UBSan with assertions off (run locally).
 - Correct rounding of the platform `std::fma` beyond the random test inputs.
 - Micro-benchmarks of the queries (part 8).
@@ -203,12 +204,10 @@ comparison, benchmarks, sign-off.
   check is tested by injection.
 - The micro-benchmark baseline covers one machine that was not idle.
 
-**Next task:** none is authorized. Pushing the accepted work (and checking its
-CI run) comes first. Part 7 (segment pairs) would follow and is
+**Next task:** none is authorized. Part 7 (segment pairs) would follow and is
 **not authorized**.
 
 **Waiting on owner**
-- Whether to push the commit with part 6 and ADR-040.
 - The status of rows 32 and 32b while the T6 underflow count is open, and
   whether to authorize that count.
 - Whether to correct the §8.5.7 rows (Z-4, E-3, PC-2, PC-5, PP2, SU-7), clarify
