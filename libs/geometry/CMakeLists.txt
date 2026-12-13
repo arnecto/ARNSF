@@ -3,12 +3,14 @@
 # arnsf::geometry — static library (ARCHITECTURE §2; TECHNICAL_SPECIFICATION §8.5.2; ADR-030).
 # The primitive types and their non-G-7 procedures (factories, transformed, point queries) are
 # defined in the public headers. The compiled sources hold the G-7 procedures implemented so far
-# (scaling, triangle degeneracy and normal, Plane factories and point queries) and the
+# (scaling, triangle degeneracy, normal and point queries, Plane factories and point queries,
+# plane intersections) and the
 # floating-point model guard query.
 
 arnsf_add_module(geometry
     SOURCES
         src/fp_model.cpp
+        src/intersect_plane.cpp
         src/plane.cpp
         src/triangle.cpp
     DEPENDS math core)

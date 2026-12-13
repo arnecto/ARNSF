@@ -9,7 +9,8 @@
 /// be emitted by a consumer's translation unit with the consumer's floating-point flags, and the
 /// linker may then use that copy here too. The operation order is that of §8.4 (`math::dot`,
 /// `math::cross`). Not covered by this: the inline `math::tryNormalize` of the normalizing
-/// `Plane` factories and the inline `isValid` of the triangle assertion.
+/// `Plane` factories and of the line of `intersect(Plane, Plane)`, and the inline `isValid` of
+/// the triangle assertion.
 
 #include <arnsf/math/vector3.hpp>
 

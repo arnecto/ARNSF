@@ -10,6 +10,7 @@
 #include <arnsf/geometry/box.hpp>
 #include <arnsf/geometry/capsule.hpp>
 #include <arnsf/geometry/fp_model.hpp>
+#include <arnsf/geometry/intersection.hpp>
 #include <arnsf/geometry/line.hpp>
 #include <arnsf/geometry/ray.hpp>
 #include <arnsf/geometry/segment.hpp>
@@ -156,6 +157,21 @@ int main() {
         !geometry::isValid(geometry::transformed(bodyToWorld, geometry::Segmentd{}))) {
         std::printf("consumer: FAILURE: geometry primitives\n");
         ++failures;
+    }
+
+    // Geometry intersections (compiled).
+    const auto wall = geometry::Planed::tryFromNormalDistance(arnsf::math::Vector3d::unitX(), 2.0);
+    if (!line || !wall) {
+        std::printf("consumer: FAILURE: geometry primitives for intersections\n");
+        ++failures;
+    } else {
+        const auto crossing = geometry::intersect(*line, *wall);
+        const auto corner = geometry::intersect(*wall, geometry::Planed{});
+        const auto* const hit = std::get_if<geometry::ParametricPoint<double>>(&crossing);
+        if (hit == nullptr || hit->t != 2.0 || !std::holds_alternative<geometry::Lined>(corner)) {
+            std::printf("consumer: FAILURE: geometry intersections\n");
+            ++failures;
+        }
     }
 
     // Geometry point queries.

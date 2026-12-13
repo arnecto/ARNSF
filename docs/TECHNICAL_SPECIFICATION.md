@@ -1377,7 +1377,9 @@ OB-1 and OB-2 need an ADR is an open owner question.
 > `Capsule`, accepted by the owner, 2026-12-13; the scaling procedure, DEG,
 > `tryNormal` and the `Plane` factories and point queries, accepted by the
 > owner, 2026-12-13; `closestPoint`, `distance`, `tryBarycentric` and
-> `flipped` of `Triangle`, accepted by the owner, 2026-12-13). Each further part
+> `flipped` of `Triangle`, accepted by the owner, 2026-12-13; the intersections
+> of lines, rays, segments and planes with planes, accepted by the owner,
+> 2026-12-13). Each further part
 > needs a separate authorization. The open items of
 > §8.5.9 are not decided by this approval. This section
 > specifies the stage 2 (Math Core) part of the `geometry` module. Design
@@ -1423,7 +1425,8 @@ material, feature ids or contact data).
   G-7 procedures, scaling S, DEG (`isDegenerate`, `tryNormal`),
   `tryBarycentric`, the `Plane` factor and factories and the `Plane` point
   queries are implemented, in compiled sources; so are `closestPoint` and
-  `distance` of `Triangle` (§8.5.6.6).
+  `distance` of `Triangle` (§8.5.6.6), and the intersections with planes
+  (§8.5.6.8).
   - *Public headers* (`include/arnsf/geometry/`) contain: class templates and
     their data layouts; trivial accessors and default states; tolerance types;
     result tags, payloads and variant aliases; declarations of the numerical
@@ -1672,8 +1675,9 @@ primitives; `closestPoint` and `distance` of `Line`, `Ray`, `Segment`,
 `Plane`, `Sphere`, `Box` and `Capsule`; `signedDistance` of `Plane`, `Sphere`,
 `Box` and `Capsule`; `contains` of `Sphere`, `Box` and `Capsule`;
 `isDegenerate`, `tryNormal`, `closestPoint`, `distance`, `tryBarycentric` and
-`flipped` of `Triangle`. The other operations (among them `flipped(Plane)`)
-are not implemented.
+`flipped` of `Triangle`; `intersect` of `Line`, `Ray`, `Segment` and `Plane`
+with a `Plane`. The other operations (among them `flipped(Plane)` and the
+triangle intersections) are not implemented.
 
 - **Free functions.** Every geometry operation is a free function template in
   `arnsf::geometry`. Factories remain static member functions and accessors
@@ -1985,8 +1989,9 @@ approved; ADR-035]**, swept or continuous queries, spatial partitioning.
 > clarification of regression tests Z-2 and E-1. Implemented: scaling S, DEG,
 > `tryNormal`, `tryBarycentric`, the `Plane` factor, factories and point
 > queries. `closestPoint(Triangle)` is implemented too and has no G-7
-> guarantee (§8.5.6.6). Intersections and the pair procedures are not
-> implemented.
+> guarantee (§8.5.6.6). The intersections with planes (criteria A, B and P,
+> Plane–Plane) are implemented; the triangle intersections and the pair
+> procedures are not implemented.
 > Of the regression tests of §8.5.7, only those of the implemented procedures
 > and FP1 have been executed. The labels **PROVEN**, **CONDITIONAL**, **UNVERIFIED** and
 > **NOT APPLICABLE** describe the status of the mathematical derivations, not
@@ -2000,7 +2005,10 @@ approved; ADR-035]**, swept or continuous queries, spatial partitioning.
 > Parts of Revision 9 refer to earlier approved revisions for unchanged
 > content: the Plane–Plane procedure and Lemmas J and N (Revision 3), the line
 > and segment pair tests D1/D2 (Revision 2), and Lemma CL (Revision 6). They are
-> recorded here from those revisions without change.
+> recorded here from those revisions without change. Since 2026-12-13 one
+> exception: the operation order and scaling of the Plane–Plane line origin and
+> the `std::fma` part of FA3 follow ADR-038, accepted by the owner on
+> 2026-12-13.
 
 ##### 8.5.6.0 General rules
 
@@ -2023,6 +2031,8 @@ approved; ADR-035]**, swept or continuous queries, spatial partitioning.
 - **FA2.** No reassociation and no finite-math assumptions: no `-ffast-math`,
   `-fassociative-math`, `-ffinite-math-only` or `/fp:fast`.
 - **FA3.** `+ − × / sqrt` are correctly rounded; `ilogb` and `scalbn` are exact.
+  `std::fma` is correctly rounded; only the Plane–Plane line origin (§8.5.6.5)
+  uses it (owner decision, 2026-12-13, recorded in ADR-038).
 - **FA4.** FMA contraction may or may not occur (it is off in ARNSF's own
   builds, §10.9; header code compiled by a consumer may be contracted).
 
@@ -2090,7 +2100,8 @@ a computed difference, the bound is γ₄.
   plane distance is ≤ B_T = 2^(emax−p), i.e. 2⁹⁷⁰ ≈ 1.0e292 for double and
   2¹⁰³ ≈ 1.0e31 for float; checked by `ARNSF_ASSERT`, not in release builds.
   Inside B_T every intermediate and result is finite (PROVEN for the mandatory
-  procedures of §8.5.6.8).
+  procedures of §8.5.6.8; for the computed Plane–Plane line origin by the
+  derivation in ADR-038).
 - **Queries without that precondition:** `isDegenerate` and `tryNormal` accept
   every finite input. `tryBarycentric`, `Plane::tryFromPoints`, `signedDistance`,
   `distance` and `closestPoint(Plane)` have the conditional ranges stated in
@@ -2137,6 +2148,7 @@ otherwise satisfy the same bounds.
 | Segment–Plane endpoint sides | start, end, dist; τd | all zero ⇒ zero-length segment, handled earlier |
 | Line/Ray–Plane side and parameter | o, dist; d (unit) is not scaled | ĥ_s = 0 ⇒ t̂ = 0 |
 | Plane–Plane coincidence | d₁, d₂; τd | d₁ = d₂ = 0 ⇒ coincident, if parallel |
+| Plane–Plane line origin (ADR-038) | d₁, d₂; the normals are not scaled | d₁ = d₂ = 0 ⇒ p₀ = 0 |
 | Triangle in-plane test and ray side test | o − a (exponent j_q); τd | o = a ⇒ ĥ_s = 0, and h(o) = 0 exactly (vertex coincidence) |
 | Segment–Triangle endpoint sides | start − a, end − a (exponent j_h); τd | not reachable |
 | Edge tests Tᵢ | {w₁, w₂, w₃} share exponent j_w (wᵢ = vᵢ − o); the edges gᵢ use the DEG exponent k; a segment's d̂ uses exponent j_d; a ray's unit direction is not scaled (j_d := 0) | wᵢ = 0 ⇒ T̂ᵢ = 0 exactly |
@@ -2267,7 +2279,20 @@ either (nᵢ, dᵢ), so it does not assume unit normals.
 | PAR | sᵢ = (nᵢx² + nᵢy²) + nᵢz²; m̂ᵢ = √sᵢ; M̂ = m̂₁·m̂₂; Ĉ = n₁ × n₂ (component formula of L-cross); N̂ = √((Ĉx² + Ĉy²) + Ĉz²); parallel ⇔ N̂ ≤ (τa ⊕ 2ε) ⊗ M̂ |
 | ORIENT (only if PAR) | ĉ = (n₁x·n₂x + n₁y·n₂y) + n₁z·n₂z; sameOrientation ⇔ ĉ > 0 |
 | COIN (only if PAR) | If d₁ = d₂ = 0: coincident. Otherwise group {d₁, d₂} with τd (exponent from max(abs(d₁), abs(d₂))): V̂j = d′₂·n₁j − d′₁·n₂j; P̂ = √((V̂x² + V̂y²) + V̂z²); Ŵ = abs(d′₂)·m̂₁ + abs(d′₁)·m̂₂; coincident ⇔ P̂ ≤ (τ′d ⊗ M̂) ⊕ (2ε ⊗ Ŵ) |
-| Line (if not PAR) | direction normalize(Ĉ); origin p₀ = (d₁(n₂ × C) − d₂(n₁ × C))/‖C‖², valid for non-unit normals (n₁·p₀ = d₁, n₂·p₀ = d₂, p₀·C = 0) |
+| Line (if not PAR) | direction normalize(Ĉ); origin p₀ = (C × V)/‖C‖², valid for non-unit normals (n₁·p₀ = d₁, n₂·p₀ = d₂, p₀·C = 0); operation order and scaling below |
+
+**Line origin, operation order and scaling** (owner decision, 2026-12-13;
+recorded in [ADR-038](DECISIONS.md#adr-038--planeplane-line-origin-operation-order-scaling-and-stdfma)). (C × V)/‖C‖² is the same expression as
+(d₁(n₂ × C) − d₂(n₁ × C))/‖C‖². `d₁, d₂` are scaled together by one power of
+two (group {d₁, d₂}); zero branch d₁ = d₂ = 0: p₀ = 0; normals are not scaled;
+p₀ is returned with `scalbn`. The components of the C and V used for p₀ are
+differences of products ab − cd computed with Kahan's algorithm
+(w = c ⊗ d, e = fma(−c, d, w), f = fma(a, b, −w), result f ⊕ e); C × V,
+‖C‖² = (Cx² + Cy²) + Cz² and the quotient are ordinary arithmetic. The
+direction stays normalize(Ĉ) with the Ĉ of PAR. The computed p₀ is finite
+inside B_T by the derivation in ADR-038: ‖p̂₀‖ ≤ (1 + 16u)·‖p₀‖ plus
+negligible underflow terms. This bounds the magnitude only; accuracy stays
+UNVERIFIED.
 
 Guarantees (preconditions τa ∈ [0, ½], τd ≥ 0 finite):
 
@@ -2673,7 +2698,9 @@ Limitations that must stay visible:
    posteriori only.
 3. **UNVERIFIED:** the accuracy of the Plane–Plane `Line`; the accuracy and
    representable range of `closestPoint(Triangle)`; the accuracy of individual
-   `TriangleHit` weights.
+   `TriangleHit` weights. Known limitation of the `Line`: its direction comes
+   from the ordinary Ĉ, so for nearly parallel planes its error is roughly
+   ε/angle (analytic estimate, not measured).
 4. B_T is not checked in release builds. Queries without that precondition
    have the conditional ranges stated above.
 5. FA must hold where the code is compiled; contraction affects bit-equality
@@ -2713,7 +2740,7 @@ see the status note of §8.5.6 and §8.5.7):
 | 21 | `closestPoint(Triangle)` accuracy and range | UNVERIFIED |
 | 22 | L-plane, L-scale, L-identity, L-triple | PROVEN |
 | 23 | Coplanar projection orientation certified | PROVEN |
-| 24 | Finiteness of every intersection query inside B_T, including T_max | PROVEN |
+| 24 | Finiteness of every intersection query inside B_T, including T_max | PROVEN (computed Plane–Plane line origin: by the derivation in ADR-038) |
 | 25 | Every branch maps to exactly one alternative; every alternative is reachable | PROVEN |
 | 26 | Zero-length conventions | PROVEN |
 | 27 | Lemma BC for Ray–Plane (sign branch) and Segment–Plane | PROVEN |
@@ -2948,11 +2975,23 @@ the tolerance-justification rule of §8.4:
 
 **G-7 regression test catalogue [G-7, approved; ADR-029].** All tests below
 were recorded as proposals. **Implemented and executed: PS-1 to PS-5, SD-1,
-SD-2, K1 to K3, PF-1, S-mix, DEG-scale, TFP-big, Bary-far, FP1 and FP2**. In part:
-S-zero (plane and degenerate-triangle cases), S-sub (not degenerate; the hit
+SD-2, K1 to K3, PF-1, S-mix, DEG-scale, TFP-big, Bary-far, FP1 and FP2;
+LP1 to LP3, RP1 to RP4, BC-1, BC-2, BC-7, SP1 to SP4, PP1 to PP6, PC-1 to PC-9,
+CR-1, B_T-1, UF2 and UF3**. PC-2 and PC-5 use plane distances of at most B_T,
+the asserted precondition of §8.5.6.3, instead of 2¹⁰⁰⁰ and ≈ Ω; for the inputs
+of PP2 the far line lies at about 1e9 (the row says ≈ 1e6). Further deviations:
+PC-1 uses c = fl(1 + 1e-10) for `double` only (`float` rounds it to 1) and
+1 + 2⁻¹³ for `float`; PC-2 takes j = 1, and its subnormal distance is 2⁻¹⁰⁴⁶
+(`float` 2⁻¹³⁴) because λ·d is not representable at 2⁻¹⁰⁶⁰; the inside cases of
+CR-1 and PC-4 use τa(1 − 32u), leaving room for the rounding of the stored
+direction or normal; for `float`, PC-2 uses 2^±100 and PC-5 a ratio of 2⁻¹⁰⁰,
+as the listed powers are outside its range. In part:
+S-zero (plane, degenerate-triangle, zero-length-segment and d₁ = d₂ = 0 cases), S-sub (not degenerate; the hit
 waits for Ray–Triangle) and PS-6 (there is no fast path, so the scaled
 operations are compared with unscaled ones, for `signedDistance` and
-`tryNormal` on random inputs). The others wait for their procedures. The FP2 build runs every test of the implemented procedures that
+`tryNormal` on random inputs). Two further tests check the Plane–Plane line
+origin for nearly parallel planes against exact arithmetic (an estimated
+tolerance, not a bound) and `std::fma` rounding on random inputs. The others wait for their procedures. The FP2 build runs every test of the implemented procedures that
 checks an error bound or a classification; K1, K2, PF-1 and PS-6 require
 bit-identical results and are left out of it (owner decision, 2026-12-13).
 Each line gives the setup, the expected result and the guarantee
@@ -3126,11 +3165,13 @@ now decided: FP2 (§8.5.7); `closestPoint(Triangle)` (owner, 2026-12-13: edge
 candidates with a face candidate, so that nothing is divided by zero; face
 kept on ties, then ab, bc, ca; the barycentric sum is not exactly 1 in
 floating point; compiled and explicitly instantiated, without a G-7 guarantee;
-§8.5.5.1, §8.5.6.6).
+§8.5.5.1, §8.5.6.6); the operation order and scaling of the Plane–Plane line
+origin `p₀` (owner, 2026-12-13: (C × V)/‖C‖² with Kahan `std::fma` differences
+of products for C and V, `d₁, d₂` scaled together, direction unchanged;
+accuracy UNVERIFIED; §8.5.6.5, recorded in ADR-038).
 
 | Item | Needed before |
 |---|---|
-| `intersect(Plane, Plane)`: operation order and scaling of the line origin `p₀` | Plane–Plane intersection |
 | Segment–Triangle, zero-length segment: whether the `f̂ᵢ` of `tryBarycentric` stay finite for a tiny triangle and a far point inside `B_T` | Ray/segment–triangle |
 | Line–Triangle intersection: listed in the roadmap scope (D3), not defined here | Stage 2 sign-off |
 | G-10 tests named but not defined (SS-1 … SS-12, SS-16, SS-17, NP-1(b), NP-2(c), NP-4), and whether test D1 exists in Stage 2 although `tryClosestPoints(Line, Line)` is deferred (LR-3, NP-4) | Segment pairs |
@@ -3694,5 +3735,5 @@ Summary — details and licensing in [DEPENDENCIES.md](DEPENDENCIES.md):
 | O-12 | Audit notes not yet incorporated: convergence-order tests must avoid integrators that are exact for the reference solution; exact large-angle pendulum reference; "numerical stability" as its own category in §10.1; ω_max estimate and XPBD wording in §8.9; calibration-vs-verification separation for the axial bar; plasticity strain definition; rigid–deformable coupling risks; D2 chunking in the task interface (ADR-016); CCD for vehicles; float/GPU implications of ADR-009; scaling-benchmark methodology | OPEN | Before the phase each note concerns (Phase 2–7) |
 | O-13 | Stage of solid primitive shapes (sphere, box, capsule) and of shape mass properties | **RESOLVED** — owner decision D5 (ROADMAP.md): primitives in stage 2, mass properties in stage 3, collision-shape use in stage 4; types defined once | — |
 | O-14 | Whether verified CI build artifacts are appropriate at Master stage 1 | **RESOLVED** — owner decision D4 (ROADMAP.md): not required at stage 1; may be revisited on concrete need; releases/packaging/installation stay in stage 9 | — |
-| O-15 | Stage 2 general-purpose geometry design decisions G-1 … G-12 (§8.5.9) | **RESOLVED** — G-1 … G-5 (ADR-026) and G-6 (ADR-028) approved 2026-11-21; G-7 (ADR-029), G-8 (ADR-033), G-9 (ADR-030, clarified by ADR-031) and G-11 (ADR-032) approved 2026-11-22 (G-7 not implemented; G-8, G-9 and G-11 partly implemented); G-10 (ADR-034) approved 2026-11-24, not implemented; G-12 (ADR-035) approved 2026-11-24: not in stage 2 | Before stage 2 geometry is implemented |
+| O-15 | Stage 2 general-purpose geometry design decisions G-1 … G-12 (§8.5.9) | **RESOLVED** — G-1 … G-5 (ADR-026) and G-6 (ADR-028) approved 2026-11-21; G-7 (ADR-029), G-8 (ADR-033), G-9 (ADR-030, clarified by ADR-031) and G-11 (ADR-032) approved 2026-11-22 (G-7, G-8, G-9 and G-11 partly implemented); G-10 (ADR-034) approved 2026-11-24, not implemented; G-12 (ADR-035) approved 2026-11-24: not in stage 2 | Before stage 2 geometry is implemented |
 | O-16 | Construction form of `Plane`, `Sphere`, `Box`, `Capsule` — decision G-13 (§8.5.9) | **RESOLVED** — approved with refinement 2026-11-21 (ADR-027): validated construction, no silent normalization | — |

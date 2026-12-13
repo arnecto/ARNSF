@@ -19,7 +19,8 @@ ADRs are never rewritten; they are superseded by new ADRs.
 Accepted on 2026-11-21: ADR-001, 002, 003, 005, 008, 009, 010, 011, 012,
 013, 014, 015, 017, 018, 022, 023, 025, 026, 027, 028. Accepted on 2026-11-22:
 ADR-029, 030, 031, 032, 033. Accepted on 2026-11-24: ADR-034, 035. Accepted on
-2026-12-08: ADR-036. Accepted on 2026-12-11: ADR-037. Every other ADR keeps its status. The
+2026-12-08: ADR-036. Accepted on 2026-12-11: ADR-037. Accepted on
+2026-12-13: ADR-038. Every other ADR keeps its status. The
 disposition record is in [Owner disposition record](#owner-disposition-record).
 
 **Decision history**
@@ -49,6 +50,7 @@ disposition record is in [Owner disposition record](#owner-disposition-record).
 | 2026-12-12 | Specification §8.5 (`geometry`, stage 2) approved by the owner for implementation after review, including the `transformed` precondition and silent default-value fallback; the open items of §8.5.9 stay open; implementation not authorized; not implemented |
 | 2026-12-13 | Open §8.5.9 item `closestPoint(Triangle)` decided by the owner (edge and face candidates, tie order, no exact barycentric sum, compiled and explicitly instantiated, no G-7 guarantee; spec §8.5.5.1, §8.5.6.6); no ADR changed; accuracy UNVERIFIED |
 | 2026-12-13 | Geometry part 4 accepted by the owner, with two clarifications of spec §8.5.6.6 (exactly-0 opposite weight for edge candidates only; `tryBarycentric` halves the point with the vertices); no ADR changed; accuracy UNVERIFIED |
+| 2026-12-13 | Open §8.5.9 item on the Plane–Plane line origin decided by the owner and recorded in ADR-038, accepted by the owner; supplements ADR-029, which is unchanged; accuracy UNVERIFIED |
 
 | ADR | Title | Status |
 |---|---|---|
@@ -89,6 +91,7 @@ disposition record is in [Owner disposition record](#owner-disposition-record).
 | 035 | Stage 2 scope closure (G-12, Math Core scope, line-pair deferral, UNVERIFIED sign-off policy) | **Accepted** (owner, 2026-11-24) |
 | 036 | `Matrix4` inversion method: cofactor / adjugate (MC-3) | **Accepted** (owner, 2026-12-08) — not implemented |
 | 037 | Fidelity target (physically plausible, not engineering-grade) and a simplified `Matrix4` inversion certificate (if accepted: supersedes D2, amends OB-3 and OB-4, replaces OB-5 for inversion; revised after review) | **Accepted** (owner, 2026-12-11) — not implemented |
+| 038 | Plane–Plane line origin: operation order, scaling group and `std::fma` differences of products (supplements ADR-029) | **Accepted** (owner, 2026-12-13) — implemented |
 
 ---
 
@@ -1486,3 +1489,92 @@ standard makes non-default FP modes undefined behaviour.
   exception to the contraction-off rule is limited to tests.
 - The work on the proof and the evidence harness is kept as a basis if a
   stronger guarantee is wanted for an engineering application.
+
+## ADR-038 — Plane–Plane line origin: operation order, scaling and `std::fma`
+
+**Status.** **Accepted** (owner, 2026-12-13; proposed the same day). The owner
+decided the computation below for the implementation of geometry part 5; this
+record supplements ADR-029, which is unchanged. The acceptance includes the
+finiteness derivation below, whose underflow step is a crude estimate.
+
+**Context.** ADR-029 and TECHNICAL_SPECIFICATION §8.5.6.5 give the origin of
+the Plane–Plane line as `p₀ = (d₁(n₂ × C) − d₂(n₁ × C))/‖C‖²` with
+`C = n₁ × n₂`. §8.5.9 left its operation order and scaling open. For nearly
+parallel planes `C`, and the difference that determines `p₀`, cancel.
+
+**Decision.**
+
+1. **Formula.** `p₀ = (C × V)/‖C‖²` with `V = d₂n₁ − d₁n₂`. It is the same
+   rational expression: `C × V = d₂(C × n₁) − d₁(C × n₂) =
+   d₁(n₂ × C) − d₂(n₁ × C)`, so it holds for non-unit normals.
+2. **Scaling.** `d₁` and `d₂` form one group (as for coincidence, S5), scaled
+   by one power of two. Zero branch `d₁ = d₂ = 0`: `p₀ = 0`. The normals are
+   not scaled. The result is returned with `scalbn`.
+3. **Operation order.** Each component of the `C` and `V` used for `p₀` is a
+   difference of two products `ab − cd` computed with Kahan's algorithm:
+   `w = c ⊗ d`, `e = fma(−c, d, w)`, `f = fma(a, b, −w)`, result `f ⊕ e`.
+   Then `C × V` (ordinary arithmetic, component formula of L-cross),
+   `‖C‖² = (Cx² + Cy²) + Cz²`, and each component of `p₀` is one quotient.
+4. **Arithmetic assumption added to the model of ADR-029 (FA3).**
+   `std::fma` is correctly rounded. It is used by this computation only.
+5. **Unchanged.** The direction is `normalize(Ĉ)` with the ordinary `Ĉ` of
+   PAR. PAR, ORIENT and COIN are unchanged, as are all guarantees of ADR-029
+   about classification.
+
+**Known limitation.** The direction of the line comes from the ordinary `Ĉ`,
+whose relative error grows as the planes approach parallel: roughly
+`ε/angle` (an analytic estimate, not measured). Changing it would change the
+approved procedure and needs a further ADR.
+
+**Accuracy: UNVERIFIED** (ADR-035). No error bound for `p₀` is derived or
+claimed. The choice rested on a float32 simulation in Python (not compiled
+C++; 1500 random plane pairs per angle) whose script and output are not
+recorded in the repository, so the figures cannot be reproduced from it. Its worst error of `p₀`
+relative to `‖p₀‖`, in units of float ε, at angles 1 / 10⁻² / 10⁻⁴ / 10⁻⁶ rad:
+
+| Computation | 1 | 10⁻² | 10⁻⁴ | 10⁻⁶ |
+|---|---|---|---|---|
+| ADR-029 formula | 1.8 | 170 | 1.5·10⁴ | 1.7·10⁶ |
+| `C × V`, ordinary `C` and `V` | 2.2 | 82 | 8.1·10³ | 6.9·10⁵ |
+| `C × V`, Kahan `C` and `V` | 1.7 | 1.9 | 1.9 | 2.1 |
+
+**Finiteness of the computed origin inside B_T.** A derivation of an upper
+bound on the magnitude only; it is not an accuracy statement. Scaled units,
+u = ε/2, mᵢ = ‖nᵢ‖.
+
+1. When not PAR, σ > 0.58ε (P-G2), that is `‖C‖ > 0.58ε·m₁m₂`.
+2. Absent underflow, Kahan's algorithm gives each difference of products a
+   relative error of at most 2u (Jeannerod, Louvet and Muller, 2013). So the
+   computed `Ĉ`, `V̂` satisfy `‖Ĉ‖ ≤ (1 + 2u)‖C‖`, `‖Ĉ‖ ≥ (1 − 2u)‖C‖` and
+   `‖V̂‖ ≤ (1 + 2u)‖V‖`.
+3. By L-cross, `‖fl(Ĉ × V̂)‖ ≤ (1 + √2·γ₂)‖Ĉ‖‖V̂‖`; the computed `‖Ĉ‖²` is at
+   least `(1 − γ₃)‖Ĉ‖²`; each quotient adds one factor `(1 + u)`. Together
+   `‖p̂₀‖ ≤ (1 + 16u)·‖V‖/‖C‖`.
+4. `V` is a combination of `n₁` and `n₂`, so `C ⊥ V` and
+   `‖V‖/‖C‖ = ‖p₀‖ ≤ (|δ₁| + |δ₂|)/σ`. With `|dᵢ| ≤ B_T`, the `isUnit` rule
+   for mᵢ and point 1, this is below `0.87Ω` in world units, so
+   `‖p̂₀‖ < Ω` and `scalbn` does not overflow.
+5. Underflow (of a product, or of the smaller `d′ᵢ`), by a crude estimate
+   rather than an underflow-aware analysis of Kahan's algorithm: it adds
+   absolute errors of the order of `2^(emin−p)` per component in scaled units.
+   Divided by `‖C‖² > (0.5ε)²` and returned with `2^e ≤ B_T`, they stay of the
+   order of `2⁸` or less in world units, far below `Ω`.
+
+Under FMA contraction no term has more roundings (L0). Guarantee row 24 and
+§8.5.6.3 (finiteness inside B_T) cover the computed origin only through this
+derivation, which belongs to this record.
+
+**Alternatives considered.**
+- *The ADR-029 formula as written:* loses accuracy as the planes approach
+  parallel (table above).
+- *`C × V` with ordinary arithmetic:* a modest gain only.
+- *`C` from Kahan differences for the direction too:* changes PAR or computes
+  two different directions; not proposed here.
+
+**Consequences.**
+- TECHNICAL_SPECIFICATION §8.5.6.1 (FA3), §8.5.6.5, §8.5.6.12 and §8.5.9
+  record the decision and refer to this record.
+- The `Line` accuracy stays UNVERIFIED (guarantee row 42); a test with
+  small-angle planes checks an estimated tolerance, not a bound.
+- The cost of `std::fma` on targets without a hardware instruction is not
+  measured.

@@ -31,67 +31,81 @@ Current handoff note, **replaced** (not appended to) at the end of each task.
 Recorded 2026-12-13; verify against Git before relying on it.
 
 **Repository state**
-- `main`: geometry part 4 is the commit `feat(geometry): add the triangle
-  queries` on top of `47c273a`, committed and pushed at the owner's request
-  (2026-12-13).
+- `main`: geometry part 5 is the commit `feat(geometry): add the plane
+  intersections` on top of `56539c3`, committed and pushed at the owner's
+  request (2026-12-13).
 - Untracked and unrelated: the generated `experiments/matrix4_evidence/output*`
   directories.
-- **CI:** run `49096153307` on `47c273a` passed (`gh run view`, 2026-12-13);
-  it covers the part 3 commits. The result of the run on the part 4 commit is
-  **not recorded here**; check it with `gh run list`.
+- **CI:** run `49111254864` on `56539c3` (part 4) passed (`gh run view`,
+  2026-12-13). The result of the run on the part 5 commit is **not recorded
+  here**; check it with `gh run list`.
 
 **Status**
 - ARNSF Stage 2 (Math Core) is **IN PROGRESS** (see Stage 2 below).
-- Geometry parts 1 to 3 are **implemented, reviewed and accepted by the owner**.
-- Geometry part 4 (authorized 2026-12-13) is **implemented, reviewed and
-  accepted by the owner** (2026-12-13): `closestPoint`, `distance`,
-  `tryBarycentric` and `flipped` of `Triangle`. The open §8.5.9 item on
-  `closestPoint(Triangle)` is decided (spec §8.5.5.1, §8.5.6.6). The owner also
-  confirmed two clarifications of §8.5.6.6: the exactly-0 opposite weight holds
-  for edge candidates only, and `tryBarycentric` halves the point together with
-  the vertices.
-- `flipped(Plane)`, segment pairs and intersections do not exist.
-- Numerical accuracy and representable range of `closestPoint(Triangle)`,
-  `distance(Triangle)`, `transformed` and the point queries beyond §8.5.6.5 are
-  **UNVERIFIED**.
+- Geometry parts 1 to 5 are **implemented, reviewed and accepted by the owner**.
+  Part 5 (authorized and accepted 2026-12-13): `intersect` of `Line`, `Ray`,
+  `Segment` and `Plane` with a `Plane`, their result types and
+  `IntersectionTolerances<T>`.
+- The open §8.5.9 item on the Plane–Plane line origin was decided by the owner
+  (2026-12-13) and recorded in **ADR-038, accepted** the same day.
+- With part 5 the owner also accepted: the changes made after Opus round 2
+  without an Opus review; guarantee row 24 as PROVEN with its qualifier; the
+  declared test deviations of §8.5.7. Correcting those catalogue rows is left
+  for later (PC-2 and PC-5 values beyond B_T or not representable; PP2 "≈ 1e6"
+  where the inputs give 1e9). The older PS-6 and S-sub departures are still
+  open (Waiting on owner).
+- `flipped(Plane)` (§8.5.5.5, a plane helper, not an intersection), ray and
+  segment against triangle, and segment pairs do not exist.
+- **UNVERIFIED:** accuracy of the Plane–Plane `Line`; accuracy and range of
+  `closestPoint`/`distance` of `Triangle`, `transformed` and the point queries.
+  Known limitation: the `Line` direction error grows roughly as ε/angle
+  (analytic estimate, not measured).
 
-**Part 4 checks** (2026-12-13, on the final code, warnings as errors)
-- MSVC: Debug 46/46, Release 47/47 (assertion tests skip there), consumer 2/2
-  in both.
-- WSL, GCC 15.2 and Clang 21: Debug and Release 48/48, no-exceptions 1/1,
-  consumer 2/2 in both; GCC `checked` 48/48 and the x87 build 48/48; Clang
-  ASan/UBSan 47/47 (FP2 is not built with sanitizers); clang-format 22 and
-  clang-tidy 22 clean; `tools/check_sources.py` passed. FP2 is part of the
-  GCC and Clang test runs.
-- Extra, Clang release with UBSan (assertions off): geometry tests passed.
+**Part 5 checks** (2026-12-13, on the final code)
+- MSVC, warnings as errors: Debug 48/48, Release 49/49 (assertion tests skip
+  there), consumer 2/2 in both.
+- WSL, GCC 15.2 and Clang 21, warnings as errors: Debug and Release 50/50,
+  no-exceptions 1/1, consumer 2/2 in both; GCC `checked` 50/50 and the x87
+  build 50/50; Clang ASan/UBSan 49/49; Clang release with UBSan 49/49. FP2 is
+  part of the GCC and Clang test runs.
+- clang-format 22 and clang-tidy 22 clean (tidy with the CI scope: `libs/`
+  sources and header checks; test files are not linted there and have style
+  findings, older ones included). `tools/check_sources.py` passed.
 - Consumer-like `-funsafe-math-optimizations -mno-daz-ftz` (release): GCC
-  47/48, Clang 48/48. Geometry tests pass in both; the GCC failure is the
-  accepted determinant test of `test_matrix4.cpp`.
-- Test tolerances for `closestPoint` and `distance` are estimates, not bounds.
+  49/50, the accepted determinant test of `test_matrix4.cpp`; Clang 50/50.
+- Small-angle planes (MSVC): the computed `p₀` was within 3ε of the exact
+  point; a temporary change to ordinary arithmetic gave 33ε at 10⁻² rad and
+  far more below. The test tolerance 16ε is an estimate, not a bound.
+- `std::fma` was correctly rounded on the test's random inputs on MSVC, GCC and
+  Clang. Its cost was not measured.
 
-**Part 4 review** (`arnsf-reviewer-opus`, Opus 5.5, model checked in the
-transcripts; both rounds of the gate used)
-- Round 1: 0 blocker, 0 major, 4 minor. Fixed: the face candidate of a
-  quartered computation now takes degeneracy from the input triangle; a wrong
-  comment on the DEG zero branch; two added range tests and one assertion made
-  safe under contraction. The spec now states the exactly-0 weight for edge
-  candidates.
-- The fourth finding of round 1 (`tryBarycentric` spec wording) is settled by
-  the sentence added to §8.5.6.6 step 2. That sentence had **no Opus review**
-  (both rounds were used).
-- Round 2, on the corrections: no findings.
-- Sonnet review of this note and the status wording: 3 minor, fixed (among
-  them a stale G-7 row of §8.5.9). Those three corrections are not re-reviewed.
-- The later recording of the acceptance and the two clarifications had no
-  independent review: the model-router hook blocked the Sonnet reviewer for it.
-  The implementing session checked the wording itself.
+**Part 5 review** (`arnsf-reviewer-opus`, model `claude-opus-5-5` checked in the
+transcripts; **both rounds of the gate used**)
+- Round 1: 0 blocker, 0 major, 6 minor. Fixed: finiteness derivation for the
+  computed `p₀` written into ADR-038, status notes, BC-2 checks the branch,
+  PC-9 compares bits, test deviations declared, unrecorded simulation stated.
+- Round 2, on those changes: 0 blocker, 1 major, 2 minor. The major one: the
+  rewritten BC-2 could fail for `float` under contraction. Fixed by inputs with
+  exact products; a test comment and the qualifier of guarantee row 24 and
+  §8.5.6.3 fixed.
+- **Not reviewed by Opus:** those last fixes, the reworded underflow step 5 of
+  ADR-038 (a crude estimate, not an underflow-aware analysis) and the added
+  `float` deviations in §8.5.7. The tests were run after the BC-2 fix.
+- Sonnet review of this note and the status wording (`claude-sonnet-5-5`):
+  1 major and 1 minor, both stale Stage 2 status text further down this file;
+  fixed, not re-reviewed.
 
 **Behaviour to know**
-- For a point very far from a triangle the computed distances of the candidates
-  can round to one value, and the order face, `ab`, `bc`, `ca` then decides,
-  not the true distance (for example vertex `a` instead of `c`).
-- A subnormal edge with a unit-size point overflows an intermediate parameter to
-  `+∞`, which is then clamped to 1; the IEEE overflow flag is raised.
+- The direction of the Plane–Plane `Line` goes through the inline
+  `math::tryNormalize`, as the normalizing `Plane` factories do.
+- Inherited from part 4: for a point very far from a triangle the computed
+  distances of the candidates can round to one value, and the order face, `ab`,
+  `bc`, `ca` then decides; a subnormal edge with a unit-size point raises the
+  IEEE overflow flag.
+- Older specification text noticed in review and left unchanged: the range
+  constant 0.86Ω of §8.5.6.5 is about 0.862Ω under the stated bounds (still
+  below Ω); §8.5.6.8 says `t̂ ∈ (0, 1)` for a segment, while the computed
+  quotient can round to 0 or 1.
 
 **Compiler flags against consumer `-funsafe-math-optimizations`** (part 3, owner
 decisions of 2026-12-13)
@@ -111,11 +125,13 @@ decisions of 2026-12-13)
   custom-configuration IPO variables are not overridden.
 - Point queries of `Line`, `Ray`, `Segment`, `Sphere`, `Box`, `Capsule` are
   header code; their `contains` caveats of part 2 stand.
-- Test tolerances of parts 2 and 3 marked as estimates in the tests are not
+- Test tolerances of parts 2 to 4 marked as estimates in the tests are not
   proven bounds. The last test-tolerance correction of part 1 is unreviewed;
   the owner accepted it.
+- No recorded derivation says that Lemma B (§8.5.6.6) covers the case where
+  `tryBarycentric` halves the vertices and the point.
 
-**Implementation split (parts 0 to 4 authorized)**
+**Implementation split (parts 0 to 5 authorized)**
 0 module skeleton; 1 primitive types and `transformed`; 2 point queries of line,
 ray, segment, sphere, box, capsule; 3 scaling procedure, `Plane` (with the
 degeneracy test and `tryNormal` that its factory needs, and `transformed` of a
@@ -133,24 +149,21 @@ comparison, benchmarks, sign-off.
   can return NaN components (unspecified result).
 
 **Not covered / UNVERIFIED**
-- No recorded derivation says that Lemma B (§8.5.6.6) covers the case where
-  `tryBarycentric` halves the vertices and the point.
-- Inverse and condition-estimate accuracy (ADR-035); accuracy and range of
-  `closestPoint`/`distance` of `Triangle`, `transformed` and the point queries;
-  AArch64; flush-to-zero modes; header code compiled with FMA contraction by a
-  consumer.
-- Parts 3 and 4 with GCC 14 or Clang 19 locally; part 4 in CI.
-- No preset or CI job runs UBSan with assertions off.
+- Inverse and condition-estimate accuracy (ADR-035); AArch64; flush-to-zero
+  modes; header code compiled with FMA contraction by a consumer.
+- Parts 3 to 5 with GCC 14 or Clang 19 locally.
+- No preset or CI job runs UBSan with assertions off (run locally for part 5).
+- Correct rounding of the platform `std::fma` beyond the random test inputs.
 - Micro-benchmarks of the queries (part 8).
 - `tryAffineInverse` may accept an exactly singular `A` (documented limit).
 - The `Matrix4` F1 case has not been reproduced in compiled code; the residual
   check is tested by injection.
-- The micro-benchmark baseline covers one machine that was not idle, one
-  compiler and `double` only; the owner kept it.
+- The micro-benchmark baseline covers one machine that was not idle.
 
-**Next task:** part 5
-(intersections with planes), which is not authorized and first needs the open
-§8.5.9 item on the Plane–Plane line origin.
+**Next task:** none is authorized. Part 6 (ray and segment against triangle)
+would follow; it first needs the open §8.5.9 item on the zero-length segment
+against a triangle. Correcting the §8.5.7 catalogue rows listed under Status is
+also open.
 
 **Waiting on owner**
 - Whether PS-6 as implemented (scaled against unscaled operations; there is no
@@ -313,7 +326,7 @@ artifacts not required (D4).
 | Quaternion | COMPLETE | `quaternion.hpp`, `test_quaternion.cpp`; M0-AC-16, -17 |
 | Transform | COMPLETE | `transform.hpp`, `test_transform.cpp`; M0-AC-16, -17 |
 | Coordinate systems | COMPLETE | Frames, notation and composition (spec §8.1–8.2) with the five convention tests; Euler-angle conversions for the 24 named orders (spec §8.4.5, §8.4.6; `euler.hpp`, `test_euler.cpp`; commit `561301c`, CI run `48874994267`) |
-| Geometric operations | **PARTIAL** (scope per D3, D5) | Algebraic operations exist (dot, cross, rotate, apply, compose, inverse). The stage 2 general-purpose geometry of D3 and D5 (primitives including sphere, box and capsule; distances, projections, closest points, containment, basic intersections) is drafted in spec §8.5 — decisions G-1 … G-6 (ADR-026, ADR-028) and G-13 (ADR-027) approved; G-7 (numerical accuracy, ADR-029) **APPROVED — PARTLY IMPLEMENTED**; G-9 (module form: hybrid static library, ADR-030, clarified by ADR-031) approved; G-11 (public API shape, ADR-032) approved; G-8 (boundary inclusion: closed sets, ADR-033) approved; G-10 (segment and line pair closest points, ADR-034) approved; G-12 closed — not in Stage 2 (ADR-035); `tryClosestPoints(Line, Line)` deferred from Stage 2 (ADR-035). Implemented: the primitive types, their `transformed`, the point queries of line, ray, segment, sphere, box and capsule (accuracy and range UNVERIFIED), and of G-7 the scaling procedure, DEG, `tryNormal`, the `Plane` factories and point queries with their regression tests (S-zero, S-sub and PS-6 in part, spec §8.5.7) and FP1, FP2; `closestPoint`, `distance`, `tryBarycentric` and `flipped` of `Triangle` (accuracy of `closestPoint` and `distance` UNVERIFIED); no segment pair or intersection is implemented. Mass properties belong to stage 3, collision-specific geometry to stage 4 |
+| Geometric operations | **PARTIAL** (scope per D3, D5) | Algebraic operations exist (dot, cross, rotate, apply, compose, inverse). The stage 2 general-purpose geometry of D3 and D5 (primitives including sphere, box and capsule; distances, projections, closest points, containment, basic intersections) is drafted in spec §8.5 — decisions G-1 … G-6 (ADR-026, ADR-028) and G-13 (ADR-027) approved; G-7 (numerical accuracy, ADR-029) **APPROVED — PARTLY IMPLEMENTED**; G-9 (module form: hybrid static library, ADR-030, clarified by ADR-031) approved; G-11 (public API shape, ADR-032) approved; G-8 (boundary inclusion: closed sets, ADR-033) approved; G-10 (segment and line pair closest points, ADR-034) approved; G-12 closed — not in Stage 2 (ADR-035); `tryClosestPoints(Line, Line)` deferred from Stage 2 (ADR-035). Implemented: the primitive types, their `transformed`, the point queries of line, ray, segment, sphere, box and capsule (accuracy and range UNVERIFIED), and of G-7 the scaling procedure, DEG, `tryNormal`, the `Plane` factories and point queries with their regression tests (S-zero, S-sub and PS-6 in part, spec §8.5.7) and FP1, FP2; `closestPoint`, `distance`, `tryBarycentric` and `flipped` of `Triangle` (accuracy of `closestPoint` and `distance` UNVERIFIED); `intersect` of line, ray, segment and plane with a plane (accuracy of the Plane–Plane line UNVERIFIED); no segment pair or triangle intersection is implemented. Mass properties belong to stage 3, collision-specific geometry to stage 4 |
 | Numerical accuracy | COMPLETE (ADR-035 sign-off policy) | Rules of spec §8.4 (no global epsilon, scaled normalization, relative condition limit, justified tolerances) implemented and tested. Accuracy items marked UNVERIFIED in the specification stay UNVERIFIED and are not guarantees |
 | Tests of math operations | COMPLETE | Unit, property, convention, termination and configure-time tests pass in CI, including the x87 check (commit `c8f2891`, run `48994882900`). A §8.4.7 comparison found 141 of 149 cases covered; the gaps it listed are closed, and the comparison was not repeated. Owner decision 2026-12-12: for the Integration row, a representative set of the new APIs in smoke and consumer is enough. Micro-benchmark baselines: see remaining work 2 |
 
@@ -324,11 +337,11 @@ artifacts not required (D4).
    (ADR-030) is approved: `arnsf_geometry` is a hybrid static library
    (spec §8.5.2); the target, floating-point guards, primitive types, their
    `transformed`, the point queries of line, ray, segment, plane, sphere, box
-   and capsule, and triangle degeneracy, normal and point queries exist (parts 1 to 4 of the
-   split in Resume here);
+   and capsule, triangle degeneracy, normal and point queries, and intersections with
+   planes exist (parts 1 to 5 of the split in Resume here);
    G-11 (ADR-032) is approved: free function templates for every operation
-   (spec §8.5.5). Segment pairs and intersections
-   are not implemented. G-8 (ADR-033) is approved: closed sets, G-7 unchanged, `contains`
+   (spec §8.5.5). Segment pairs and triangle
+   intersections are not implemented. G-8 (ADR-033) is approved: closed sets, G-7 unchanged, `contains`
    numerically UNVERIFIED (spec §8.5.5.3). G-10 (ADR-034) is approved:
    segment-pair closest points (spec §8.5.5.2, §8.5.6.13); floating-point
    accuracy UNVERIFIED; `tryClosestPoints(Line, Line)` is deferred from
@@ -489,7 +502,8 @@ Scope:
   library `arnsf_geometry`), G-11 approved — partly implemented (ADR-032;
   free function templates; primitive types, `transformed`, the point queries
   of line, ray, segment, plane, sphere, box and capsule, and triangle
-  degeneracy, normal and point queries implemented), G-8 approved — partly implemented (ADR-033; closed
+  degeneracy, normal and point queries implemented; intersections with planes
+  implemented), G-8 approved — partly implemented (ADR-033; closed
   sets), G-10 approved — not implemented (ADR-034; segment and line pair
   closest points; `tryClosestPoints(Line, Line)` deferred from Stage 2 by
   ADR-035), G-12 closed — not in Stage 2 (ADR-035)):

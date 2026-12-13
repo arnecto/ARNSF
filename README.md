@@ -7,7 +7,8 @@
 > The repository contains the specification,
 > `arnsf::core`, `arnsf::math`, a partial `arnsf::geometry` (primitive types, their rigid
 > transformation, point queries of line, ray, segment, plane, sphere, box and capsule, and triangle
-> degeneracy, normal and point queries; no segment pairs or intersections yet) and their tests. There is no physics
+> degeneracy, normal and point queries, and intersections with planes; no segment pairs or triangle
+> intersections yet) and their tests. There is no physics
 > code. Nothing here is a claim about achieved performance or accuracy.
 
 ARNSF is an open-source C++23 framework for mathematical, physical and engineering
