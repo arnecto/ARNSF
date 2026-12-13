@@ -132,8 +132,8 @@ Notes on specific edges:
 
 **Enforcement:** from M0, the static include-rule check (spec §11.5) plus the
 CMake target graph. In M0 only `core` and `math` existed; `geometry` was added in Phase 1; it so far
-holds primitive types except `Plane`, their rigid transformation and the point queries of
-line, ray, segment, sphere, box and capsule.
+holds the primitive types, their rigid transformation, the point queries of line, ray,
+segment, plane, sphere, box and capsule, and triangle degeneracy and normal.
 
 ## 4. Repository layout
 

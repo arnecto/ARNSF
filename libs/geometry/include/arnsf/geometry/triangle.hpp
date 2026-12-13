@@ -16,6 +16,7 @@
 #include <arnsf/math/transform.hpp>
 #include <arnsf/math/vector3.hpp>
 
+#include <optional>
 #include <type_traits>
 
 namespace arnsf::geometry {
@@ -63,5 +64,20 @@ template <class T>
             detail::transformedPoint(qHat, t_ab.translation, inB.b),
             detail::transformedPoint(qHat, t_ab.translation, inB.c)};
 }
+
+// Degeneracy and normal (procedure DEG, §8.5.6.6), compiled into `arnsf_geometry` and explicitly
+// instantiated for `float` and `double`. Every finite input is supported.
+//
+// Preconditions: `isValid(triangle)` (expensive assert); `degeneracy` in [0, 1] (asserted). With
+// assertions disabled, the result of a violation is unspecified.
+
+/// Whether the shape ratio of the triangle is zero within `degeneracy` plus the rounding
+/// allowance of §8.5.6.6.
+template <class T>
+[[nodiscard]] bool isDegenerate(const Triangle<T>& triangle, T degeneracy = T{0});
+
+/// The unit normal of `(b − a) × (c − a)`; `nullopt` if and only if `isDegenerate`.
+template <class T>
+[[nodiscard]] std::optional<math::Vector3<T>> tryNormal(const Triangle<T>& triangle, T degeneracy = T{0});
 
 }  // namespace arnsf::geometry

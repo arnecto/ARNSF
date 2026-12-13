@@ -1413,11 +1413,13 @@ material, feature ids or contact data).
   dependency (ADR-013).
 - **Module form [G-9, approved; [ADR-030](DECISIONS.md#adr-030--geometry-module-form-hybrid-static-library)].**
   `arnsf_geometry` is a **static library** (ADR-018) with public headers and
-  compiled sources. The target, the floating-point guards, the primitive types
-  except `Plane`, their `transformed` and the point queries of `Line`, `Ray`,
-  `Segment`, `Sphere`, `Box` and `Capsule` are implemented; the types,
-  `transformed` and the point queries are in headers. No G-7 procedure is
-  implemented.
+  compiled sources. The target, the floating-point guards, the primitive types,
+  their `transformed` and the point queries of `Line`, `Ray`, `Segment`,
+  `Sphere`, `Box` and `Capsule` are implemented; those types (except the
+  `Plane` factories), `transformed` and those queries are in headers. Of the
+  G-7 procedures, scaling S, DEG (`isDegenerate`, `tryNormal`), the `Plane`
+  factor and factories and the `Plane` point queries are implemented, in
+  compiled sources.
   - *Public headers* (`include/arnsf/geometry/`) contain: class templates and
     their data layouts; trivial accessors and default states; tolerance types;
     result tags, payloads and variant aliases; declarations of the numerical
@@ -1463,9 +1465,10 @@ material, feature ids or contact data).
     are unchanged. **FP2 test configuration:** a dedicated, isolated test build
     of ARNSF itself may enable contraction; this is a narrowly scoped testing
     exception to verify the G-7 bounds under contraction, and it must not
-    alter the production configuration or weaken production guarantees. Not
-    implemented yet; its exact configuration is reviewed when it is
-    implemented.
+    alter the production configuration or weaken production guarantees.
+    Implemented for the procedures that exist (GCC and Clang on x86-64,
+    `-O2 -ffp-contract=fast -mfma`; not in sanitizer builds); the tests it runs
+    are listed in §8.5.7.
   - *Not decided by G-9:* API shape (G-11), boundary inclusion (G-8),
     parallel segment pairs (G-10), surface variants and measures (G-12);
     shared libraries (ADR-018); C++20 modules (ADR-005).
@@ -1661,9 +1664,11 @@ in detail, §8.5.6 is authoritative.
 
 **API shape [G-11, approved; [ADR-032](DECISIONS.md#adr-032--geometry-public-api-shape-g-11)].**
 Implemented so far: factories, accessors, `isValid` and `transformed` of the
-primitives except `Plane`; `closestPoint` and `distance` of `Line`, `Ray`,
-`Segment`, `Sphere`, `Box` and `Capsule`; `signedDistance` and `contains` of
-`Sphere`, `Box` and `Capsule`. The other operations are not implemented.
+primitives; `closestPoint` and `distance` of `Line`, `Ray`, `Segment`,
+`Plane`, `Sphere`, `Box` and `Capsule`; `signedDistance` of `Plane`, `Sphere`,
+`Box` and `Capsule`; `contains` of `Sphere`, `Box` and `Capsule`;
+`isDegenerate` and `tryNormal` of `Triangle`. The other operations are not
+implemented.
 
 - **Free functions.** Every geometry operation is a free function template in
   `arnsf::geometry`. Factories remain static member functions and accessors
@@ -1969,13 +1974,14 @@ approved; ADR-035]**, swept or continuous queries, spatial partitioning.
 
 #### 8.5.6 Numerical model and guarantees [G-7, approved; ADR-029]
 
-> **Status: APPROVED — NOT IMPLEMENTED.** This subsection records G-7
+> **Status: APPROVED — PARTLY IMPLEMENTED.** This subsection records G-7
 > Revision 9, approved by the owner on 2026-11-22
 > ([ADR-029](DECISIONS.md#adr-029--numerical-accuracy-of-stage-2-geometry-tolerances-scaling-certificates-and-uncertainty-bands)), including the
-> clarification of regression tests Z-2 and E-1. No G-7 procedure is
-> implemented, and none of the regression tests of §8.5.7 has been executed
-> against a geometry implementation (the exception is FP1, the configure-time
-> guard check). The labels **PROVEN**, **CONDITIONAL**, **UNVERIFIED** and
+> clarification of regression tests Z-2 and E-1. Implemented: scaling S, DEG,
+> `tryNormal`, the `Plane` factor, factories and point queries. Intersections,
+> `tryBarycentric`, `closestPoint(Triangle)` and the pair procedures are not.
+> Of the regression tests of §8.5.7, only those of the implemented procedures
+> and FP1 have been executed. The labels **PROVEN**, **CONDITIONAL**, **UNVERIFIED** and
 > **NOT APPLICABLE** describe the status of the mathematical derivations, not
 > of an implementation:
 >
@@ -2644,7 +2650,8 @@ Limitations that must stay visible:
    always treated as uncertain; certifying it would need exact predicates,
    which are outside stage 2.
 
-Guarantee status (derivations only; nothing has been implemented or tested):
+Guarantee status (status of the derivations, not of the implementation; for that
+see the status note of §8.5.6 and §8.5.7):
 
 | # | Guarantee | Status |
 |---|---|---|
@@ -2905,8 +2912,15 @@ the tolerance-justification rule of §8.4:
   recorded per §9.8; no targets.
 
 **G-7 regression test catalogue [G-7, approved; ADR-029].** All tests below
-are **proposed; none has been executed except FP1**, the configure-time guard
-check, because no G-7 procedure is implemented. Each line gives the setup, the expected result and the guarantee
+were recorded as proposals. **Implemented and executed: PS-1 to PS-5, SD-1,
+SD-2, K1 to K3, PF-1, S-mix, DEG-scale, TFP-big, FP1 and FP2**. In part:
+S-zero (plane and degenerate-triangle cases), S-sub (not degenerate; the hit
+waits for Ray–Triangle) and PS-6 (there is no fast path, so the scaled
+operations are compared with unscaled ones, for `signedDistance` and
+`tryNormal` on random inputs). The others wait for their procedures. The FP2 build runs every test of the implemented procedures that
+checks an error bound or a classification; K1, K2, PF-1 and PS-6 require
+bit-identical results and are left out of it (owner decision, 2026-12-13).
+Each line gives the setup, the expected result and the guarantee
 checked. The origin of each test is the approved revision named in brackets
 (`#n` is the test's number in that revision); expected results are stated in
 the final (Revision 9) semantics, and a row says so where a later revision
@@ -2936,7 +2950,7 @@ Plane, scaling and construction:
 | S-sub [R6] | Triangle with edges 2^(emin+1) | not degenerate; a hit near the centroid | S2 |
 | S-mix [R6] | One group containing 2^emax/4 and 2^emin | no overflow; the small component's error ≤ η | S2, S3 |
 | FP1 [R5] | Configure-time compile test of a geometry header with `-ffast-math` | `#error` | FA enforcement |
-| FP2 [R5] | G-7 property tests with floating-point contraction enabled (`-ffp-contract=fast` and FMA, Clang/GCC). Because `arnsf_geometry` is compiled with ARNSF's own flags (§8.5.2), this requires a dedicated, isolated test configuration/build of ARNSF itself in which the geometry sources are compiled with contraction on — a narrowly scoped testing exception (ADR-031). The production configuration is unchanged: contraction stays disabled (ADR-015) and production guarantees are not weakened. Not implemented yet | all bounds hold | L0 |
+| FP2 [R5] | G-7 property tests with floating-point contraction enabled (`-ffp-contract=fast` and FMA, Clang/GCC). Because `arnsf_geometry` is compiled with ARNSF's own flags (§8.5.2), this requires a dedicated, isolated test configuration/build of ARNSF itself in which the geometry sources are compiled with contraction on — a narrowly scoped testing exception (ADR-031). The production configuration is unchanged: contraction stays disabled (ADR-015) and production guarantees are not weakened. Implemented for the existing procedures | all bounds hold | L0 |
 | B_T-1 [R4 #11] | A coordinate of 1e300 (double) in an intersection query | `ARNSF_ASSERT` fires (termination test) | B_T precondition |
 
 Line, ray, segment and plane intersections:
@@ -3072,7 +3086,8 @@ stages:
 | G-13 | Construction form of `Plane`, `Sphere`, `Box`, `Capsule` (raised while applying G-2) | **APPROVED with refinement** (owner, 2026-11-21; ADR-027) | Validated construction: private members, read-only accessors, no setters, `std::optional` factories, valid default states; `Segment` and `Triangle` stay aggregates. No factory normalizes silently: `Plane::tryFromPointNormal` validates a unit normal, normalization only through `tryNormalizingFromPointNormal`; unit length checked with the `isUnit` rule (§8.5.4) | Aggregates with invariants as preconditions plus `isValid` |
 
 **Open items (review of 2026-12-12).** Each is settled before the part of the
-implementation that needs it; none is decided yet.
+implementation that needs it; none is decided yet. (The former FP2 item is
+decided: §8.5.7.)
 
 | Item | Needed before |
 |---|---|
@@ -3080,7 +3095,6 @@ implementation that needs it; none is decided yet.
 | `intersect(Plane, Plane)`: operation order and scaling of the line origin `p₀` | Plane–Plane intersection |
 | Segment–Triangle, zero-length segment: whether the `f̂ᵢ` of `tryBarycentric` stay finite for a tiny triangle and a far point inside `B_T` | Ray/segment–triangle |
 | Line–Triangle intersection: listed in the roadmap scope (D3), not defined here | Stage 2 sign-off |
-| FP2: which tests of this section form the "G-7 property tests" run with contraction enabled | First needed when the contraction test build is set up (scaling and Plane) |
 | G-10 tests named but not defined (SS-1 … SS-12, SS-16, SS-17, NP-1(b), NP-2(c), NP-4), and whether test D1 exists in Stage 2 although `tryClosestPoints(Line, Line)` is deferred (LR-3, NP-4) | Segment pairs |
 
 ### 8.6 `dynamics` module (rigid bodies, Phase 2+)
@@ -3426,6 +3440,16 @@ Rules supporting D1/D2:
 - FP contraction disabled explicitly: `-ffp-contract=off` (GCC/Clang); MSVC
   `/fp:precise` [ASSUMPTION A-3: no contraction under the chosen MSVC
   version; verified by an M0 test].
+- No reassociation in ARNSF's own targets also when a consumer's global flags
+  ask for it: `-fno-associative-math -fno-reciprocal-math -fsigned-zeros`
+  (GCC/Clang) and `-ftrapping-math` (GCC only; owner decisions, 2026-12-13).
+  GCC 15 needs the last one: with `-funsafe-math-optimizations` and only the
+  first three, `b·0.5 − a·0.5` in DEG was still rewritten as `(b − a)·0.5`,
+  which overflows. Clang does not need it, and with it stops contracting, which
+  the contraction test builds need. These flags do not reach code a
+  consumer compiles, including inline functions of ARNSF headers that the
+  consumer's translation units emit and the linker may select; flush-to-zero
+  set by the consumer's link flags is also not overridden.
 - No iteration over unordered containers in simulation paths; pair lists
   sorted by unique stable ids.
 - No dependence on addresses for ordering or hashing.

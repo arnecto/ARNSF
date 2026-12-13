@@ -19,7 +19,16 @@ function(arnsf_apply_build_flags target)
             -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion
             -Wnon-virtual-dtor -Wold-style-cast -Woverloaded-virtual
             -Wnull-dereference -Wdouble-promotion -Wimplicit-fallthrough
-            -ffp-contract=off)
+            -ffp-contract=off
+            # Override consumer flags that permit reassociation without defining a fast-math
+            # macro (FA2, §8.5.6.1); they come after CMAKE_CXX_FLAGS on the command line.
+            -fno-associative-math -fno-reciprocal-math -fsigned-zeros)
+        # GCC only: without it GCC, given -funsafe-math-optimizations, still factors a halved
+        # difference in DEG (§10.9). Clang does not need it, and with it stops contracting, which
+        # the contraction test builds rely on.
+        if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+            target_compile_options(${target} PRIVATE -ftrapping-math)
+        endif()
         if(ARNSF_WARNINGS_AS_ERRORS)
             target_compile_options(${target} PRIVATE -Werror)
         endif()

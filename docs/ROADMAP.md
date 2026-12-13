@@ -31,62 +31,89 @@ Current handoff note, **replaced** (not appended to) at the end of each task.
 Recorded 2026-12-13; verify against Git before relying on it.
 
 **Repository state**
-- `main`: geometry part 2 is commit `50f7721`.
-- The status wording for part 2 is in the latest commit that touches this file.
+- `main`: geometry part 3 is the commit `feat(geometry): add Plane and the
+  triangle degeneracy test`; the coordinator-session rule in `CLAUDE.md` is a
+  separate commit after it. Both were pushed with the owner's authorization
+  (2026-12-13).
 - Untracked and unrelated: the generated `experiments/matrix4_evidence/output*`
   directories.
-- **CI:** run `49028556000` on `45b0464` passed (`gh run view`). The run on the
-  part 2 commits is not recorded here.
+- **CI:** run `49036303359` on `14d54df` passed (`gh run list`). The result of
+  the run on the part 3 commits is **not recorded here**; check it with
+  `gh run list`.
 
 **Status**
 - ARNSF Stage 2 (Math Core) is **IN PROGRESS** (see Stage 2 below).
-- Geometry part 1 (primitive types except `Plane`, and `transformed`) is
-  **implemented, reviewed and accepted by the owner**.
-- Geometry part 2 (authorized 2026-12-12) is **implemented, reviewed and
-  accepted by the owner** (2026-12-13): `closestPoint` and `distance` of
-  `Line`, `Ray`, `Segment`, `Sphere`, `Box`, `Capsule`; `signedDistance` and `contains` (with and without
-  tolerance) of `Sphere`, `Box`, `Capsule`; `PointOnLine<T>`.
-- `Plane`, triangle queries, segment pairs and intersections do not exist.
+- Geometry parts 1 and 2 are **implemented, reviewed and accepted by the
+  owner**.
+- Geometry part 3 (authorized 2026-12-13) is **implemented, reviewed and
+  accepted by the owner** (2026-12-13): scaling S, DEG (`isDegenerate`,
+  `tryNormal`), `Plane` (factories,
+  cached factor, `signedDistance`, `distance`, `closestPoint`, `transformed`)
+  and the FP2 contraction test build.
+- `flipped(Plane)`, other triangle queries, segment pairs and intersections do
+  not exist.
 - Numerical accuracy and representable range of `transformed` and of the point
-  queries are **UNVERIFIED** (§8.5.5.1, §8.5.5.6, G-8).
+  queries beyond §8.5.6.5 are **UNVERIFIED**.
 
-**Implementation choices made in part 2** (accepted with part 2)
-- The queries are defined in the public headers (not G-7 procedures, §8.5.2),
-  so a consumer compiles them with its own flags.
-- A segment query returns `start` or `end` itself at `t = 0` and `t = 1`.
-- The squared-length form of `contains` for `Sphere` and `Capsule` can differ
-  from `signedDistance <= 0` next to the surface; extreme magnitudes can give
-  wrong results (for example an overflowing squared distance).
-- A non-finite `tolerance` of `contains` is a precondition violation.
+**Compiler flags against consumer `-funsafe-math-optimizations`**
+- Owner decisions of 2026-12-13: `-fno-associative-math -fno-reciprocal-math
+  -fsigned-zeros` (GCC/Clang), then `-ftrapping-math` to close a GCC gap (DEG
+  reported a valid huge `double` triangle degenerate).
+- **The gap is closed:** the huge-triangle test passes in that build, and the
+  GCC geometry and core libraries have the same instructions as a plain build.
+- `-ftrapping-math` is applied to **GCC only**, narrower than "GCC/Clang": on
+  Clang 21 it stops contraction, so the FP2 and `Matrix4` contraction tests
+  failed. Clang's libraries are identical to a plain build without it.
+- Side effect: with the fourth flag, GCC in that consumer-like build computes
+  `0` instead of NaN for the overflowing determinant of
+  `test_matrix4.cpp` (header math; a documented, not guaranteed limit), so one
+  math test fails there. It passes without the flag and in every normal build.
+- **Accepted limitation** (owner, 2026-12-13): the flag stays on GCC only, and
+  this one test failure in the unsupported unsafe-math build is accepted.
+- This flag change had **no Opus review**: both rounds of the gate are used.
 
-**Part 2 checks** (2026-12-13, on the final code)
-- MSVC: Debug 42/42, Release 43/43, consumer 2/2 in both, no warnings.
-- WSL, GCC 15.2 and Clang 21: Debug and Release 43/43, no-exceptions 1/1,
-  consumer 2/2 and the configure checks passed (the x87 check with GCC Debug);
-  clang-format 22 clean; clang-tidy 22 clean on the set CI lints
-  (`libs/*/src` and the per-header units).
-- `tools/check_sources.py` passed.
+**Part 3 checks** (2026-12-13, on the final code)
+- MSVC: Debug 45/45, Release 46/46, consumer 2/2 in both, no warnings.
+- WSL, GCC 15.2 and Clang 21: Debug and Release 47/47, no-exceptions 1/1,
+  consumer 2/2 in both; GCC `checked` 47/47 and the x87 check (GCC Debug);
+  Clang ASan/UBSan 46/46 (FP2 is not built with sanitizers); clang-format 22 and
+  clang-tidy 22 clean (`libs/*/src` and the per-header units, new files
+  included); `tools/check_sources.py` passed.
+- FP2 ran and passed, fusion probes included, on GCC and Clang.
+- Extra, Clang 21 release with UBSan (assertions off): geometry tests 87/87.
+  Before the DEG fix it reported signed overflow for a NaN vertex.
+- Consumer-like global `CXXFLAGS=-funsafe-math-optimizations`: ARNSF's flags
+  come after it on the command line. Its link step enables flush-to-zero, so
+  subnormal tests fail (documented residual). With `-mno-daz-ftz` (release):
+  GCC 46/47 (the determinant test above), Clang 47/47. Clang with
+  `-DARNSF_WARNINGS_AS_ERRORS=ON` does not build there: `-ffp-contract=off`
+  (present before part 3) raises `-Woverriding-option`.
 
-**Part 2 review** (Opus 5.5, model checked in the transcripts; both rounds of the
-gate used)
-- Round 1: 0 blocker, 0 major, 4 minor (a segment test input that did not test
-  what its comment said; a README overstatement; an incomplete rule for
-  tolerance-free assertions; a partly false sensitivity claim in a test comment).
-  All fixed.
-- Round 2, on the corrections: no findings.
-- The test tolerances rest on first-order hand estimates, not proven bounds;
-  the rotated-box ones also assume `sin` and `cos` are accurate to about an ulp.
+**Part 3 review** (Opus 5.5, model checked in the router log and transcripts;
+both rounds of the gate used)
+- Round 1: 0 blocker, 1 major (undefined behaviour in DEG for a partly NaN
+  triangle without assertions), 6 minor (status wording for S-sub and PS-6; a
+  stale table heading; the `transformed` tolerance comment; FP2 probe covered
+  planes only; no subnormal test of the query scaling; half-space sign checked
+  only for well-shaped triangles). All fixed.
+- Round 2, on the corrections: 1 minor (a test comment claimed sanitizer
+  detection no preset provides). Fixed.
+- **Not reviewed** (made after round 2): that comment fix and the wider gate of
+  its test; FP2 left out of sanitizer builds; the matching wording in spec
+  §8.5.2; `-ftrapping-math` and its wording in §10.9.
 
 **Carried over**
-- On GCC and Clang, reassociation flags that define no fast-math macro are
-  neither detected nor overridden; this matters once compiled numerical code
-  exists (part 3 onwards at latest). Raw `-flto`/`/GL` and custom-configuration
-  IPO variables are not overridden.
-- The vector `isUnit` helper of §8.5.3 is deferred to `Plane` (part 3).
-- The last test-tolerance correction of part 1 is unreviewed; the owner
-  accepted it.
+- Flags that permit reassociation do not reach code a consumer compiles,
+  including inline ARNSF functions the linker may select; the normalizing
+  `Plane` factories still call inline `math::tryNormalize`. Raw `-flto`/`/GL`
+  and custom-configuration IPO variables are not overridden.
+- Point queries of `Line`, `Ray`, `Segment`, `Sphere`, `Box`, `Capsule` are
+  header code; their `contains` caveats of part 2 stand.
+- Test tolerances of parts 2 and 3 marked as estimates in the tests are not
+  proven bounds. The last test-tolerance correction of part 1 is unreviewed;
+  the owner accepted it.
 
-**Implementation split (parts 0 to 2 authorized)**
+**Implementation split (parts 0 to 3 authorized)**
 0 module skeleton; 1 primitive types and `transformed`; 2 point queries of line,
 ray, segment, sphere, box, capsule; 3 scaling procedure, `Plane` (with the
 degeneracy test and `tryNormal` that its factory needs, and `transformed` of a
@@ -100,12 +127,15 @@ comparison, benchmarks, sign-off.
 - With contraction, `inverse(m)` and `*tryInverse(m)` can differ in the last
   bits. The existing test of bit equality therefore runs with contraction off
   only.
+- With assertions off and a degeneracy tolerance outside [0, 1], `tryNormal`
+  can return NaN components (unspecified result).
 
 **Not covered / UNVERIFIED**
 - Inverse and condition-estimate accuracy (ADR-035); accuracy and range of
   `transformed` and the point queries; AArch64; flush-to-zero modes;
-  `transformed` and the point queries compiled with FMA contraction in consumer
-  code.
+  header code compiled with FMA contraction by a consumer.
+- Part 3 with GCC 14 or Clang 19 (the CI versions), and in CI.
+- No preset or CI job runs UBSan with assertions off.
 - Micro-benchmarks of the queries (part 8).
 - `tryAffineInverse` may accept an exactly singular `A` (documented limit).
 - The `Matrix4` F1 case has not been reproduced in compiled code; the residual
@@ -113,14 +143,20 @@ comparison, benchmarks, sign-off.
 - The micro-benchmark baseline covers one machine that was not idle, one
   compiler and `double` only; the owner kept it.
 
-**Next task:** part 3, which needs its own authorization.
+**Next task:** part 4 (triangle operations), which needs its own
+authorization.
 
 **Waiting on owner**
-- Whether the DECISIONS index may say "partly implemented" for ADR-030 to
+- Whether PS-6 as implemented (scaled against unscaled operations; there is no
+  fast path) and S-sub in part are acceptable.
+- Whether the `transformed` property test may keep an empirical tolerance,
+  labelled as a sanity check.
+- Whether to add a UBSan configuration with assertions off.
+- Whether the DECISIONS index may say "partly implemented" for ADR-029 to
   ADR-033; it still says "not implemented" and was not changed.
-- A GCC or Clang consumer that compiles everything with `-ffast-math` can no
-  longer build ARNSF, even without using geometry. Accept and document this,
-  keep `arnsf_geometry` out of such a consumer's default build, or override the
+- A GCC or Clang consumer that compiles everything with `-ffast-math` cannot
+  build ARNSF, even without using geometry. Accept and document this, keep
+  `arnsf_geometry` out of such a consumer's default build, or override the
   flags on ARNSF targets (changes the §10.9 flag set).
 - Whether "no IPO/LTO" (§8.5.2) also binds consumer-built geometry.
 - Whether Line–Triangle intersection (roadmap D3) is in stage 2.
@@ -271,20 +307,21 @@ artifacts not required (D4).
 | Quaternion | COMPLETE | `quaternion.hpp`, `test_quaternion.cpp`; M0-AC-16, -17 |
 | Transform | COMPLETE | `transform.hpp`, `test_transform.cpp`; M0-AC-16, -17 |
 | Coordinate systems | COMPLETE | Frames, notation and composition (spec §8.1–8.2) with the five convention tests; Euler-angle conversions for the 24 named orders (spec §8.4.5, §8.4.6; `euler.hpp`, `test_euler.cpp`; commit `561301c`, CI run `48874994267`) |
-| Geometric operations | **PARTIAL** (scope per D3, D5) | Algebraic operations exist (dot, cross, rotate, apply, compose, inverse). The stage 2 general-purpose geometry of D3 and D5 (primitives including sphere, box and capsule; distances, projections, closest points, containment, basic intersections) is drafted in spec §8.5 — decisions G-1 … G-6 (ADR-026, ADR-028) and G-13 (ADR-027) approved; G-7 (numerical accuracy, ADR-029) **APPROVED — NOT IMPLEMENTED**; G-9 (module form: hybrid static library, ADR-030, clarified by ADR-031) approved; G-11 (public API shape, ADR-032) approved; G-8 (boundary inclusion: closed sets, ADR-033) approved; G-10 (segment and line pair closest points, ADR-034) approved; G-12 closed — not in Stage 2 (ADR-035); `tryClosestPoints(Line, Line)` deferred from Stage 2 (ADR-035). Implemented: the primitive types except `Plane`, their `transformed`, and the point queries of line, ray, segment, sphere, box and capsule (accuracy and range UNVERIFIED); no `Plane` or triangle query, segment pair, intersection or G-7 procedure is implemented and no G-7 regression test except FP1 (configure-time guard check) has been executed. Mass properties belong to stage 3, collision-specific geometry to stage 4 |
+| Geometric operations | **PARTIAL** (scope per D3, D5) | Algebraic operations exist (dot, cross, rotate, apply, compose, inverse). The stage 2 general-purpose geometry of D3 and D5 (primitives including sphere, box and capsule; distances, projections, closest points, containment, basic intersections) is drafted in spec §8.5 — decisions G-1 … G-6 (ADR-026, ADR-028) and G-13 (ADR-027) approved; G-7 (numerical accuracy, ADR-029) **APPROVED — PARTLY IMPLEMENTED**; G-9 (module form: hybrid static library, ADR-030, clarified by ADR-031) approved; G-11 (public API shape, ADR-032) approved; G-8 (boundary inclusion: closed sets, ADR-033) approved; G-10 (segment and line pair closest points, ADR-034) approved; G-12 closed — not in Stage 2 (ADR-035); `tryClosestPoints(Line, Line)` deferred from Stage 2 (ADR-035). Implemented: the primitive types, their `transformed`, the point queries of line, ray, segment, sphere, box and capsule (accuracy and range UNVERIFIED), and of G-7 the scaling procedure, DEG, `tryNormal`, the `Plane` factories and point queries with their regression tests (S-zero, S-sub and PS-6 in part, spec §8.5.7) and FP1, FP2; no other triangle query, segment pair or intersection is implemented. Mass properties belong to stage 3, collision-specific geometry to stage 4 |
 | Numerical accuracy | COMPLETE (ADR-035 sign-off policy) | Rules of spec §8.4 (no global epsilon, scaled normalization, relative condition limit, justified tolerances) implemented and tested. Accuracy items marked UNVERIFIED in the specification stay UNVERIFIED and are not guarantees |
 | Tests of math operations | COMPLETE | Unit, property, convention, termination and configure-time tests pass in CI, including the x87 check (commit `c8f2891`, run `48994882900`). A §8.4.7 comparison found 141 of 149 cases covered; the gaps it listed are closed, and the comparison was not repeated. Owner decision 2026-12-12: for the Integration row, a representative set of the new APIs in smoke and consumer is enough. Micro-benchmark baselines: see remaining work 2 |
 
 **Stage 2 remaining work:**
 1. General-purpose geometry per D3 and D5: the specification is drafted in
    spec §8.5; G-1 … G-6 (ADR-026, ADR-028) and G-13 (ADR-027) are approved;
-   G-7 (ADR-029) is **APPROVED — NOT IMPLEMENTED** (spec §8.5.6); G-9
+   G-7 (ADR-029) is **APPROVED — PARTLY IMPLEMENTED** (spec §8.5.6); G-9
    (ADR-030) is approved: `arnsf_geometry` is a hybrid static library
-   (spec §8.5.2); the target, floating-point guards, primitive types except
-   `Plane`, their `transformed` and the point queries of line, ray, segment,
-   sphere, box and capsule exist (parts 1 and 2 of the split in Resume here);
+   (spec §8.5.2); the target, floating-point guards, primitive types, their
+   `transformed`, the point queries of line, ray, segment, plane, sphere, box
+   and capsule, and triangle degeneracy and normal exist (parts 1 to 3 of the
+   split in Resume here);
    G-11 (ADR-032) is approved: free function templates for every operation
-   (spec §8.5.5). `Plane`, triangle queries, segment pairs and intersections
+   (spec §8.5.5). Further triangle queries, segment pairs and intersections
    are not implemented. G-8 (ADR-033) is approved: closed sets, G-7 unchanged, `contains`
    numerically UNVERIFIED (spec §8.5.5.3). G-10 (ADR-034) is approved:
    segment-pair closest points (spec §8.5.5.2, §8.5.6.13); floating-point
@@ -294,7 +331,7 @@ artifacts not required (D4).
    in Stage 2; `distance(Line, Line)` is deferred. G-12 is closed: surface
    variants are not in Stage 2 and volume/area move to stage 3 (ADR-035).
    Next:
-   implementation with the tests of spec §8.5.7, including test FP2 in a
+   the remaining parts with the tests of spec §8.5.7; test FP2 runs in a
    dedicated, isolated contraction-enabled test build of ARNSF (a testing
    exception; the production configuration keeps contraction disabled,
    ADR-015; ADR-031). Geometry templates support `float` and `double` only
@@ -441,12 +478,12 @@ Scope:
   task T2, approved and implemented; accuracy UNVERIFIED).
 - `geometry` (stage 2 part, owner decisions D3 and D5; specification draft
   in spec §8.5 — G-1 … G-6 and G-13 approved (ADR-026, ADR-027, ADR-028),
-  G-7 approved — not implemented (ADR-029), G-9 approved — partly implemented
+  G-7 approved — partly implemented (ADR-029), G-9 approved — partly implemented
   (ADR-030, ADR-031; hybrid static
   library `arnsf_geometry`), G-11 approved — partly implemented (ADR-032;
-  free function templates; primitive types except `Plane`, `transformed` and
-  the point queries of line, ray, segment, sphere, box and capsule
-  implemented), G-8 approved — partly implemented (ADR-033; closed
+  free function templates; primitive types, `transformed`, the point queries
+  of line, ray, segment, plane, sphere, box and capsule, and triangle
+  degeneracy and normal implemented), G-8 approved — partly implemented (ADR-033; closed
   sets), G-10 approved — not implemented (ADR-034; segment and line pair
   closest points; `tryClosestPoints(Line, Line)` deferred from Stage 2 by
   ADR-035), G-12 closed — not in Stage 2 (ADR-035)):
