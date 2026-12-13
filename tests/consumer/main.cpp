@@ -172,6 +172,16 @@ int main() {
             std::printf("consumer: FAILURE: geometry intersections\n");
             ++failures;
         }
+        const geometry::Triangled floor{{}, arnsf::math::Vector3d::unitX(), arnsf::math::Vector3d::unitY()};
+        const auto drop = geometry::intersect(geometry::Segmentd{{0.25, 0.25, 1.0}, {0.25, 0.25, -1.0}}, floor);
+        const auto* const landed = std::get_if<geometry::TriangleHit<double>>(&drop);
+        // The default ray runs from the origin along the edge on +X.
+        const auto edge = geometry::intersect(geometry::Rayd{}, floor);
+        if (landed == nullptr || landed->t != 0.5 ||
+            !std::holds_alternative<geometry::CoplanarIntersection<double>>(edge)) {
+            std::printf("consumer: FAILURE: geometry triangle intersections\n");
+            ++failures;
+        }
     }
 
     // Geometry point queries.

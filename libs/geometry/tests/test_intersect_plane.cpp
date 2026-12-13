@@ -50,6 +50,12 @@ namespace {
 
 constexpr int kBits = 200;
 
+#ifdef ARNSF_TEST_CONTRACTION_EFFECTIVE
+constexpr bool kContracted = true;
+#else
+constexpr bool kContracted = false;
+#endif
+
 template <class T>
 inline constexpr T kEps = std::numeric_limits<T>::epsilon();
 
@@ -150,7 +156,7 @@ bool isNear(const Vector3<T>& computed, const ExactVector& reference, T estimate
 template <class T>
 struct PointValues {
     T signedDistance{};  // ŝd_s
-    T allowance{};       // 2ε ⊗ (Σ̂_s ⊗ k̂)
+    T allowance{};       // (2ε ⊗ (Σ̂_s ⊗ k̂)) ⊕ η (ADR-040)
     int exponent = 0;
 };
 
@@ -165,10 +171,11 @@ PointValues<T> pointValues(const Plane<T>& p, const Vector3<T>& x) {
     const T sz = std::scalbn(x.z, -e);
     const T sd = ((n.x * sx + n.y * sy + n.z * sz) - std::scalbn(p.distance(), -e)) * k;
     const T sigma = (std::abs(n.x * sx) + std::abs(n.y * sy)) + std::abs(n.z * sz);
-    return {sd, (T{2} * kEps<T>)*(sigma * k), e};
+    const T eta = std::scalbn(T{1}, std::numeric_limits<T>::min_exponent - 1 - std::numeric_limits<T>::digits + 5);
+    return {sd, (T{2} * kEps<T>)*(sigma * k) + eta, e};
 }
 
-/// The band of an uncertified side: `|h_E(x)| ≤ 3.6ε·Σ(x)/m + η·2^e` (§8.5.6.9).
+/// The band of an uncertified side: `|h_E(x)| ≤ 3.6ε·Σ(x)/m + 2η·2^e` (§8.5.6.9, ADR-040).
 template <class T>
 void checkSideBand(const Plane<T>& p, const Vector3<T>& x) {
     const ExactVector n = exactVector(p.normal());
@@ -179,7 +186,8 @@ void checkSideBand(const Plane<T>& p, const Vector3<T>& x) {
     const Rational eta =
         Rational{1}.timesPow2(std::numeric_limits<T>::min_exponent - 1 - std::numeric_limits<T>::digits + 5 + e);
     // Multiplied by m = ‖n‖, with the lower bound of m on the right.
-    REQUIRE(heightExact(p, at).abs() <= Rational{36} / Rational{10} * exact(kEps<T>) * sigma + eta * normLow);
+    REQUIRE(heightExact(p, at).abs() <=
+            Rational{36} / Rational{10} * exact(kEps<T>) * sigma + Rational{2} * eta * normLow);
 }
 
 }  // namespace
@@ -333,6 +341,49 @@ TEST_CASE("Segment against a plane far from the origin with both heights zero (S
         alternative<ParametricPoint<double>>(intersect(Segmentd{V{far, 0, 0}, V{far, 0, 1}}, tilted));
     REQUIRE(point.t == 0.0);
     REQUIRE(point.point == V{far, 0, 0});
+}
+
+// Side certificates under underflow (ADR-040; SU-2, SU-5 and SU-6 of §8.5.7).
+TEMPLATE_TEST_CASE("Plane intersections with components of very different size (SU-2, SU-5, SU-6)",
+                   "[geometry][intersection]", float, double) {
+    using T = TestType;
+    using V = Vector3<T>;
+    constexpr bool kSingle = std::is_same_v<T, float>;
+    const T u = std::scalbn(T{1}, kSingle ? -49 : -114);
+    const T big = std::scalbn(T{1}, kSingle ? 100 : 960);
+    const std::optional<Plane<T>> through = Plane<T>::tryNormalizingFromPointNormal(V{0, 0, 0}, V{-3, 0, 5});
+    REQUIRE(through);
+
+    // SU-2: the segment of SU-1 against the plane; each endpoint has its own group.
+    const V start{T(500.6) * u, 0, T(300.4) * u};
+    const Segment<T> segment{start, V{0, big / T{2}, -big}};
+    REQUIRE(heightExact(*through, exactVector(segment.start)).sign() > 0);
+    REQUIRE(heightExact(*through, exactVector(segment.end)).sign() < 0);
+    const ParametricPoint<T> point = alternative<ParametricPoint<T>>(intersect(segment, *through));
+    REQUIRE(point.t >= T{0});
+    REQUIRE(point.t <= std::numeric_limits<T>::min());
+
+    // SU-5: the ray from the same point, moved far along the plane, crosses the plane; the
+    // component along the plane sets the group's exponent, so the side is not certified.
+    const Ray<T> towards = ray(V{start.x, big, start.z}, V{1, 0, -1});
+    REQUIRE(heightExact(*through, exactVector(towards.origin())).sign() > 0);
+    REQUIRE(dotExact(exactVector(through->normal()), exactVector(towards.direction())).sign() < 0);
+    const auto missed = intersect(towards, *through);
+    if (!kContracted) {
+        REQUIRE(std::holds_alternative<NoIntersection>(missed));
+    }
+    const PointValues<T> values = pointValues(*through, towards.origin());
+    REQUIRE_FALSE(std::abs(values.signedDistance) > values.allowance);
+    checkSideBand(*through, towards.origin());
+
+    // SU-6: a zero-length segment exactly on a plane is in it (G1 of criterion P).
+    const std::optional<Plane<T>> tilted = Plane<T>::tryNormalizingFromPointNormal(V{0, 0, 0}, V{-1, 0, 2});
+    REQUIRE(tilted);
+    const V on{T{601} * u, big, T(300.5) * u};
+    REQUIRE(heightExact(*tilted, exactVector(on)).sign() == 0);
+    const ParametricPoint<T> found = alternative<ParametricPoint<T>>(intersect(Segment<T>{on, on}, *tilted));
+    REQUIRE(found.t == T{0});
+    REQUIRE(found.point == on);
 }
 
 TEMPLATE_TEST_CASE("Intersections at the ends of the range (UF2, UF3, B_T)", "[geometry][intersection]", float,

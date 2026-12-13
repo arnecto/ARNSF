@@ -2005,10 +2005,16 @@ approved; ADR-035]**, swept or continuous queries, spatial partitioning.
 > Parts of Revision 9 refer to earlier approved revisions for unchanged
 > content: the Plane–Plane procedure and Lemmas J and N (Revision 3), the line
 > and segment pair tests D1/D2 (Revision 2), and Lemma CL (Revision 6). They are
-> recorded here from those revisions without change. Since 2026-12-13 two
-> exceptions, both accepted by the owner on that day: the operation order and
+> recorded here from those revisions without change. Since 2026-12-13 three
+> exceptions, all accepted by the owner on that day: the operation order and
 > scaling of the Plane–Plane line origin and the `std::fma` part of FA3 follow
-> ADR-038, and the zero-length segment against a triangle follows ADR-039.
+> ADR-038; the zero-length segment against a triangle follows ADR-039; and side
+> certificates under underflow follow ADR-040 (one group per segment endpoint,
+> an η term in criterion P and in the plane side certificates, and rows 13, 27,
+> 29 and 39 CONDITIONAL). ADR-040 is implemented in the code and tests of the
+> plane and triangle intersections. The owner accepted that implementation and
+> geometry part 6 (the triangle intersections) on 2026-12-13; the statement
+> above about unimplemented parts does not yet record part 6.
 
 ##### 8.5.6.0 General rules
 
@@ -2125,8 +2131,10 @@ together. Let m = max abs over the group, computed exactly.
 included. Scaling down is exact unless a result falls below λ_min; such a
 component carries absolute error ≤ 2^(emin−p) in scaled units, which η covers.
 A nonzero component becomes zero only if abs(x) < m·2^(emin−p); its
-contribution is then below η and below every allowance. Precision lost before
-the call is not recovered.
+contribution is then below η. It is negligible against an allowance only if
+that allowance carries η or is bounded below, for example by the norm of a
+vector that sets the group's exponent (ADR-040). Precision lost before the call
+is not recovered.
 
 **S3. Overflow.** Scaled group values are < 2, so the intermediates are
 bounded. `scalbn(τd, −e)` can overflow to +∞ only when τd > Ω·2^e; treating the
@@ -2146,12 +2154,12 @@ otherwise satisfy the same bounds.
 | DEG (degeneracy, `tryNormal`, triangle queries) | e₁ = b − a, e₂ = c − a, e₃ = c − b (exponent k) | degenerate |
 | Criterion B | d̂ = end − start | zero-length segment, handled earlier |
 | Point vs. plane (criterion P, `signedDistance`, `closestPoint(Plane)`) | x, dist (τd with the same exponent in criterion P) | x = 0 and dist = 0 ⇒ signedDistance = 0 and closestPoint = x |
-| Segment–Plane endpoint sides | start, end, dist; τd | all zero ⇒ zero-length segment, handled earlier |
+| Segment–Plane endpoint sides (ADR-040) | each endpoint its own group {x_j, dist} (exponent e_j) | x_j = 0 and dist = 0 ⇒ ŝd_j,s = 0 |
 | Line/Ray–Plane side and parameter | o, dist; d (unit) is not scaled | ĥ_s = 0 ⇒ t̂ = 0 |
 | Plane–Plane coincidence | d₁, d₂; τd | d₁ = d₂ = 0 ⇒ coincident, if parallel |
 | Plane–Plane line origin (ADR-038) | d₁, d₂; the normals are not scaled | d₁ = d₂ = 0 ⇒ p₀ = 0 |
 | Triangle in-plane test and ray side test | o − a (exponent j_q); τd | o = a ⇒ ĥ_s = 0, and h(o) = 0 exactly (vertex coincidence) |
-| Segment–Triangle endpoint sides | start − a, end − a (exponent j_h); τd | not reachable |
+| Segment–Triangle endpoint sides (ADR-040) | start − a (exponent j₀); end − a (exponent j₁) | x_j = a ⇒ ĥ_j,s = 0 |
 | Segment–Triangle, zero length (ADR-039) | x − a, x − b, x − c (exponent j_r); edges use the DEG exponent k | not reachable |
 | Edge tests Tᵢ | {w₁, w₂, w₃} share exponent j_w (wᵢ = vᵢ − o); the edges gᵢ use the DEG exponent k; a segment's d̂ uses exponent j_d; a ray's unit direction is not scaled (j_d := 0) | wᵢ = 0 ⇒ T̂ᵢ = 0 exactly |
 | Coplanar clipping | each 2D edge vector, for its own normalization; all other T7 quantities in world units | not applicable |
@@ -2209,7 +2217,7 @@ h_s = 2^−e·h, h_E,s = 2^−e·h_E, Σ_s = 2^−e·Σ hold exactly.
 | | | Finite when inputs ≤ Ω/4 (≤ 0.94Ω) | CONDITIONAL |
 | A: Line/Ray–Plane parallel | abs(fl(n·d)) ⊗ k̂ ≤ τa ⊕ 2ε | G1, G2; soundness σ ≤ τa(1+12u) + 3.6ε, where σ is the sine of the angle between the line and the plane | PROVEN |
 | B: Segment–Plane parallel | abs(fl(n·d̂_s)) ⊗ k̂ ≤ (τa ⊕ 4ε) ⊗ N̂(d̂_s) | G1, G2; soundness σ ≤ τa(1+12u) + 6.1ε | PROVEN |
-| P: point in plane | in scaled units: abs(ŝd_s) ≤ τd_s ⊕ 2ε ⊗ (Σ̂_s ⊗ k̂), where Σ̂_s = (abs(n_x x_s,x) + abs(n_y x_s,y)) + abs(n_z x_s,z) | G1 (an exact on-plane point is always "in plane"), G2; soundness abs(h_E) ≤ τd(1+12u) + 3.6ε·Σ/m + η·2^e | PROVEN |
+| P: point in plane | in scaled units: abs(ŝd_s) ≤ τd_s ⊕ ((2ε ⊗ (Σ̂_s ⊗ k̂)) ⊕ η) (ADR-040), where Σ̂_s = (abs(n_x x_s,x) + abs(n_y x_s,y)) + abs(n_z x_s,z) | G1 (an exact on-plane point is always "in plane"), G2; soundness abs(h_E) ≤ τd(1+12u) + 3.6ε·Σ/m + 2η·2^e | CONDITIONAL (underflow step is a term count; row 13) |
 
 Derivations: every operation runs in scaled units, where the Revision 4
 analysis gives abs(ŝd_s − h_E,s) ≤ 6u·abs(h_E,s) + 1.51ε·Σ_s/m + η (underflow
@@ -2220,6 +2228,18 @@ arithmetic q = x − h_E·n/m. For B, the dot product with a difference operand
 has error ≤ γ₄·m‖d‖; k̂ contributes 3.7u, N̂ 3.6u and the threshold rounding
 2u; G1 holds because σ(1 + 9.3u) + 2.01ε ≤ (τa + 4ε)(1 − 2u) whenever
 σ ≤ τa(1 − 12u).
+
+**Underflow in criterion P and in the plane side certificates** ([ADR-040](DECISIONS.md#adr-040--side-certificates-under-underflow-one-exponent-per-segment-endpoint-and-an-underflow-term-for-planes)).
+Σ is componentwise: a large component along a direction with nᵢ = 0 sets the
+exponent and adds nothing to Σ, so the threshold 2ε ⊗ (Σ̂_s ⊗ k̂) can fall below
+the underflow error of ŝd_s, also for a single point. With μ = 2^(emin−p)
+(η = 32μ) that error is at most 8μ. Underflow in computing the threshold loses
+at most μ·(1 + 6·2^(1−p)) against the margin of 24μ; a subnormal sum with η is
+exact, and for a normal 2ε ⊗ (Σ̂_s ⊗ k̂) the rounding of the sum is covered by
+the relative slack between 2ε·Σ̂_s·k̂ and 1.51ε·Σ_s/m. Hence a wrong sign of
+ŝd_s implies abs(ŝd_s) ≤ 1.51ε·Σ_s/m + 8μ, which is below the threshold; an
+exactly on-plane point is "in plane"; and the soundness and band terms are
+2η·2^e. The underflow step is a term count (CONDITIONAL).
 
 **Line and segment pair parallelism (Revision 2; used by `closestPoints`,
 whose parallel rule is G-10).** With L-cross (§8.5.6.7), and d₁, d₂ the
@@ -2405,7 +2425,7 @@ round to one value, and the order of step 2 then decides.
 | L-cross | Each cross-product component has error ≤ γ₂(abs(p) + abs(q)), or γ₄ for difference operands; the error vector is ≤ √2·γ·‖a‖‖b‖ (because ‖w‖ ≤ √2·‖a‖‖b‖) | PROVEN |
 | L-norm | A norm computed under S equals ‖v‖(1 + θ) with abs(θ) ≤ 2.6u, plus η relative | PROVEN |
 | L-ratio (R) | If abs(â − a) ≤ E_a, abs(b̂ − b) ≤ E_b < abs(b̂) and x̂ = â ⊘ b̂, then sign(b) = sign(b̂) and abs(x̂ − a/b) ≤ (E_a/abs(b̂) + abs(x̂)(β + u′))/(1 − β), with β = E_b/abs(b̂) and u′ = u/(1 − u) | PROVEN |
-| L-plane | With A_E := 4ε + 8ε·L̂s²/N̂, s = ν·d and h(x) = ν·(x − a), each evaluated in its S5 group: abs(ŝ − s) ≤ A_E·N̂_d and abs(ĥ − h) ≤ A_E·N̂(x − a), both sides in the same scaled units | PROVEN |
+| L-plane | With A_E := 4ε + 8ε·L̂s²/N̂, s = ν·d and h(x) = ν·(x − a), each evaluated in its S5 group (that of x − a holds no other point, ADR-040; N̂ is the scaled norm of S5): abs(ŝ − s) ≤ A_E·N̂_d and abs(ĥ − h) ≤ A_E·N̂(x − a), both sides in the same scaled units | PROVEN |
 
 **L-scale (exact) [PROVEN].** In world units let wᵢ = vᵢ − o,
 gᵢ = v_{i+1} − vᵢ, d the ray's unit direction or end − start for a segment,
@@ -2431,8 +2451,9 @@ abs(2^J·T̂ᵢ − Tᵢ) ≤ 2^J·E_T,i ≤ 6ε(1 + 12u)·‖d‖·‖wᵢ‖·
 about real numbers.)
 
 **Lemma SC, side certificates [PROVEN].** For a point x and the S5 group
-containing x − a, write E_x := A_E·N̂(x − a)_s, in the same scaled units as
-ĥ_s(x).
+{x − a}, which holds no other point (ADR-040: each endpoint of a segment has its
+own group), write E_x := A_E·N̂(x − a)_s, with N̂ the scaled norm of S5, in the
+same scaled units as ĥ_s(x).
 
 1. **Certified sign.** If abs(ĥ_s(x)) > E_x, then sign(h(x)) = sign(ĥ_s(x))
    and h(x) ≠ 0 (L-plane; h_s = 2^(−j)·h(x) with 2^(−j) > 0).
@@ -2475,17 +2496,21 @@ bounded by L-ratio, a posteriori [PROVEN].
    branch never inspects the sign of the computed t̂, which can underflow to
    −0.
 
+The side certificate of step 2, with its η term (ADR-040), is in §8.5.6.9.
+
 **Segment–Plane.**
 
 1. Zero length (end equals start in every component): P(start) →
-   `ParametricPoint{0, start}`, otherwise `NoIntersection` (always certified
-   by G2 of P).
+   `ParametricPoint{0, start}`, otherwise `NoIntersection` (certified by G2 of
+   P, which is CONDITIONAL, row 13).
 2. Criterion B parallel: P(start) → `ContainedInPlane`, otherwise
    `ParallelWithinTolerance`.
-3. Not parallel: ŝd₀,s and ŝd₁,s in the common group {start, end, dist}. Both
-   strictly positive or both strictly negative → `NoIntersection`. Otherwise
-   t̂ = 0 if ŝd₀,s = 0; else 1 if ŝd₁,s = 0; else ŝd₀,s ⊘ (ŝd₀,s ⊖ ŝd₁,s)
-   ∈ (0, 1) → `ParametricPoint{t̂, start ⊕ t̂ ⊗ (end ⊖ start)}`. Never 0/0.
+3. Not parallel (ADR-040): ŝd_j,s of each endpoint in its own group
+   {x_j, dist}, exponent e_j. Both strictly positive or both strictly negative →
+   `NoIntersection`. Otherwise t̂ = 0 if ŝd₀,s = 0; else 1 if ŝd₁,s = 0; else,
+   with E = max(e₀, e₁) and H_j = scalbn(ŝd_j,s, e_j − E),
+   t̂ = H₀ ⊘ (H₀ ⊖ H₁) ∈ [0, 1] → `ParametricPoint{t̂, start ⊕ t̂ ⊗ (end ⊖
+   start)}`. The zero tests use the values before rescaling. Never 0/0.
 
 **Plane–Plane.** PAR, ORIENT, COIN and the `Line` result of §8.5.6.5.
 
@@ -2556,10 +2581,12 @@ bounded by L-ratio, a posteriori [PROVEN].
   underflow analysis. Lemma B otherwise still applies only to
   `tryBarycentric`.
 - T3: d̂_s = 2^(−j_d)·d̂; parallel ⇔ abs(ŝ) ≤ (τa ⊕ A_E) ⊗ N̂_{d,s}.
-- T5 (endpoint sides): ĥ₀,s = n̂·(start − a)_s and ĥ₁,s = n̂·(end − a)_s in one
-  group (exponent j_h). Branch condition: both strictly positive or both
-  strictly negative → `NoIntersection`. Otherwise t̂ = 0 if ĥ₀,s = 0; else 1
-  if ĥ₁,s = 0; else ĥ₀,s ⊘ (ĥ₀,s ⊖ ĥ₁,s).
+- T5 (endpoint sides, ADR-040): ĥ_j,s = n̂·q_j,s with q₀ = start − a and
+  q₁ = end − a, each its own S5 group (exponents j₀, j₁); q_j = 0 gives
+  ĥ_j,s = 0. Branch condition: both strictly positive or both strictly negative
+  → `NoIntersection`. Otherwise t̂ = 0 if ĥ₀,s = 0; else 1 if ĥ₁,s = 0; else,
+  with J = max(j₀, j₁) and H_j = scalbn(ĥ_j,s, j_j − J),
+  t̂ = H₀ ⊘ (H₀ ⊖ H₁). The zero tests use the values before rescaling.
 - T6 runs with o = start and the same d̂_s as T3, so J = j_w + k + j_d; the
   payload is as for a ray, with p̂ = start ⊕ t̂ ⊗ d̂.
 - T7 uses the domain [0, 1].
@@ -2583,7 +2610,8 @@ disjoint, even if the ray is not exactly coplanar.
 branch is either **certified** — the result is geometrically correct
 (disjoint, respectively intersecting) — or **uncertified**, in which case the
 exact configuration satisfies the stated band inequality, in world units.
-There is no third case. The PROVEN label does not cover the zero-length
+There is no third case. The rows for Ray–Plane, Segment–Plane and Triangle T6
+are CONDITIONAL (ADR-040; rows 27 and 29 of §8.5.6.12). The PROVEN label does not cover the zero-length
 segment row: its certificate and band are CONDITIONAL (ADR-039; row 64 of
 §8.5.6.12).
 
@@ -2591,11 +2619,11 @@ segment row: its certificate and band are CONDITIONAL (ADR-039; row 64 of
 
 | Decision | Branch condition | Certificate | Certified ⇒ | Branch holds, certificate fails ⇒ band (world units) |
 |---|---|---|---|---|
-| Ray–Plane side | sign(ĥ_s)·sign(ŝ) > 0 | abs(ŝd_s(o)) > 2ε·Σ̂_s·k̂ | t* < 0, so disjoint | abs(h_E(o)) ≤ 3.6ε·Σ(o)/m + η·2^e |
-| Segment–Plane sides | both ŝd_j,s strictly on the same side | each abs(ŝd_j,s) > 2ε·Σ̂_j,s·k̂ | disjoint | some endpoint has abs(h_E) ≤ 3.6ε·Σ_j/m + η·2^e |
-| Segment–Plane, zero length, off plane | P fails | identical to the branch condition (G2 of P) | point not on the plane | none |
+| Ray–Plane side | sign(ĥ_s)·sign(ŝ) > 0 | abs(ŝd_s(o)) > (2ε ⊗ (Σ̂_s ⊗ k̂)) ⊕ η | t* < 0, so disjoint | abs(h_E(o)) ≤ 3.6ε·Σ(o)/m + 2η·2^e |
+| Segment–Plane sides | both ŝd_j,s strictly on the same side | each abs(ŝd_j,s) > (2ε ⊗ (Σ̂_j,s ⊗ k̂)) ⊕ η, each endpoint in its own group | disjoint | some endpoint has abs(h_E) ≤ 3.6ε·Σ_j/m + 2η·2^(e_j) |
+| Segment–Plane, zero length, off plane | P fails | identical to the branch condition (G2 of P, CONDITIONAL) | point not on the plane | none |
 | Triangle T5 (ray) | sign(ĥ_s)·sign(ŝ) > 0 | abs(ĥ_s) > A_E·N̂_q,s (Lemma SC.1) | t* < 0, so disjoint | abs(h(o)) ≤ 2.01·A_E·‖o − a‖ (Lemma SC.3) |
-| Triangle T5 (segment) | both ĥ_j,s strictly on the same side | each abs(ĥ_j,s) > A_E·N̂_j,s | disjoint | some endpoint within 2.01·A_E·‖x_j − a‖ of the plane |
+| Triangle T5 (segment) | both ĥ_j,s strictly on the same side | each abs(ĥ_j,s) > A_E·N̂_j,s, each endpoint in its own group | disjoint | some endpoint within 2.01·A_E·‖x_j − a‖ of the plane |
 | Triangle T6 | σ_e·T̂ᵢ < 0 for some i | σ_e·T̂ⱼ < −E_T,j for some j (scaled units) | fⱼ(p*) < 0: p* outside the triangle, so disjoint | for every i with σ_e·T̂ᵢ < 0: dist(p*, edge line i) ≤ 12ε(1 + 12u)·‖o − vᵢ‖/sin θ + 2^(J+2)·η/(abs(s)·‖gᵢ‖) |
 | Zero-length segment, in plane, outside | some f̂ᵢ < 0 | f̂ᵢ < −E_f,i for some edge i, E_f,i with ‖r_{i,s}‖ scaled by 2^(−j_r) (§8.5.6.8) | point outside the triangle | for every i with f̂ᵢ < 0: within 2^(j_r)·2E_f,i/‖g_{i,s}‖ of edge line i (underflow step: a term count) |
 | T7 clipping | lo > hi | Lemma CL margin | exact clip empty, so disjoint | a constraint type is uncertain (abs(den̂ᵢ) ≤ E_den,i), or lo* − hi* ≤ (lo − hi) + Δ_lo + Δ_hi (a posteriori) |
@@ -2631,7 +2659,7 @@ domain and p* in the closed triangle.
 | Ray | **V (vertex coincidence):** o equals a, b or c in every component | o lies on the triangle, so the intersection includes t = 0 (Lemma SC.2) |
 | Ray | **R (side and edges):** sign(ĥ_s) = −sign(ŝ), abs(ĥ_s) > A_E·N̂_q,s, and σ_e·T̂ᵢ > E_T,i for every i | h(o)·s < 0 (Lemma SC.1, sign(s) certified by T3), so t* = −h(o)/s > 0; fᵢ(p*) > 0 for every i (L-triple, L-scale, L-identity) |
 | Segment | **V:** start or end equals a, b or c in every component | that endpoint is a common point |
-| Segment | **S (crossing and edges):** one endpoint certified positive (ĥ_j,s > E_j), the other certified negative (ĥ_k,s < −E_k), and σ_e·T̂ᵢ > E_T,i for every i | h₀·h₁ < 0, so t* = h₀/(h₀ − h₁) ∈ (0, 1) exactly; fᵢ(p*) > 0 |
+| Segment | **S (crossing and edges):** each endpoint in its own group; one endpoint certified positive (ĥ_j,s > E_j), the other certified negative (ĥ_k,s < −E_k), and σ_e·T̂ᵢ > E_T,i for every i | h₀·h₁ < 0, so t* = h₀/(h₀ − h₁) ∈ (0, 1) exactly; fᵢ(p*) > 0 |
 
 Endpoint-side classification for segments (Lemma SC): each endpoint x_j is
 exactly one of (a) certified positive, ĥ_j,s > E_j; (b) certified negative,
@@ -2672,7 +2700,7 @@ each failed component yields its band.
 |---|---|
 | `NoIntersection` | Returned exactly when a branch condition of §8.5.6.9 holds. If that decision's certificate holds, the primitives are disjoint; otherwise the exact configuration satisfies that decision's band inequality (Lemma BC). |
 | `ParametricPoint` | The computed crossing, in world units. Existence is certified when the deciding test is certified; the accuracy of t follows from L-ratio. For rays, t̂ ≥ 0. Zero-length segments follow the G-6 convention. |
-| `ContainedInPlane` | Parallel within τa and start within τd, both plus allowances: dist(x(t), plane) ≤ [τd(1+12u) + 3.6ε·Σ/m] + abs(t)·‖d‖·[τa(1+12u) + R′]. |
+| `ContainedInPlane` | Parallel within τa and start within τd, both plus allowances: dist(x(t), plane) ≤ [τd(1+12u) + 3.6ε·Σ/m + 2η·2^e] + abs(t)·‖d‖·[τa(1+12u) + R′]. CONDITIONAL (row 39). |
 | `CoincidentPlanes` | Lemma J: for every x in either plane, dist(x, other plane) ≤ [τd(1+12u) + 3.1ε(abs(δ₁) + abs(δ₂))] + ‖x‖·[τa(1+12u) + 3.5ε]. "Coincident within the configured tolerances, measured from the frame origin"; exact coincidence always yields it (C-G1). |
 | `CoplanarIntersection` | Parallel and in plane within tolerance; {lo, hi} in the units of t. Accuracy CONDITIONAL on every constraint type being certified: abs(lo − lo*) ≤ the largest Δᵢ among the lower bounds, and likewise for hi. |
 | `ParallelWithinTolerance` | Classified parallel, not in plane or coincident. **No claim of disjointness.** For planes, Lemma N: common points satisfy ‖x‖ ≥ g/σ − min(abs(δᵢ)). For lines, rays, segments and triangles: any crossing satisfies abs(t) ≥ abs(h)/abs(s), with abs(s) ≤ (τa(1+12u) + R′)‖d‖. |
@@ -2742,6 +2770,9 @@ Limitations that must stay visible:
    projection is outside. On a tilted plane the same rounding can also report
    "outside" for a point whose projection is inside; that verdict is
    uncertified and covered by its band.
+9. A ray against a plane whose origin has one very large component, along a
+   direction where the normal has none, stays uncertified near the plane: the
+   band term 2η·2^e grows with that component (ADR-040).
 
 Guarantee status (status of the derivations, not of the implementation; for that
 see the status note of §8.5.6 and §8.5.7):
@@ -2760,7 +2791,7 @@ see the status note of §8.5.6 and §8.5.7):
 | 10 | `signedDistance` and `distance` bound | PROVEN |
 | 11 | `signedDistance` and `closestPoint(Plane)` finiteness | CONDITIONAL (≤ Ω/4) |
 | 12 | `closestPoint(Plane)` bound | PROVEN |
-| 13 | Criteria A, B, P | PROVEN |
+| 13 | Criteria A, B, P | CONDITIONAL (ADR-040: the underflow step of P is a term count; A and B are unaffected) |
 | 14 | DEG: G1, G2, correct half-space, for all finite inputs | PROVEN |
 | 15 | Lemma U | PROVEN |
 | 16 | `tryNormal` returns `nullopt` ⇔ degenerate | PROVEN |
@@ -2769,14 +2800,14 @@ see the status note of §8.5.6 and §8.5.7):
 | 19 | `tryBarycentric` accuracy (Lemma B) | PROVEN |
 | 20 | `tryBarycentric`: `nullopt` ⇔ degenerate | CONDITIONAL |
 | 21 | `closestPoint(Triangle)` accuracy and range | UNVERIFIED |
-| 22 | L-plane, L-scale, L-identity, L-triple | PROVEN |
+| 22 | L-plane, L-scale, L-identity, L-triple | PROVEN (L-plane for the group {x − a}, ADR-040) |
 | 23 | Coplanar projection orientation certified | PROVEN |
 | 24 | Finiteness of every intersection query inside B_T, including T_max | PROVEN (computed Plane–Plane line origin: by the derivation in ADR-038; zero-length segment against a triangle: by the derivation in ADR-039) |
 | 25 | Every branch maps to exactly one alternative; every alternative is reachable | PROVEN |
 | 26 | Zero-length conventions | PROVEN |
-| 27 | Lemma BC for Ray–Plane (sign branch) and Segment–Plane | PROVEN |
+| 27 | Lemma BC for Ray–Plane (sign branch) and Segment–Plane | CONDITIONAL (ADR-040: underflow step is a term count) |
 | 28 | Lemma BC for triangle T5 | PROVEN |
-| 29 | Lemma BC for triangle T6 (band in world units with J) | PROVEN |
+| 29 | Lemma BC for triangle T6 (band in world units with J) | CONDITIONAL (ADR-040: the T6 underflow count, including the evaluation of E_T, is open) |
 | 30 | Lemma BC for T7 (Lemma CL, a posteriori) | PROVEN |
 | 31 | An a-priori coplanar band | UNVERIFIED (not claimed) |
 | 32 | `TriangleHit` certificates V/R (ray) and V/S (segment) ⇒ the primitives intersect | PROVEN |
@@ -2789,7 +2820,7 @@ see the status note of §8.5.6 and §8.5.7):
 | 36 | `CoplanarIntersection` accuracy | CONDITIONAL |
 | 37 | A backward-error band | UNVERIFIED |
 | 38 | `ParallelWithinTolerance` and its radius statements | PROVEN |
-| 39 | Tolerance meaning of `ContainedInPlane`, `CoincidentPlanes`, `CoplanarIntersection` | PROVEN |
+| 39 | Tolerance meaning of `ContainedInPlane`, `CoincidentPlanes`, `CoplanarIntersection` | CONDITIONAL (ADR-040: underflow step is a term count) |
 | 40 | Plane–Plane guarantees and Lemmas J and N | PROVEN |
 | 41 | Plane–Plane `Line` is representable | PROVEN |
 | 42 | Plane–Plane `Line` accuracy | UNVERIFIED |
@@ -3066,7 +3097,7 @@ Line, ray, segment and plane intersections:
 | LP1 [R5] | Plane z = 0; line through (0, 0, 1) with direction (1, 0, 0) | `ParallelWithinTolerance` | honesty; criterion A |
 | LP2 [R5] | The same line in the plane z = 0 | `ContainedInPlane` | criterion P |
 | RP1 [R5] | Plane z = 0; ray from (0, 0, 1), direction (0, 0, 1) | `NoIntersection` | certified t < 0 |
-| BC-1 [R7] | Plane z = 0; ray from (0, 0, 1), direction (0, 0, 1) | `NoIntersection`, and the Ray–Plane certificate abs(ŝd_s(o)) > 2ε·Σ̂_s·k̂ holds | Ray–Plane sign branch with its certificate (Lemma BC) |
+| BC-1 [R7] | Plane z = 0; ray from (0, 0, 1), direction (0, 0, 1) | `NoIntersection`, and the Ray–Plane certificate abs(ŝd_s(o)) > (2ε ⊗ (Σ̂_s ⊗ k̂)) ⊕ η holds (ADR-040) | Ray–Plane sign branch with its certificate (Lemma BC) |
 | RP2 [R5] | Ray from (0, 0, 1), direction (1, 0, 0) | `ParallelWithinTolerance` | honesty |
 | RP3 [R4 #4] | Ray certified non-parallel, pointing away from the plane | `NoIntersection` | Ray–Plane `NoIntersection` alternative |
 | RP4 [R4 #5] | Ray parallel to the plane and off it | `ParallelWithinTolerance` | honesty |
@@ -3146,6 +3177,24 @@ Why Z-2 and E-1 cannot be certified disjoint (from proven statements):
 h(b) = 0 exactly (Lemma SC.2), so the T5 certificate (abs(ĥ_s) > A_E·N̂_s)
 cannot hold; the line meets the plane at p* = b, so fᵢ(b) ≥ 0 for every i and
 the T6 certificate (some fⱼ(p*) < 0) cannot hold.
+
+**Side-underflow regression tests
+([ADR-040](DECISIONS.md#adr-040--side-certificates-under-underflow-one-exponent-per-segment-endpoint-and-an-underflow-term-for-planes)).
+Implemented as tests, accepted by the owner on 2026-12-13.** In a build with FMA
+contraction (test FP2) SU-5 does not assert the returned alternative. `u` =
+2⁻¹¹⁴, `H` = 2⁹⁶⁰ (`float`: `u` = 2⁻⁴⁹, `H` = 2¹⁰⁰). T1 = (0,0,0), (5,0,3),
+(0,1,0); T2 = (0,0,0), (5,1,3), (−5,1,−3); N = the plane through the origin
+with normal (−3, 0, 5) normalized; E2 = (0, H/2, −H).
+
+| Id | Setup | Expected | Checks |
+|---|---|---|---|
+| SU-1 | Segment (500.6u, 0, 300.4u) → E2, T1 | `TriangleHit` with t̂ = 0 | own group per endpoint |
+| SU-2 | The same segment, plane N | `ParametricPoint` | own group per endpoint, plane |
+| SU-3 | Unit triangle; segment (0, 0, −2⁻¹⁰⁰⁰) (`float` −2⁻¹⁰⁰) → (−H, −H, −H) | `NoIntersection`, T5 certificate holds | no false hit |
+| SU-4 | Segment (109.45u, 0.25, 65.55u) → E2, T2 | `NoIntersection` | no certificate S for a disjoint segment |
+| SU-5 | Ray from (500.6u, H, 300.4u), direction (1, 0, −1) normalized, plane N | `NoIntersection`; the plane side certificate does not hold; the band with 2η·2^e holds | η term in the certificate |
+| SU-6 | Zero-length segment at (601u, H, 300.5u), plane with normal (−1, 0, 2) normalized (the point is exactly on it) | `ParametricPoint{0, start}` | G1 of P under underflow |
+| SU-7 | Triangle (0,0,0), (3,0,1), (0,7,1); segment from (3, 21, 4)·2⁻⁵⁴² (`float` (15, 7, 6)·2⁻⁷⁹), exactly on the plane, to (0, 0, 1) | the start's side is not certified; a `NoIntersection` is uncertified and its band holds | scaled norm in Lemma SC |
 
 **G-10 test requirements [G-10, approved; ADR-034].** Proposed; none has
 been written or executed. Exact-arithmetic checks use the oracle of §10.6a.

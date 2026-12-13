@@ -31,73 +31,106 @@ Current handoff note, **replaced** (not appended to) at the end of each task.
 Recorded 2026-12-13; verify against Git before relying on it.
 
 **Repository state**
-- `main`: the commit `docs(arnsf): accept ADR-039` and the commit that allows a
-  narrow third Opus round (`CLAUDE.md`, `.claude/agents/`) follow `52d394b`
-  (`feat(geometry): add the plane intersections`, part 5), committed and pushed
-  at the owner's request (2026-12-13).
+- Branch `main`. ADR-040 (Accepted) with its specification edits, its
+  implementation and geometry part 6 are committed, together with this section,
+  in one commit on top of `f6134ef`. The owner asked for the commit, **not for a
+  push**: `origin/main` was `f6134ef` when it was made.
 - Untracked and unrelated: the generated `experiments/matrix4_evidence/output*`
   directories.
-- **CI:** run `49128784616` on `52d394b` passed (`gh run view`, 2026-12-13).
-  The result of the run on the two newer commits is **not recorded here**;
-  check it with `gh run list`.
+- **CI:** run `49135006071` on `f6134ef` passed, all 17 jobs (`gh run view`,
+  2026-12-13). Neither part 6 nor ADR-040 has **run in CI**.
 
 **Status**
 - ARNSF Stage 2 (Math Core) is **IN PROGRESS** (see Stage 2 below).
-- Geometry parts 1 to 5 are **implemented, reviewed and accepted by the owner**.
-  Part 5 (authorized and accepted 2026-12-13): `intersect` of `Line`, `Ray`,
-  `Segment` and `Plane` with a `Plane`, their result types and
-  `IntersectionTolerances<T>`.
-- The open §8.5.9 item on the Plane–Plane line origin was decided by the owner
-  (2026-12-13) and recorded in **ADR-038, accepted** the same day.
-- With part 5 the owner also accepted: the changes made after Opus round 2
-  without an Opus review; guarantee row 24 as PROVEN with its qualifier; the
-  declared test deviations of §8.5.7. Correcting those catalogue rows is left
-  for later (PC-2 and PC-5 values beyond B_T or not representable; PP2 "≈ 1e6"
-  where the inputs give 1e9). The older PS-6 and S-sub departures are still
-  open (Waiting on owner).
-- `flipped(Plane)` (§8.5.5.5, a plane helper, not an intersection), ray and
-  segment against triangle, and segment pairs do not exist.
+- Geometry parts 1 to 6 are **implemented, reviewed and accepted by the owner**.
+  Part 6 is `intersect(Ray, Triangle)` and `intersect(Segment, Triangle)`,
+  including ADR-039.
+- **ADR-040 is implemented, reviewed and accepted by the owner** (2026-12-13).
+  It changes part 5 code (`intersect_plane.cpp`) as well as part 6, and
+  addresses the defect of the part 6 round 2 review. Acceptance does not change
+  the guarantee rows or the UNVERIFIED items.
+- `flipped(Plane)` (§8.5.5.5) and segment pairs do not exist.
 - **UNVERIFIED:** accuracy of the Plane–Plane `Line`; accuracy and range of
-  `closestPoint`/`distance` of `Triangle`, `transformed` and the point queries.
-  Known limitation: the `Line` direction error grows roughly as ε/angle
-  (analytic estimate, not measured).
+  `closestPoint`/`distance` of `Triangle`, `transformed` and the point queries;
+  accuracy of the individual barycentric weights of a hit (§8.5.6.12). The
+  coplanar interval is CONDITIONAL (§8.5.6.10). Known limitation: the `Line`
+  direction error grows roughly as ε/angle (analytic estimate, not measured).
 
-**ADR-039** (zero-length segment against a triangle; closes the §8.5.9 item)
-- **Accepted by the owner (2026-12-13), not implemented.** `x − vᵢ` gets its own
-  exponent `j_r`; the certificate and band are CONDITIONAL (guarantee row 64).
-- The specification edits are applied, including tests ZT2 to ZT5 in §8.5.7.
-  Their expected values are derived by hand and have not been run.
-- Review (`arnsf-reviewer-opus`, model `claude-opus-5-5` checked in the
-  transcripts; **both rounds of the gate used**): round 1, 1 major and 3 minor,
-  all applied; round 2, 0 blocker, 0 major, 3 minor, applied afterwards.
-- **Not reviewed:** the round 2 fixes and the specification edits made on
-  acceptance. The `arnsf-reviewer-sonnet` wording check was blocked by the
-  model-router hook.
+**ADR-040 implementation**
+- Each segment endpoint has its own group (triangle and plane);
+  `detail::segmentParameter` in `scaling.hpp` rescales the two heights for t̂;
+  criterion P adds η (`16·denorm_min`). The "Known limitation" text of
+  `intersection.hpp` is removed. Tests SU-1 to SU-7, and the certificate and
+  band helpers of both test files.
+- Guarantee rows are unchanged from ADR-040: **13, 27, 29 and 39 CONDITIONAL**.
+  A ray against a plane with one very large origin component stays uncertified
+  near the plane and can be answered `NoIntersection` although it crosses
+  (§8.5.6.12, item 9; test SU-5 asserts this).
+- With the two source files put back as before ADR-040 (GCC Release), the new
+  test cases for SU-1 to SU-6 fail for both types, each at its first failing
+  check, so SU-3 to SU-6 were not seen to fail individually; SU-7 passes there
+  too (it guards the per-endpoint grouping of the test helper).
+- **Open:** the underflow count of the T6 edge certificate (row 29). The same
+  `E_T` is used by the `TriangleHit` certificates and bands (rows 32, 32b),
+  which are still marked PROVEN.
 
-**Part 5 checks** (2026-12-13, on the code of `52d394b`)
-- MSVC, warnings as errors: Debug 48/48, Release 49/49 (assertion tests skip
-  there), consumer 2/2 in both.
-- WSL, GCC 15.2 and Clang 21, warnings as errors: Debug and Release 50/50,
-  no-exceptions 1/1, consumer 2/2 in both; GCC `checked` 50/50 and the x87
-  build 50/50; Clang ASan/UBSan 49/49; Clang release with UBSan 49/49. FP2 is
-  part of the GCC and Clang test runs.
-- clang-format 22 and clang-tidy 22 clean (tidy with the CI scope: `libs/`
-  sources and header checks; test files are not linted there and have style
-  findings, older ones included). `tools/check_sources.py` passed.
+**Review of the ADR-040 implementation** (a new gate; `arnsf-reviewer-opus`,
+model `claude-opus-5-5` checked in the router log and the transcript)
+- The gate includes the fix of the part 6 round 2 major and was counted apart
+  from the part 6 gate (both of whose rounds were used). The owner was told this
+  before accepting.
+- Round 1 of 2 (interrupted by the account usage limit and resumed): 0 blocker,
+  0 major, 2 minor. Applied as text only, **not re-reviewed**: a sentence in the
+  §8.5.6 status note and a comment in test SU-7.
+- Left to the owner: the §8.5.7 SU-7 "Checks" entry says "scaled norm in Lemma
+  SC", but with one group per endpoint the scaled and unscaled norms coincide,
+  so the test cannot tell them apart (it guards the per-endpoint group);
+  whether the public header should mention that the Segment–Plane and Ray–Plane
+  bands are CONDITIONAL.
+- **Not reviewed:** this "Resume here" text.
+
+**Earlier reviews**
+- ADR-040 itself: two Opus rounds, 0 blocker, 0 major; the round 2 corrections
+  and the specification edits made on acceptance had no independent review of
+  their own (the implementation review read the resulting sections).
+- Part 6: two Opus rounds used; round 1 one major (Segment–Triangle), round 2
+  one major (Segment–Plane), both the defect ADR-040 addresses. The round 2
+  comment edits were not reviewed then.
+
+**Specification points found in part 6** (no specification change was made)
+- §8.5.6.8 T7: `Ĝ1`, `Ĝ2` in `T_max` is ambiguous. The code uses `b − a` and
+  `c − a`; the edge-test edges `b − a`, `c − b` would give a bound that is too
+  small. The clamp by `T_max` also needs reconciling with the §8.5.5.4 wording
+  about the projected set.
+- §8.5.7: row Z-4 ("h<0 and s>0") should say `h·s > 0`; row E-3 contradicts
+  itself ("+10⁻²⁰" against "same sign"). The tests implement the intended setups.
+- Declared test deviations: RT1, RT2 and ST1 run in `double` only; ET-band uses
+  sin θ = 1e-4 for `float`; E-4 is not far from `a`; Z-5 requires a hit; Z-2 and
+  E-1 do not require the miss branch; several random sample counts are lower
+  than specified (CTest timeout).
+- Not updated: the catalogue's implemented-test status (except the SU rows), the
+  part list of the §8.5.6 status note and of §8.5.5 (they still call the triangle
+  intersections not implemented) and ADR-039's "not implemented" wording.
+- The hand-derived expected values of ZT2 to ZT5 agree with the code.
+
+**Checks** (2026-12-13, before the commit, part 6 with ADR-040)
+- MSVC 19.51, warnings as errors, 0 warnings: Debug 49/49, Release 50/50,
+  consumer 2/2 in both.
+- WSL, GCC and Clang, warnings as errors, 0 warnings: Debug and Release 51/51,
+  no-exceptions 1/1, consumer 2/2 in both; GCC `checked` 51/51 and the x87
+  build 51/51; Clang ASan/UBSan 50/50; Clang release with UBSan 50/50.
 - Consumer-like `-funsafe-math-optimizations -mno-daz-ftz` (release): GCC
-  49/50, the accepted determinant test of `test_matrix4.cpp`; Clang 50/50.
-- Small-angle planes (MSVC): the computed `p₀` was within 3ε of the exact
-  point; a temporary change to ordinary arithmetic gave 33ε at 10⁻² rad and
-  far more below. The test tolerance 16ε is an estimate, not a bound.
-- `std::fma` was correctly rounded on the test's random inputs on MSVC, GCC and
-  Clang. Its cost was not measured.
-- Part 5 review (`arnsf-reviewer-opus`, model `claude-opus-5-5` checked in the
-  transcripts; both rounds used): the fixes after
-  round 2, the reworded underflow step 5 of ADR-038 (a crude estimate, not an
-  underflow-aware analysis) and the added `float` deviations in §8.5.7 are
-  **not reviewed by Opus**. The tests were run after the last test fix.
+  50/51, the accepted determinant test of `test_matrix4.cpp`; Clang 51/51.
+- clang-format 22.1.8 and clang-tidy 22.1.8 (CI scope) clean;
+  `tools/check_sources.py` passed. A comment in
+  `test_intersect_triangle.cpp` changed after the build matrix; only format and
+  source checks were rerun for it.
+- Longest geometry test binary: 180 s (Clang Debug, contraction build) against
+  the 300 s CTest timeout.
 
 **Behaviour to know**
+- With a tolerance, a ray accepted as parallel or in the plane can have its
+  coplanar interval cut short by `T_max`, or get none.
 - The direction of the Plane–Plane `Line` goes through the inline
   `math::tryNormalize`, as the normalizing `Plane` factories do.
 - Inherited from part 4: for a point very far from a triangle the computed
@@ -120,6 +153,12 @@ decisions of 2026-12-13)
   build there (`-Woverriding-option`).
 
 **Carried over**
+- ADR-038 (Plane–Plane line origin) and ADR-039 are accepted. The ADR-039
+  specification edits made on acceptance were not reviewed.
+- Accepted with part 5: the changes made after its Opus round 2 without a
+  review; guarantee row 24 as PROVEN with its qualifier; the declared test
+  deviations of §8.5.7. Correcting those rows is still open (PC-2 and PC-5
+  values beyond B_T or not representable; PP2 "≈ 1e6" where the inputs give 1e9).
 - Flags that permit reassociation do not reach code a consumer compiles,
   including inline ARNSF functions the linker may select; the normalizing
   `Plane` factories still call inline `math::tryNormalize`, and the triangle
@@ -133,7 +172,7 @@ decisions of 2026-12-13)
 - No recorded derivation says that Lemma B (§8.5.6.6) covers the case where
   `tryBarycentric` halves the vertices and the point.
 
-**Implementation split (parts 0 to 5 authorized)**
+**Implementation split (parts 0 to 6 authorized)**
 0 module skeleton; 1 primitive types and `transformed`; 2 point queries of line,
 ray, segment, sphere, box, capsule; 3 scaling procedure, `Plane` (with the
 degeneracy test and `tryNormal` that its factory needs, and `transformed` of a
@@ -152,9 +191,11 @@ comparison, benchmarks, sign-off.
 
 **Not covered / UNVERIFIED**
 - Inverse and condition-estimate accuracy (ADR-035); AArch64; flush-to-zero
-  modes; header code compiled with FMA contraction by a consumer.
-- Parts 3 to 5 with GCC 14 or Clang 19 locally.
-- No preset or CI job runs UBSan with assertions off (run locally for part 5).
+  modes (η then acts as 0); header code compiled with FMA contraction by a
+  consumer.
+- Parts 3 to 6 and ADR-040 with GCC 14 or Clang 19 locally; part 6 and ADR-040
+  on macOS or in CI.
+- No preset or CI job runs UBSan with assertions off (run locally).
 - Correct rounding of the platform `std::fma` beyond the random test inputs.
 - Micro-benchmarks of the queries (part 8).
 - `tryAffineInverse` may accept an exactly singular `A` (documented limit).
@@ -162,12 +203,17 @@ comparison, benchmarks, sign-off.
   check is tested by injection.
 - The micro-benchmark baseline covers one machine that was not idle.
 
-**Next task:** none is authorized. Part 6 (ray and segment against triangle)
-would follow and is **not authorized**; ADR-039 no longer blocks it.
-Correcting the §8.5.7 catalogue rows listed under Status is also open.
+**Next task:** none is authorized. Pushing the accepted work (and checking its
+CI run) comes first. Part 7 (segment pairs) would follow and is
+**not authorized**.
 
 **Waiting on owner**
-- Whether to commit the ADR-039 documentation.
+- Whether to push the commit with part 6 and ADR-040.
+- The status of rows 32 and 32b while the T6 underflow count is open, and
+  whether to authorize that count.
+- Whether to correct the §8.5.7 rows (Z-4, E-3, PC-2, PC-5, PP2, SU-7), clarify
+  `T_max` and update the status wording listed above (the DECISIONS history row
+  of ADR-040 still says "not implemented" and was left as a dated event).
 - Whether PS-6 as implemented (scaled against unscaled operations; there is no
   fast path) and S-sub in part are acceptable.
 - Whether the `transformed` property test may keep an empirical tolerance,
@@ -340,10 +386,10 @@ artifacts not required (D4).
    (spec §8.5.2); the target, floating-point guards, primitive types, their
    `transformed`, the point queries of line, ray, segment, plane, sphere, box
    and capsule, triangle degeneracy, normal and point queries, and intersections with
-   planes exist (parts 1 to 5 of the split in Resume here);
+   planes and triangles exist (parts 1 to 6 of the split in Resume here);
    G-11 (ADR-032) is approved: free function templates for every operation
-   (spec §8.5.5). Segment pairs and triangle
-   intersections are not implemented. G-8 (ADR-033) is approved: closed sets, G-7 unchanged, `contains`
+   (spec §8.5.5). Segment pairs are not
+   implemented. G-8 (ADR-033) is approved: closed sets, G-7 unchanged, `contains`
    numerically UNVERIFIED (spec §8.5.5.3). G-10 (ADR-034) is approved:
    segment-pair closest points (spec §8.5.5.2, §8.5.6.13); floating-point
    accuracy UNVERIFIED; `tryClosestPoints(Line, Line)` is deferred from

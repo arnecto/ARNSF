@@ -6,6 +6,7 @@
 #include <arnsf/geometry/triangle.hpp>
 
 #include "scaling.hpp"
+#include "triangle_deg.hpp"
 
 #include <arnsf/core/assert.hpp>
 
@@ -16,73 +17,8 @@
 namespace arnsf::geometry {
 namespace {
 
-/// The values of DEG: the edges `b − a`, `c − a`, `c − b` scaled with the exponent `k`, their cross
-/// product `Ĉs`, its norm `N̂` and whether the triangle is degenerate. `halved` tells that the
-/// vertices were halved in step 1. The edges, `cross`, `norm` and `k` are zero in the zero branch.
-template <class T>
-struct Deg {
-    math::Vector3<T> e1{};
-    math::Vector3<T> e2{};
-    math::Vector3<T> e3{};
-    math::Vector3<T> cross{};
-    T norm{};
-    int k = 0;
-    bool halved = false;
-    bool degenerate = true;
-};
-
-template <class T>
-[[nodiscard]] Deg<T> evaluateDeg(const Triangle<T>& triangle, T degeneracy) {
-    ARNSF_ASSERT_EXPENSIVE(isValid(triangle));
-    ARNSF_ASSERT(degeneracy >= T{0} && degeneracy <= T{1});
-
-    // Step 1: edges; halved vertices if a difference overflows.
-    math::Vector3<T> a = triangle.a;
-    math::Vector3<T> b = triangle.b;
-    math::Vector3<T> c = triangle.c;
-    math::Vector3<T> e1 = detail::subtracted(b, a);
-    math::Vector3<T> e2 = detail::subtracted(c, a);
-    math::Vector3<T> e3 = detail::subtracted(c, b);
-    Deg<T> result;
-    if (!detail::allFinite(e1) || !detail::allFinite(e2) || !detail::allFinite(e3)) {
-        result.halved = true;
-        a = detail::times(a, T(0.5));
-        b = detail::times(b, T(0.5));
-        c = detail::times(c, T(0.5));
-        e1 = detail::subtracted(b, a);
-        e2 = detail::subtracted(c, a);
-        e3 = detail::subtracted(c, b);
-    }
-    // Reached only by non-finite input with expensive assertions disabled. Without this check a
-    // NaN that `larger` drops reaches a norm, where negating ilogb(NaN) can overflow an int
-    // (§8.5.6.0: unspecified result, never UB).
-    if (!detail::allFinite(e1) || !detail::allFinite(e2) || !detail::allFinite(e3)) {
-        return result;
-    }
-
-    // Step 2: one exponent for the three edges.
-    const T m = detail::larger(detail::larger(detail::maxAbs(e1), detail::maxAbs(e2)), detail::maxAbs(e3));
-    if (m == T{0}) {
-        return result;
-    }
-    const int k = std::ilogb(m);
-    e1 = detail::scaledBy(e1, -k);
-    e2 = detail::scaledBy(e2, -k);
-    e3 = detail::scaledBy(e3, -k);
-
-    // Steps 3 and 4.
-    result.e1 = e1;
-    result.e2 = e2;
-    result.e3 = e3;
-    result.k = k;
-    result.cross = detail::crossProduct(e1, e2);
-    result.norm = detail::scaledNorm(result.cross);
-    const T longest = detail::larger(detail::larger(detail::dotProduct(e1, e1), detail::dotProduct(e2, e2)),
-                                     detail::dotProduct(e3, e3));
-    constexpr T kEps = std::numeric_limits<T>::epsilon();
-    result.degenerate = result.norm <= (degeneracy + T{4} * kEps) * longest;
-    return result;
-}
+using detail::Deg;
+using detail::evaluateDeg;
 
 /// A candidate of `closestPoint`: a point, its weights and its distance to `p`.
 template <class T>

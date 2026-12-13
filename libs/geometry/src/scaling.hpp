@@ -62,6 +62,38 @@ template <class T>
     return {std::scalbn(v.x, exponent), std::scalbn(v.y, exponent), std::scalbn(v.z, exponent)};
 }
 
+/// The exponent `e` of a group with largest magnitude `m` (S1). The zero branch is 0, so
+/// `ilogb(0)` is never called; a non-finite `m` (only with assertions disabled) is left alone.
+template <class T>
+[[nodiscard]] int groupExponent(T m) noexcept {
+    return (m == T{0} || !std::isfinite(m)) ? 0 : std::ilogb(m);
+}
+
+/// The parameter `t̂` in [0, 1] of a segment from the signed heights of its endpoints, each scaled
+/// by its own group exponent (ADR-040): `H₀ ⊘ (H₀ ⊖ H₁)` with both heights rescaled to the larger
+/// exponent. The zero tests use the values before rescaling, so it is never 0/0.
+/// Precondition: the values are not both strictly positive or both strictly negative.
+template <class T>
+[[nodiscard]] T segmentParameter(T atStart, int startExponent, T atEnd, int endExponent) noexcept {
+    if (atStart == T{0}) {
+        return T{0};
+    }
+    if (atEnd == T{0}) {
+        return T{1};
+    }
+    const int e = startExponent < endExponent ? endExponent : startExponent;
+    const T start = std::scalbn(atStart, startExponent - e);
+    return start / (start - std::scalbn(atEnd, endExponent - e));
+}
+
+/// `origin + direction · t`.
+template <class T>
+[[nodiscard]] math::Vector3<T> pointAt(const math::Vector3<T>& origin, const math::Vector3<T>& direction,
+                                       T t) noexcept {
+    const math::Vector3<T> offset = times(direction, t);
+    return {origin.x + offset.x, origin.y + offset.y, origin.z + offset.z};
+}
+
 /// Norm of a non-unit finite vector (S5): the group v is scaled, the zero branch is 0.
 template <class T>
 [[nodiscard]] T scaledNorm(const math::Vector3<T>& v) noexcept {

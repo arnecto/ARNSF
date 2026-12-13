@@ -5,6 +5,7 @@
 
 #include <arnsf/geometry/intersection.hpp>
 
+#include "intersection_preconditions.hpp"
 #include "plane_access.hpp"
 #include "scaling.hpp"
 
@@ -17,21 +18,19 @@
 namespace arnsf::geometry {
 namespace {
 
+using detail::groupExponent;
+using detail::pointAt;
+
 template <class T>
 inline constexpr T kEpsilon = std::numeric_limits<T>::epsilon();
 
-/// The exponent `e` of a group with largest magnitude `m` (S1). The zero branch is 0, so
-/// `ilogb(0)` is never called; a non-finite `m` (only with assertions disabled) is left alone.
+/// `η = 2^(emin − p + 5)` (§8.5.6.1), the underflow term of criterion P (ADR-040).
 template <class T>
-[[nodiscard]] int groupExponent(T m) noexcept {
-    return (m == T{0} || !std::isfinite(m)) ? 0 : std::ilogb(m);
-}
+inline constexpr T kEta = std::numeric_limits<T>::denorm_min() * T{16};
 
 template <class T>
 void checkPreconditions(const Plane<T>& plane, const IntersectionTolerances<T>& tolerances) {
-    ARNSF_ASSERT(tolerances.angular >= T{0} && tolerances.angular <= T(0.5));
-    ARNSF_ASSERT(tolerances.degeneracy >= T{0} && tolerances.degeneracy <= T{1});
-    ARNSF_ASSERT(tolerances.distance >= T{0} && tolerances.distance <= std::numeric_limits<T>::max());
+    detail::assertValidTolerances(tolerances);
     ARNSF_ASSERT(std::abs(plane.distance()) <= detail::kMaxInputMagnitude<T>);
 }
 
@@ -44,7 +43,8 @@ template <class T>
     const math::Vector3<T> scaled = detail::scaledBy(x, -e);
     const T signedDistance = (detail::dotProduct(n, scaled) - std::scalbn(plane.distance(), -e)) * factor;
     const T sigma = (std::abs(n.x * scaled.x) + std::abs(n.y * scaled.y)) + std::abs(n.z * scaled.z);
-    return std::abs(signedDistance) <= std::scalbn(tolerance, -e) + (T{2} * kEpsilon<T>)*(sigma * factor);
+    const T allowance = (T{2} * kEpsilon<T>)*(sigma * factor) + kEta<T>;
+    return std::abs(signedDistance) <= std::scalbn(tolerance, -e) + allowance;
 }
 
 /// Criterion A (§8.5.6.5) for a unit direction, given `ŝ = fl(n·d)`.
@@ -53,7 +53,8 @@ template <class T>
     return std::abs(s) * detail::PlaneAccess::factor(plane) <= angular + T{2} * kEpsilon<T>;
 }
 
-/// The height `ĥ_s = fl(n·o_s) ⊖ dist_s` of an origin and the exponent of its group {o, dist}.
+/// The height `ĥ_s = fl(n·o_s) ⊖ dist_s` of a point (an origin or a segment endpoint) and the
+/// exponent of its group {o, dist}.
 template <class T>
 struct Height {
     T value{};
@@ -64,14 +65,6 @@ template <class T>
 [[nodiscard]] Height<T> heightOf(const Plane<T>& plane, const math::Vector3<T>& o) noexcept {
     const int e = groupExponent(detail::larger(detail::maxAbs(o), std::abs(plane.distance())));
     return {detail::dotProduct(plane.normal(), detail::scaledBy(o, -e)) - std::scalbn(plane.distance(), -e), e};
-}
-
-/// `origin + direction · t`.
-template <class T>
-[[nodiscard]] math::Vector3<T> pointAt(const math::Vector3<T>& origin, const math::Vector3<T>& direction,
-                                       T t) noexcept {
-    const math::Vector3<T> offset = detail::times(direction, t);
-    return {origin.x + offset.x, origin.y + offset.y, origin.z + offset.z};
 }
 
 /// `a·b − c·d` with a small relative error (Kahan): `fma` recovers the rounding of `c·d`.
@@ -183,19 +176,15 @@ SegmentPlaneIntersection<T> intersect(const Segment<T>& segment, const Plane<T>&
         return ParallelWithinTolerance{};
     }
 
-    // Signed distances of both endpoints in the common group {start, end, dist}.
-    const int e =
-        groupExponent(detail::larger(detail::larger(detail::maxAbs(a), detail::maxAbs(b)), std::abs(plane.distance())));
-    const T dist = std::scalbn(plane.distance(), -e);
-    const T atStart = (detail::dotProduct(n, detail::scaledBy(a, -e)) - dist) * factor;
-    const T atEnd = (detail::dotProduct(n, detail::scaledBy(b, -e)) - dist) * factor;
+    // Signed distances of the endpoints, each in its own group {x, dist} (ADR-040).
+    const Height<T> heightA = heightOf(plane, a);
+    const Height<T> heightB = heightOf(plane, b);
+    const T atStart = heightA.value * factor;
+    const T atEnd = heightB.value * factor;
     if ((atStart > T{0} && atEnd > T{0}) || (atStart < T{0} && atEnd < T{0})) {
         return NoIntersection{};
     }
-    T t{};
-    if (atStart != T{0}) {
-        t = atEnd == T{0} ? T{1} : atStart / (atStart - atEnd);
-    }
+    const T t = detail::segmentParameter(atStart, heightA.exponent, atEnd, heightB.exponent);
     return ParametricPoint<T>{t, pointAt(a, axis, t)};
 }
 

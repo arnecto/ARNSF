@@ -20,7 +20,7 @@ Accepted on 2026-11-21: ADR-001, 002, 003, 005, 008, 009, 010, 011, 012,
 013, 014, 015, 017, 018, 022, 023, 025, 026, 027, 028. Accepted on 2026-11-22:
 ADR-029, 030, 031, 032, 033. Accepted on 2026-11-24: ADR-034, 035. Accepted on
 2026-12-08: ADR-036. Accepted on 2026-12-11: ADR-037. Accepted on
-2026-12-13: ADR-038, 039. Every other ADR keeps its status. The
+2026-12-13: ADR-038, 039, 040. Every other ADR keeps its status. The
 disposition record is in [Owner disposition record](#owner-disposition-record).
 
 **Decision history**
@@ -52,6 +52,8 @@ disposition record is in [Owner disposition record](#owner-disposition-record).
 | 2026-12-13 | Geometry part 4 accepted by the owner, with two clarifications of spec §8.5.6.6 (exactly-0 opposite weight for edge candidates only; `tryBarycentric` halves the point with the vertices); no ADR changed; accuracy UNVERIFIED |
 | 2026-12-13 | Open §8.5.9 item on the Plane–Plane line origin decided by the owner and recorded in ADR-038, accepted by the owner; supplements ADR-029, which is unchanged; accuracy UNVERIFIED |
 | 2026-12-13 | Open §8.5.9 item on the zero-length segment against a triangle decided by the owner and recorded in ADR-039, accepted by the owner; supplements ADR-029, which is unchanged; not implemented |
+| 2026-12-13 | ADR-040 proposed (side certificates under underflow: one exponent per segment endpoint, underflow term for planes) and accepted by the owner the same day, with guarantee rows 13, 27, 29 and 39 CONDITIONAL; ADR-029 unchanged; not implemented |
+| 2026-12-13 | Geometry part 6 (ray and segment against triangle, with ADR-039) and the ADR-040 implementation accepted by the owner; guarantee rows and UNVERIFIED items unchanged; not run in CI at acceptance |
 
 | ADR | Title | Status |
 |---|---|---|
@@ -94,6 +96,7 @@ disposition record is in [Owner disposition record](#owner-disposition-record).
 | 037 | Fidelity target (physically plausible, not engineering-grade) and a simplified `Matrix4` inversion certificate (if accepted: supersedes D2, amends OB-3 and OB-4, replaces OB-5 for inversion; revised after review) | **Accepted** (owner, 2026-12-11) — not implemented |
 | 038 | Plane–Plane line origin: operation order, scaling group and `std::fma` differences of products (supplements ADR-029) | **Accepted** (owner, 2026-12-13) — implemented |
 | 039 | Zero-length segment against a triangle: own scaling exponent for the inside test | **Accepted** (owner, 2026-12-13) — not implemented |
+| 040 | Side certificates under underflow: one exponent per segment endpoint and an underflow term for planes (supplements ADR-029) | **Accepted** (owner, 2026-12-13) — not implemented |
 
 ---
 
@@ -1725,3 +1728,310 @@ the text itself, not only a reference to this record:
   alone tells the current and proposed texts apart only under the second
   reading, ZT3 only under the first, and ZT4 with ZT5 under either.
 - §8.5.9: the open item is closed.
+
+## ADR-040 — Side certificates under underflow: one exponent per segment endpoint and an underflow term for planes
+
+**Status.** **Accepted** (owner, 2026-12-13; proposed the same day). Not
+implemented. It supplements ADR-029, which is unchanged. Accepted: the proposed
+decision as drafted, point 3 included, with guarantee rows 13, 27, 29 and 39
+**CONDITIONAL**. For row 29 this differs from the reviewed draft, which left it
+PROVEN, because the T6 underflow count is open. The answer was relayed by the
+coordinating session. The corrections made after the second review round had no
+independent review.
+
+**Context.** TECHNICAL_SPECIFICATION §8.5.6 gives a side certificate to the
+sign of a computed signed height. Where it holds, the decision is PROVEN
+correct; where it does not, the configuration lies in a stated band. Both can
+fail by underflow. Part 5 (accepted) and part 6 (not accepted) follow the
+specification.
+
+Notation: p, emin, ε, η as in §8.5.6.1; μ = 2^(emin−p), half the smallest
+subnormal, so η = 32μ.
+
+### The defect
+
+**Mechanism.** §8.5.6.4 (S5) scales the two endpoint offsets of a segment by
+one exponent `j`, taken from the largest component `m` of the whole group:
+`q_s = 2^(−j)·q`. A component of `q_s` below 2^emin is rounded (error ≤ μ, S2),
+and so is a product `n̂ᵢ·q_s,i` below 2^emin (error ≤ μ); sums of subnormals
+are exact. With h_s = 2^(−j)·h,
+
+    abs(ĥ_s − h_s) ≤ (rounding, relative to ‖q_s‖) + (‖n̂‖₁ + 3)·μ ,
+
+where (‖n̂‖₁ + 3)·μ < 5μ. Lemma L-plane (§8.5.6.7) states
+abs(ĥ_s − h_s) ≤ A_E·‖q_s‖, with no absolute term. That is harmless when the
+group is `{x − a}` alone: then ‖q_s‖ ≥ 1, A_E > 4ε, and 5μ is negligible. In a
+segment group the smaller offset has ‖q_s‖ of the order of 1/ρ, where
+ρ = m / ‖q‖, and nothing bounds ρ from below the input range.
+
+**When a certificate becomes false.** The test is abs(ĥ_s) > E, E = A_E·N̂(q_s).
+There are two thresholds, depending on how N̂ is evaluated.
+
+- **N̂ as the scaled norm of S5** ("Norm of a non-unit vector"). The relative
+  part of the error stays covered, so the absolute part must exceed the unused
+  part of A_E·‖q_s‖. That slack is of the order of ε·‖q_s‖ (an estimate from
+  Lemma U; the derivation of L-plane is not written down in the repository), so
+  a false certificate needs ‖q_s‖ of the order of μ/ε = 2^(emin−1) or less:
+  **ρ of the order of 2^1020 (double) or 2^124 (float)**. Also E itself is then
+  subnormal and can be computed as 0.
+- **N̂ as `sqrt(dot(q_s, q_s))` without its own scaling.** A square is computed
+  as 0 once abs(q_s,i) ≤ 2^((emin−p)/2), so N̂ = 0 and E = 0 and the certificate
+  reduces to ĥ_s ≠ 0. Rounding noise alone then certifies a wrong side:
+  **ρ ≳ 2^537 (double) or 2^75 (float)**, with relative precision already lost
+  from about 2^511 or 2^63. The reviewer's estimate "2^500 and 2^70"
+  corresponds to this evaluation. §8.5.6.7 does not say which norm Lemma SC
+  uses; the test helper `Trace` uses this one.
+
+A computed sign can be wrong at any magnitude for a point near the plane; the
+side bands exist for that. What underflow adds is a wrong sign **outside** the
+band, a band violation. It does not depend on N̂ and needs ‖q_s‖ of the order
+of 2^emin or less (the first threshold).
+
+Both types can reach these ratios inside B_T: it allows about 2^2044 (double)
+and 2^252 (float).
+
+**Plane queries are affected for a single point as well.** The plane
+certificate is abs(ŝd_s) > 2ε·Σ̂_s·k̂ with Σ = Σ abs(nᵢxᵢ). Σ is componentwise:
+a large component along a direction where nᵢ = 0 sets the exponent and adds
+nothing to Σ. The same holds for criterion P, which allows the same quantity.
+No second endpoint is needed. The triangle allowance is normwise (‖q‖), so a
+single triangle offset cannot fail in this way.
+
+**Demonstrations** (scratch programs, not in the repository, so not
+reproducible from it: WSL, GCC 15.2.0, x86-64, `-O2 -DNDEBUG
+-ffp-contract=off`, the library sources of the uncommitted tree). `u` stands for
+2^−114 (double); the float analogues use 2^−49, with 2^99 and 2^100 for 2^959
+and 2^960. T1 = (0,0,0), (5,0,3), (0,1,0); T2 = (0,0,0), (5,1,3), (−5,1,−3);
+N = the plane through the origin with normal (−3, 0, 5) normalized;
+E2 = (0, 2^959, −2^960).
+
+| Query | Exact answer | Returned | What is false |
+|---|---|---|---|
+| Segment (500.6u, 0, 300.4u) → E2, T1 | crosses | `NoIntersection` | T5 certificate and band |
+| The same segment, plane N | crosses | `NoIntersection` | endpoint certificate (the band holds through its η·2^e) |
+| Segment (0, 0, −2^−1000) → (−2^960)³, unit triangle | disjoint | `TriangleHit`, t = 0 | side band of the uncertified hit |
+| Segment (109.45u, 0.25, 65.55u) → E2, T2 | disjoint | `TriangleHit` | certificate S holds if N̂ is the unscaled root; with the scaled norm the hit is uncertified and its band holds |
+| Ray from (500.6u, 2^960, 300.4u), direction (1, 0, −1) normalized, plane N | crosses | `NoIntersection` | plane side certificate |
+| Zero-length segment at (601u, 2^960, 300.5u), on the plane with normal (−1, 0, 2) normalized | on the plane | `NoIntersection` | "always certified by G2 of P" |
+
+The first three reproduce the earlier MSVC 19.51 reports. All six results were
+obtained for `double` and `float`. The certificate evaluations were inspected
+in both types, except certificate S of the fourth row (`double` only). A
+separate check confirmed the second threshold for the **triangle** allowance
+with the unscaled root, on the plane of (0,0,0), (3,0,1), (0,7,1): exactly
+on-plane **scaled** offsets q_s = (3, 21, 4)·2^−542 (double) and
+(15, 7, 6)·2^−79 (float), all of whose squares are computed as 0, were certified
+off the plane. This is the situation of the smaller endpoint of a segment whose
+group exponent is set by the other one; as a group `{x − a}` of their own they
+would be scaled up and nothing would underflow. The check evaluated the
+allowance on q_s directly, not through a library query.
+
+### Candidate directions
+
+**A. An underflow term in the bounds.** The side certificate becomes
+abs(ĥ_s) > A_E·N̂ + η with N̂ the scaled norm, and the side band
+2.01·A_E·‖x − a‖ + 2η·2^j; likewise η is added to the plane certificate.
+
+- The library evaluates no certificate, so the side certificates and bands
+  change in the specification and tests only. Criterion P is different: the
+  library computes it. A must either change it as in point 3 below (a code
+  change) or leave G1 and G2 of P CONDITIONAL.
+- With that choice made, the guarantees become true, but the wrong side results
+  in the table remain: they are only no longer certified.
+- The added width 2η·2^j is set by the **other** endpoint. It is tiny in world
+  units (at most about 2^−99 for double), but it has no relation to the size of
+  the small offset or of the triangle.
+
+**B. One exponent per endpoint** (as ADR-039 gave `x − vᵢ` its own exponent).
+Each `{x_j − a}` is its own S5 group, so ‖q_j,s‖ ≥ 1 and the segment has the
+premise of the ray.
+
+- The triangle certificates and bands hold again as written, with no new term,
+  and the results of the triangle rows become correct or certified correct.
+- Where the common exponent caused no underflow, results are bitwise identical.
+- It does **not** repair the plane: the loss there is between components of one
+  point.
+
+**C. B for both segment procedures, plus an η term for planes (recommended).**
+
+B is preferred to A for segments because it removes wrong answers instead of
+relabelling them, at the cost of one more `ilogb`, one more `scalbn` group and
+a rescaled quotient. A term is still needed for planes, where no choice of
+group exponent helps.
+
+**Also considered.**
+
+- *State a precondition* (bound ρ, or require no underflow) and mark the rows
+  CONDITIONAL: changes no computation, but narrows the public contract in a way
+  a caller cannot reasonably check, and leaves the wrong answers.
+- *Exact predicates*: outside stage 2 (§8.5.6.12).
+
+### Proposed decision
+
+1. **Segment–Triangle, T5.** `q₀ = start − a` and `q₁ = end − a` are separate S5
+   groups with exponents j₀, j₁; ĥ_j,s = n̂·q_j,s. `q_j = 0` gives ĥ_j,s = 0
+   (the endpoint is the vertex `a`). The branch condition is unchanged.
+   t̂ = 0 if ĥ₀,s = 0; else 1 if ĥ₁,s = 0; otherwise both q_j are nonzero and,
+   with J = max(j₀, j₁) and H_j = scalbn(ĥ_j,s, j_j − J),
+   t̂ = H₀ ⊘ (H₀ ⊖ H₁).
+2. **Segment–Plane, step 3.** Each endpoint uses its own group `{x_j, dist}`
+   with exponent e_j (the group of criterion P). The branch condition is
+   unchanged and t̂ is formed as in point 1.
+3. **Criterion P.** In the plane ⇔ abs(ŝd_s) ≤ τd_s ⊕ ((2ε ⊗ (Σ̂_s ⊗ k̂)) ⊕ η).
+4. **Plane side certificates** (Ray–Plane, Segment–Plane):
+   abs(ŝd_s) > ((2ε ⊗ (Σ̂_s ⊗ k̂)) ⊕ η), the order of point 3. Band: abs(h_E) ≤ 3.6ε·Σ/m + 2η·2^e. The soundness
+   of P becomes abs(h_E) ≤ τd(1 + 12u) + 3.6ε·Σ/m + 2η·2^e.
+5. **Allowances.** Every N̂ in a certificate or allowance is the scaled norm of
+   S5. Lemma SC and L-plane apply to the group `{x − a}` alone.
+6. **Rule for later procedures.** A certificate must either carry an underflow
+   term shown to cover the whole count, the evaluation of the allowance
+   included, or have an allowance bounded below, for example by a norm of the very
+   vector whose value it certifies, scaled by that vector's own exponent.
+
+The triangle ray side test (T5 for rays), T4, T6, T7, criteria A and B,
+Plane–Plane, ADR-039 and every tolerance are unchanged.
+
+### Derivation
+
+**Segment–Triangle (points 1 and 5).** For a nonzero `q_j` the group exponent
+gives max abs(q_j,s) ∈ [1, 2). Components lost by S2 and underflowed products
+then add less than 5μ to the error, against A_E·‖q_j,s‖ > 4ε. This is the
+situation of the ray side test, so Lemma SC applies to each endpoint as it is
+approved. That L-plane has unused slack of at least 5μ is part of its approved
+status; its derivation was not re-checked here.
+
+**Quotient.** The branch is passed only with ĥ₀,s, ĥ₁,s of opposite sign or
+with one of them zero. When neither is zero, the endpoint with j_j = J has
+H_j = ĥ_j,s ≠ 0, so the denominator is not zero and abs(H₀) ≤ abs(H₀ ⊖ H₁):
+t̂ ∈ [0, 1], never NaN. The rescaled smaller value can underflow; this changes
+t̂ by rounding it, not the branch. Where the common exponent caused no
+underflow, H_j is bit for bit the old value scaled by one power of two, so t̂
+and p̂ are unchanged.
+
+**Plane (points 3 and 4).** In scaled units the underflow error of ŝd_s is at
+most 8μ: the components of x_s (‖n‖₁·μ), three products, dist_s and the
+product with k̂ (one μ each). §8.5.6.5 already states this bound. The
+approved relative bound is
+abs(ŝd_s − h_E,s) ≤ 6u·abs(h_E,s) + 1.51ε·Σ_s/m + 8μ.
+
+- *Certified.* If the sign of ŝd_s were wrong, then
+  abs(ŝd_s) + abs(h_E,s) = abs(ŝd_s − h_E,s), so
+  abs(ŝd_s) ≤ 1.51ε·Σ_s/m + 8μ, which is below the computed threshold.
+- *Underflow of the threshold itself.* Σ̂_s can lose at most (‖n‖₁ + 3)·μ and
+  the product with k̂ at most μ, both then multiplied by 2ε; the product with 2ε
+  loses at most μ. The total is at most μ·(1 + 6·2^(1−p)), against the margin
+  η − 8μ = 24μ. A subnormal sum with η is exact; if 2ε ⊗ (Σ̂_s ⊗ k̂) is normal,
+  the rounding of the sum is covered by the relative slack between 2ε·Σ̂_s·k̂ and
+  1.51ε·Σ_s/m instead. This is a term count.
+- *Uncertified or "in plane".* abs(ŝd_s) ≤ τd_s + 2ε·Σ̂_s·k̂ + η together with
+  the bound above gives point 4 and the soundness statement.
+- *Completeness (G1).* For abs(h_E) ≤ τd(1 − 12u) the computed abs(ŝd_s) is at
+  most (1 + 6u)·τd_s + 1.51ε·Σ_s/m + 8μ, within the new threshold, also when
+  τd_s underflows. An exactly on-plane point is "in plane".
+- *Finiteness* is as before: η is a subnormal constant.
+
+The η term changes a classification only when abs(ŝd_s) is within about η of
+the old threshold.
+
+**Verification of the proposal.** Scratch copies of the two source files with
+points 1–3 were run on the six queries of the table, `double` and `float`. Five
+returned the exact answer (`TriangleHit` with t̂ = 0 in the first row,
+`ParametricPoint` for the plane segment and the zero-length segment,
+`NoIntersection` for the two disjoint triangle rows). The ray still returns
+`NoIntersection`: points 1–3 do not change its path. Only its certificate
+(point 4) changes, so the claim becomes "uncertified, within the band". No test
+suite was run with the change.
+
+### Reach of the defect in other procedures
+
+Found by reading the specification and sources; not an exhaustive proof.
+
+| Procedure | Reached | Why |
+|---|---|---|
+| Segment–Triangle, endpoint sides | yes | two offsets in one group |
+| Segment–Plane, endpoint sides | yes | two endpoints in one group, and componentwise Σ |
+| Ray–Plane side; criterion P (all plane queries, zero-length segment) | yes | componentwise Σ, also for one point |
+| Line–Plane | only through criterion P | no side certificate |
+| Ray–Triangle side and in-plane test; Segment–Triangle T3 and T4 | no | one vector per group, normwise allowance |
+| Triangle T6 (rays and segments) | not found; **not established** | E_T carries η. With one tiny factor vector the underflow error in T̂ is at most 31μ against η = 32μ, but the count leaves out the underflow in computing E_T itself, which can exceed the remaining μ. Needs a full count; not changed here |
+| Coplanar clipping (T7, Lemma CL) | no | E_num, E_den carry η; not re-derived |
+| Zero-length segment against a triangle, inside test (ADR-039) | no | scaled norms and η; its CONDITIONAL status is unchanged |
+| Criteria A, B; DEG; Plane–Plane | no | unit or own-exponent vectors |
+| Segment pairs and line pairs (§8.5.6.13, not implemented) | no false claim found | D2 scales û, v̂, r̂ separately; they have no side certificate or band; MS/QC track exponents. Accuracy there is already UNVERIFIED (rows 56, 58) |
+
+### Status of the affected guarantee rows after acceptance
+
+PROVEN below means: the existing approved derivation applies again, or the
+addition is derived above. It says nothing about an implementation, and the
+underlying proofs of L-plane and Lemma U, which the repository does not write
+out, were not re-checked.
+
+| Row | Content | Before this record | Status now |
+|---|---|---|---|
+| 6 | S1–S3, "underflow within η" | PROVEN; the S2 words "below every allowance" are false | PROVEN with those words corrected: negligible only against an allowance that carries η or is bounded below |
+| 13 | Criteria A, B, P | PROVEN; G1 and G2 of P are false under underflow | CONDITIONAL (the underflow step of P, with point 3, is a term count; A and B are unaffected) |
+| 22 | L-plane, L-scale, L-identity, L-triple | PROVEN; L-plane is false for a group holding another point | PROVEN, L-plane restricted to the group `{x − a}` |
+| 26 | Zero-length conventions | PROVEN | PROVEN (unchanged; its certification rests on row 13) |
+| 27 | Lemma BC for Ray–Plane and Segment–Plane | PROVEN; false | CONDITIONAL (points 2 and 4; term count) |
+| 28 | Lemma BC for triangle T5 | PROVEN; false for segments | PROVEN |
+| 29 | Lemma BC for triangle T6 | PROVEN; the underflow count is open | CONDITIONAL (T6 underflow count open) |
+| 32 | `TriangleHit` certificates V/R, V/S | PROVEN; the premise of S can be false | PROVEN |
+| 32a | Lemma SC | PROVEN; false for a segment group | PROVEN, for `{x − a}` with the scaled norm |
+| 32b | Bands of an uncertified hit | PROVEN; false for segments | PROVEN |
+| 39 | Meaning of `ContainedInPlane` and others | PROVEN; the radius has no underflow term | CONDITIONAL (with 2η·2^e added; term count) |
+
+Rows 30 and 64 keep their status (PROVEN, CONDITIONAL). Until this record is
+implemented the code does not follow it, and the failures described above remain
+in the code.
+
+### Changes on acceptance
+
+The specification edits were made with the acceptance. No code or test code was
+changed.
+
+*Specification:*
+
+- §8.5.6 status note: name this record.
+- §8.5.6.4: the S2 sentence; S5 rows "Segment–Plane endpoint sides" and
+  "Segment–Triangle endpoint sides" (two groups, zero branches).
+- §8.5.6.5: the criterion P row and its soundness; the derivation paragraph.
+- §8.5.6.7: L-plane and Lemma SC (group `{x − a}`, scaled norm).
+- §8.5.6.8: Segment–Plane step 3; Segment–Triangle T5; Ray–Plane note.
+- §8.5.6.9: rows "Ray–Plane side", "Segment–Plane sides", "Segment–Plane, zero
+  length", "Triangle T5 (segment)"; certificate S.
+- §8.5.6.10: `ContainedInPlane` radius.
+- §8.5.6.12: the guarantee table as above, and a limitation item: a ray against
+  a plane with one very large origin component stays uncertified near the
+  plane.
+- §8.5.7: row BC-1, which quotes the old Ray–Plane certificate; new regression
+  tests for the six queries of the table in `double` and
+  `float`, with expected values as under "Verification of the proposal", and a
+  certificate check for the ray and for an exactly on-plane point at the
+  second threshold.
+
+*Code:*
+
+- `libs/geometry/src/intersect_triangle.cpp`: the T5 block and its quotient.
+- `libs/geometry/src/intersect_plane.cpp`: `isInPlane`; the endpoint-side block
+  of `intersect(Segment, Plane)`.
+- `libs/geometry/include/arnsf/geometry/intersection.hpp`: remove or reword the
+  "Known limitation" text and the two references to it.
+- `libs/geometry/tests/test_intersect_triangle.cpp`: `Trace` (own exponents,
+  scaled norm, rescaled quotient).
+- `libs/geometry/tests/test_intersect_plane.cpp`: the recomputed certificate and
+  band (η terms); new regression cases in both files.
+
+**Limitations and UNVERIFIED.**
+
+- Flush-to-zero and denormals-are-zero modes, and AArch64, are not covered.
+- The demonstrations and the trial change ran with GCC only; MSVC and Clang,
+  contraction on, and assertions on were not run for them.
+- A ray against a plane with one very large component stays uncertified near the
+  plane: its band has the term 2η·2^e, which no certificate removes.
+- Under the scaled-norm reading a false certificate S, as opposed to a false
+  side premise, is not demonstrated; it is not ruled out.
+- The thresholds are orders of magnitude, not sharp bounds.
+
+**Owner decisions at acceptance.** Point 3 is taken, so G1 and G2 of P are not
+given up. Rows 13, 27 and 39, whose underflow step is a term count, and row 29,
+whose count is open, are CONDITIONAL.
