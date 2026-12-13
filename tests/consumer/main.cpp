@@ -183,6 +183,17 @@ int main() {
         }
     }
 
+    // Geometry triangle queries: the compiled procedures link for both scalar types.
+    const geometry::Trianglef triangleF{{}, arnsf::math::Vector3f::unitX(), arnsf::math::Vector3f::unitY()};
+    const auto weights = geometry::tryBarycentric(triangle, {0.25, 0.25, 1.0});
+    if (!weights || weights->v != 0.25 || geometry::closestPoint(triangle, query).barycentric.v != 1.0 ||
+        geometry::distance(triangle, query) != 4.0 || !geometry::tryBarycentric(triangleF, {}) ||
+        geometry::closestPoint(triangleF, queryF).point != arnsf::math::Vector3f::unitX() ||
+        geometry::distance(triangleF, queryF) != 4.0F || geometry::flipped(triangle).b != triangle.c) {
+        std::printf("consumer: FAILURE: geometry triangle queries\n");
+        ++failures;
+    }
+
     ARNSF_LOG(arnsf::core::LogLevel::Info, "consumer: {} failure(s)", failures);
     return failures == 0 ? 0 : 1;
 }

@@ -11,6 +11,7 @@ arnsf_add_catch_test(arnsf_geometry_tests
         test_primitives.cpp
         test_transformed.cpp
         test_triangle_normal.cpp
+        test_triangle_queries.cpp
     LINK arnsf::geometry
     LABELS geometry)
 # test_plane.cpp reads the private factor of Plane through the private header (§8.5.5).
@@ -37,7 +38,7 @@ if(NOT MSVC AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$" AND ARNS
     target_compile_options(arnsf_geometry_contraction PRIVATE ${_arnsf_fp2_flags})
 
     arnsf_add_catch_test(arnsf_geometry_contraction_tests
-        SOURCES test_plane.cpp test_triangle_normal.cpp
+        SOURCES test_plane.cpp test_triangle_normal.cpp test_triangle_queries.cpp
         LINK arnsf_geometry_contraction
         LABELS geometry)
     target_include_directories(arnsf_geometry_contraction_tests PRIVATE ../src)
@@ -53,7 +54,8 @@ arnsf_header_config_checks(geometry fp_model.hpp
 
 # Configure-time compile tests of the scalar-type rule (§8.5.2, ADR-031): every primitive and
 # the closest-point result type compile with `double` and are rejected with `long double`, also where it has 53 digits.
-foreach(_arnsf_primitive IN ITEMS Line Ray Segment Plane Triangle Sphere Box Capsule PointOnLine)
+foreach(_arnsf_primitive IN ITEMS Line Ray Segment Plane Triangle Sphere Box Capsule PointOnLine
+        Barycentric TriangleClosestPoint)
     set(_arnsf_probe "${CMAKE_CURRENT_LIST_DIR}/config/scalar_type_probe.cpp")
     _arnsf_header_probe(geometry/scalar.hpp "${_arnsf_probe}" ${_arnsf_primitive}_double PASS ""
         -DARNSF_PROBE_PRIMITIVE=${_arnsf_primitive})

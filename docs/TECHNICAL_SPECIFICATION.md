@@ -1374,7 +1374,10 @@ OB-1 and OB-2 need an ADR is an open owner question.
 > implemented** (the primitive types of §8.5.4 and `transformed` of §8.5.5.6
 > except for `Plane`, accepted by the owner, 2026-12-12; the point queries of
 > §8.5.5.1–§8.5.5.3 for `Line`, `Ray`, `Segment`, `Sphere`, `Box` and
-> `Capsule`, accepted by the owner, 2026-12-13). Each further part
+> `Capsule`, accepted by the owner, 2026-12-13; the scaling procedure, DEG,
+> `tryNormal` and the `Plane` factories and point queries, accepted by the
+> owner, 2026-12-13; `closestPoint`, `distance`, `tryBarycentric` and
+> `flipped` of `Triangle`, accepted by the owner, 2026-12-13). Each further part
 > needs a separate authorization. The open items of
 > §8.5.9 are not decided by this approval. This section
 > specifies the stage 2 (Math Core) part of the `geometry` module. Design
@@ -1417,9 +1420,10 @@ material, feature ids or contact data).
   their `transformed` and the point queries of `Line`, `Ray`, `Segment`,
   `Sphere`, `Box` and `Capsule` are implemented; those types (except the
   `Plane` factories), `transformed` and those queries are in headers. Of the
-  G-7 procedures, scaling S, DEG (`isDegenerate`, `tryNormal`), the `Plane`
-  factor and factories and the `Plane` point queries are implemented, in
-  compiled sources.
+  G-7 procedures, scaling S, DEG (`isDegenerate`, `tryNormal`),
+  `tryBarycentric`, the `Plane` factor and factories and the `Plane` point
+  queries are implemented, in compiled sources; so are `closestPoint` and
+  `distance` of `Triangle` (§8.5.6.6).
   - *Public headers* (`include/arnsf/geometry/`) contain: class templates and
     their data layouts; trivial accessors and default states; tolerance types;
     result tags, payloads and variant aliases; declarations of the numerical
@@ -1667,8 +1671,9 @@ Implemented so far: factories, accessors, `isValid` and `transformed` of the
 primitives; `closestPoint` and `distance` of `Line`, `Ray`, `Segment`,
 `Plane`, `Sphere`, `Box` and `Capsule`; `signedDistance` of `Plane`, `Sphere`,
 `Box` and `Capsule`; `contains` of `Sphere`, `Box` and `Capsule`;
-`isDegenerate` and `tryNormal` of `Triangle`. The other operations are not
-implemented.
+`isDegenerate`, `tryNormal`, `closestPoint`, `distance`, `tryBarycentric` and
+`flipped` of `Triangle`. The other operations (among them `flipped(Plane)`)
+are not implemented.
 
 - **Free functions.** Every geometry operation is a free function template in
   `arnsf::geometry`. Factories remain static member functions and accessors
@@ -1722,7 +1727,7 @@ implemented.
 | `closestPoint(Ray, p)` | `PointOnLine<T>` | As `Line`, with `t` clamped to `t ≥ 0` |
 | `closestPoint(Segment, p)` | `PointOnLine<T>` | Projection clamped to `[0, 1]`. Degenerate segment: `t = 0`, point = `start`. No division by a near-zero length: the clamped formula is used, so near-degenerate segments give a finite result |
 | `closestPoint(Plane, p)` | point | The Euclidean projection `p − h_E(p)·normal/‖normal‖`, computed in scaled units and returned in world units (§8.5.6.5); it does not assume an exactly unit normal |
-| `closestPoint(Triangle, p)` | `TriangleClosestPoint<T>{point, barycentric}` | Region-based method (vertex, edge, face regions; no plane normal needed), so degenerate and nearly degenerate triangles return the closest point of their edges/vertices (tie order ab, bc, ca). Barycentric coordinates `(u, v, w)` with `u + v + w = 1` locate the result. Numerical accuracy and representable range: **UNVERIFIED** (§8.5.6.12); no accuracy guarantee is given |
+| `closestPoint(Triangle, p)` | `TriangleClosestPoint<T>{point, barycentric}` | Candidates: the closest points of the edges ab, bc, ca, and the face point when the triangle is not degenerate and `p` projects inside all three edges (§8.5.6.6; owner decision, 2026-12-13); a degenerate triangle returns the closest point of its edges. The face candidate is kept unless an edge is strictly closer by computed distance; edge ties follow the order ab, bc, ca. Barycentric coordinates `(u, v, w)` locate the result; `u + v + w = 1` is the mathematical contract, not an exact floating-point equality. Numerical accuracy and representable range: **UNVERIFIED** (§8.5.6.12); no accuracy guarantee is given |
 | `closestPoint(Sphere, p)` | point | Closest point of the **solid**: `p` itself if inside; otherwise on the surface toward `p` |
 | `closestPoint(Box, p)` | point | `p` transformed into the box frame (`rotate(conjugate(q̂), p − translation)`, §8.5.4). If every local coordinate is within `±halfExtents_i`, `p` itself is returned, unchanged; otherwise each coordinate is clamped and the point is transformed back with `q̂`. `contains` and `signedDistance` use the same local coordinates |
 | `closestPoint(Capsule, p)` | point | Closest point of the solid: from the segment's closest point, move toward `p` by `radius` if `p` is outside |
@@ -1978,8 +1983,10 @@ approved; ADR-035]**, swept or continuous queries, spatial partitioning.
 > Revision 9, approved by the owner on 2026-11-22
 > ([ADR-029](DECISIONS.md#adr-029--numerical-accuracy-of-stage-2-geometry-tolerances-scaling-certificates-and-uncertainty-bands)), including the
 > clarification of regression tests Z-2 and E-1. Implemented: scaling S, DEG,
-> `tryNormal`, the `Plane` factor, factories and point queries. Intersections,
-> `tryBarycentric`, `closestPoint(Triangle)` and the pair procedures are not.
+> `tryNormal`, `tryBarycentric`, the `Plane` factor, factories and point
+> queries. `closestPoint(Triangle)` is implemented too and has no G-7
+> guarantee (§8.5.6.6). Intersections and the pair procedures are not
+> implemented.
 > Of the regression tests of §8.5.7, only those of the implemented procedures
 > and FP1 have been executed. The labels **PROVEN**, **CONDITIONAL**, **UNVERIFIED** and
 > **NOT APPLICABLE** describe the status of the mathematical derivations, not
@@ -2319,7 +2326,9 @@ partial sums ≤ 0.71Ω), so `nullopt` ⇔ degenerate under that condition
 **`tryBarycentric(tri, x, τdeg)`.**
 
 1. Run DEG; return `nullopt` if degenerate.
-2. rᵢ = x − vᵢ, scaled with exponent k.
+2. rᵢ = x − vᵢ, scaled with exponent k. Where step 1 of DEG halved the
+   vertices to avoid overflow, x is halved too, so that rᵢ = x/2 − vᵢ/2 is in
+   the frame of the edges (owner, 2026-12-13).
 3. f̂ᵢ = fl(n̂ · fl(ĝᵢs × rᵢs)) for the edges gᵢ ∈ (b − a, c − b, a − c).
 4. The weight of the vertex opposite edge i is λ̂ᵢ = f̂ᵢ ⊘ N̂ (not
    renormalized).
@@ -2333,8 +2342,34 @@ partial sums ≤ 0.71Ω), so `nullopt` ⇔ degenerate under that condition
 - Σλ = 1 in exact arithmetic; abs(Σλ̂ − 1) ≤ Σ E_λ,i. Lemma B applies only to
   this function, not to `TriangleHit`.
 
-**`closestPoint(Triangle, x)`.** Behaviour as in §8.5.5.1. Accuracy and range
-are **UNVERIFIED**.
+**`closestPoint(Triangle, x)`** (owner decision, 2026-12-13; §8.5.9).
+Behaviour as in §8.5.5.1. Compiled with ARNSF's floating-point flags and
+explicitly instantiated for `float` and `double`; G-7 gives no guarantee for
+it. Accuracy and range are **UNVERIFIED**.
+
+1. Candidates: the closest points of the edges ab, bc and ca, each a
+   projection clamped to [0, 1]; plus the face point, only if DEG(tri, 0)
+   says not degenerate and the projection of x lies inside all three edges.
+2. The face candidate, when it exists, is kept unless some edge is strictly
+   closer (computed distance). Among the edges the order is ab, bc, ca; a later
+   edge replaces an earlier one only if strictly closer.
+3. Only positive values are divisors; no finite input leads to 0/0.
+4. The weights are non-negative; on an edge the weight of the opposite vertex
+   is exactly 0 for an edge candidate (a face candidate kept on a tie can have
+   a tiny positive weight there). An exact floating-point sum of 1 is not
+   promised. (Restriction of the exact 0 to edge candidates: confirmed by the
+   owner, 2026-12-13.)
+
+Implementation choices within that decision (not part of it, and not
+guarantees): if a coordinate of the vertices or of x exceeds Ω/4 in magnitude,
+the computation is done in quarters and the point and distance are multiplied
+back; on an edge, the edge vector and x − start are scaled separately by
+powers of two; the face test uses fᵢ = fl(Ĉs · fl(ĝᵢs × rᵢs)), rᵢ = x − vᵢ
+scaled by a common power of two, with fᵢ ≥ 0 as inside and weights fᵢ/Σf (no
+face candidate if Σf is not positive); a computed point is limited to the
+coordinate range of its edge or triangle; distances are computed with the
+scaled norm. When x is very far from the triangle, the computed distances can
+round to one value, and the order of step 2 then decides.
 
 ##### 8.5.6.7 Common lemmas
 
@@ -2913,7 +2948,7 @@ the tolerance-justification rule of §8.4:
 
 **G-7 regression test catalogue [G-7, approved; ADR-029].** All tests below
 were recorded as proposals. **Implemented and executed: PS-1 to PS-5, SD-1,
-SD-2, K1 to K3, PF-1, S-mix, DEG-scale, TFP-big, FP1 and FP2**. In part:
+SD-2, K1 to K3, PF-1, S-mix, DEG-scale, TFP-big, Bary-far, FP1 and FP2**. In part:
 S-zero (plane and degenerate-triangle cases), S-sub (not degenerate; the hit
 waits for Ray–Triangle) and PS-6 (there is no fast path, so the scaled
 operations are compared with unscaled ones, for `signedDistance` and
@@ -3077,7 +3112,7 @@ stages:
 | G-4 | Capsule representation | **APPROVED** (owner, 2026-11-21; ADR-026) | `Segment` + radius (finite, `≥ 0`); no redundant endpoint or orientation state | Pose + half height + radius |
 | G-5 | Zero radius / zero extents | **APPROVED** (owner, 2026-11-21; ADR-026) | Valid degenerate states (point, segment, rectangle); negative dimensions invalid; operation-specific behaviour in §8.5.4 | Require strictly positive values |
 | G-6 | Reporting intersection outcomes | **APPROVED** (owner, 2026-11-21; ADR-028) | Typed, operation-specific `std::variant` results listing only the outcomes possible for each pair of primitives, with named payload structures (§8.5.5.4); `std::optional` stays for construction/validation failures | `std::optional` only; one universal result structure |
-| G-7 | Numerical thresholds, degeneracy, triangle sidedness and intersection classification | **APPROVED — NOT IMPLEMENTED** (owner, 2026-11-22; [ADR-029](DECISIONS.md#adr-029--numerical-accuracy-of-stage-2-geometry-tolerances-scaling-certificates-and-uncertainty-bands); Revision 9 with the clarification of tests Z-2 and E-1) | §8.5.6: IEEE floating-point model FA; three tolerance classes with default 0 plus derived rounding allowances; power-of-two scaling S1–S7; cached plane factor `k̂`; certificates and quantified uncertainty bands (Lemma BC, Lemma SC); double-sided triangles; `CoplanarIntersection`, `DegenerateTriangle` and `ParallelWithinTolerance` results (amending the result lists of ADR-028); regression tests of §8.5.7 specified, none executed | Superseded draft: `√ε` defaults, coplanar overlap and degenerate triangles reported as no hit; single-sided triangle test; caller-supplied thresholds only |
+| G-7 | Numerical thresholds, degeneracy, triangle sidedness and intersection classification | **APPROVED — PARTLY IMPLEMENTED** (owner, 2026-11-22; [ADR-029](DECISIONS.md#adr-029--numerical-accuracy-of-stage-2-geometry-tolerances-scaling-certificates-and-uncertainty-bands); Revision 9 with the clarification of tests Z-2 and E-1) | §8.5.6: IEEE floating-point model FA; three tolerance classes with default 0 plus derived rounding allowances; power-of-two scaling S1–S7; cached plane factor `k̂`; certificates and quantified uncertainty bands (Lemma BC, Lemma SC); double-sided triangles; `CoplanarIntersection`, `DegenerateTriangle` and `ParallelWithinTolerance` results (amending the result lists of ADR-028); regression tests as listed in §8.5.7 | Superseded draft: `√ε` defaults, coplanar overlap and degenerate triangles reported as no hit; single-sided triangle test; caller-supplied thresholds only |
 | G-8 | Boundary inclusion | **APPROVED** (owner, 2026-11-22; [ADR-033](DECISIONS.md#adr-033--boundary-inclusion-semantics-closed-sets-g-8)) — partly implemented (point containment) | Approach A: every primitive is a closed set (§8.5.4); boundary contact is intersection through the existing G-6/G-7 alternatives; the G-7 tie rule (a computed zero counts as included) and all §8.5.6 procedures, certificates and bands are unchanged; `contains` has a mathematical contract (closed set; tolerance overload inclusive, absolute, may be negative) separate from its floating-point implementation, whose numerical status is UNVERIFIED and outside G-7 (§8.5.5.3); no new API, classification, flag or tolerance. Watertight-mesh rules and solid–solid tangency are deferred to stage 4 | Open sets; half-open (tie-breaking) conventions; three-way inside/on/outside classification; a certification flag on `contains` |
 | G-9 | Module form | **APPROVED** (owner, 2026-11-22; [ADR-030](DECISIONS.md#adr-030--geometry-module-form-hybrid-static-library), clarified by [ADR-031](DECISIONS.md#adr-031--g-9-clarifications-procedure-placement-scalar-types-and-fp2)) — partly implemented | Hybrid static library `arnsf_geometry` (§8.5.2): class templates, layouts, trivial accessors, tolerance and result types and declarations in public headers; every G-7 procedure and the computation of `k̂` in compiled sources built with ARNSF's floating-point flags, explicitly instantiated for `float` and `double` only; G-7 guarantees unchanged | Header-only templates like `math` (the earlier draft: consumer flags would compile the G-7 procedures); fully compiled with every member out of line (no benefit for trivial members) |
 | G-10 | Parallel segment pairs and closest-points semantics | **APPROVED** (owner, 2026-11-24; [ADR-034](DECISIONS.md#adr-034--closest-points-for-segment-and-line-pairs-g-10-d1d2-evaluation-clarification)) — not implemented | §8.5.5.2 and §8.5.6.13: `closestPoints(Segment, Segment)` returns `ClosestPointPair<T>`; D2 (τa = 0) selects SS-A (`non-parallel`: the minimizer in exact arithmetic) or R2 (`parallel`: the overlap midpoint, a representative within 2σ‖Q₁ − Q₀‖ of D* when not exactly parallel); one-way D1/D2 guarantees (K5); `distance(Segment, Segment)` is the length of the returned pair; `tryClosestPoints(Line, Line)` returns `nullopt` exactly for D1 `parallel`, with an asserted B_T/2 precondition; `distance(Line, Line)` deferred; separate scaling groups, MS, QC/CQ and procedure SP; segment-pair finiteness conditional on abs ≤ Ω/4; floating-point accuracy UNVERIFIED; no caller angular tolerance | The draft rule (s from the second segment's start only); renaming or a tagged result; better-of-candidates; a common scaling group; `distance(Line, Line)` via the distance from `second.origin()`; scaling a mixed sum by max(p, q) |
@@ -3086,12 +3121,15 @@ stages:
 | G-13 | Construction form of `Plane`, `Sphere`, `Box`, `Capsule` (raised while applying G-2) | **APPROVED with refinement** (owner, 2026-11-21; ADR-027) | Validated construction: private members, read-only accessors, no setters, `std::optional` factories, valid default states; `Segment` and `Triangle` stay aggregates. No factory normalizes silently: `Plane::tryFromPointNormal` validates a unit normal, normalization only through `tryNormalizingFromPointNormal`; unit length checked with the `isUnit` rule (§8.5.4) | Aggregates with invariants as preconditions plus `isValid` |
 
 **Open items (review of 2026-12-12).** Each is settled before the part of the
-implementation that needs it; none is decided yet. (The former FP2 item is
-decided: §8.5.7.)
+implementation that needs it; none in the table is decided yet. Former items,
+now decided: FP2 (§8.5.7); `closestPoint(Triangle)` (owner, 2026-12-13: edge
+candidates with a face candidate, so that nothing is divided by zero; face
+kept on ties, then ab, bc, ca; the barycentric sum is not exactly 1 in
+floating point; compiled and explicitly instantiated, without a G-7 guarantee;
+§8.5.5.1, §8.5.6.6).
 
 | Item | Needed before |
 |---|---|
-| `closestPoint(Triangle)`: procedure for degenerate and nearly degenerate triangles (the textbook region method can divide 0 by 0), meaning of the tie order, whether the barycentric sum is exact, and whether G-7 governs it (compiled, explicitly instantiated) | Triangle queries |
 | `intersect(Plane, Plane)`: operation order and scaling of the line origin `p₀` | Plane–Plane intersection |
 | Segment–Triangle, zero-length segment: whether the `f̂ᵢ` of `tryBarycentric` stay finite for a tiny triangle and a far point inside `B_T` | Ray/segment–triangle |
 | Line–Triangle intersection: listed in the roadmap scope (D3), not defined here | Stage 2 sign-off |

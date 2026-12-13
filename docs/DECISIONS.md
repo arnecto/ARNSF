@@ -47,6 +47,8 @@ disposition record is in [Owner disposition record](#owner-disposition-record).
 | 2026-12-12 | `Matrix4` inversion part of T2 (spec §8.4.4, §8.4.7) approved by the owner, including the documented `tryAffineInverse` limit for singular `A`; implementation not authorized; not implemented |
 | 2026-12-12 | `Matrix4` inversion implementation authorized and then accepted by the owner (commit `c1f6885`, CI run `48979356799` passed; ADR-037 item 9); accuracy UNVERIFIED |
 | 2026-12-12 | Specification §8.5 (`geometry`, stage 2) approved by the owner for implementation after review, including the `transformed` precondition and silent default-value fallback; the open items of §8.5.9 stay open; implementation not authorized; not implemented |
+| 2026-12-13 | Open §8.5.9 item `closestPoint(Triangle)` decided by the owner (edge and face candidates, tie order, no exact barycentric sum, compiled and explicitly instantiated, no G-7 guarantee; spec §8.5.5.1, §8.5.6.6); no ADR changed; accuracy UNVERIFIED |
+| 2026-12-13 | Geometry part 4 accepted by the owner, with two clarifications of spec §8.5.6.6 (exactly-0 opposite weight for edge candidates only; `tryBarycentric` halves the point with the vertices); no ADR changed; accuracy UNVERIFIED |
 
 | ADR | Title | Status |
 |---|---|---|
