@@ -83,11 +83,17 @@ the technical specification.
 - Implementation of a specification section is authorized only after the owner
   has approved that section. A draft or a roadmap "next" entry is never
   authorization.
-- The Claude desktop chat may start a Claude Code CLI session for an authorized
-  task without asking again. The brief it gives is in English, self-contained
-  (task, scope, paths, relevant ADRs and spec sections, acceptance checks,
-  what is UNVERIFIED) and names the stop conditions above. The chat is
-  responsible for the brief's completeness.
+- The main Claude desktop chat coordinates and does not write code. It
+  explains, records the owner's decisions and checks results, and reads only
+  what the current step needs, to keep its context small. For an authorized
+  implementation task it starts a separate coder session without asking again.
+  That session implements, runs the checks, runs the reviewer subagents at the
+  review gates itself, updates **Resume here** and reports back briefly.
+- The brief for such a session is in English, self-contained (task, scope,
+  paths, relevant ADRs and spec sections, acceptance checks, what is
+  UNVERIFIED) and names the stop conditions above. The chat is responsible for
+  the brief's completeness. Follow-up messages to sessions and subagents, and
+  their reports, are in English too.
 - Reviewer models: Opus only at the critical gates listed below; routine
   reviews go to the Sonnet reviewer.
 
@@ -115,7 +121,7 @@ read-only, give this summary in the reply and do not edit files.
 
 ## Independent review gates (two-model workflow)
 
-Roles: Sonnet is the implementing agent in the main session. Two project
+Roles: Sonnet is the implementing agent in the coder session. Two project
 subagents in `.claude/agents/` provide independent read-only review:
 `arnsf-reviewer-sonnet` (routine) and `arnsf-reviewer-opus` (critical). Each is
 a separate-context subagent inside the same Claude Code session, not a separate
