@@ -217,7 +217,7 @@ Priority order, highest first:
 3. Report such a review as "owner-directed Sonnet review of a critical item".
    It never silently becomes an Opus review, does not count as one, does not
    satisfy or replace the mandatory Opus independent-review requirement, and
-   does not consume either of the two critical Opus rounds. Report
+   does not consume any critical Opus round. Report
    any `ESCALATION: RECOMMENDED` and any unverified critical claim the reviewer
    returned, state that the Opus review was not run, and offer the owner the
    option to authorize a separate Opus review. Do not launch Opus
@@ -296,27 +296,32 @@ that prevents a stronger conclusion.
 
 ### Review loop and round counting
 
-- The two-round limit of a critical gate counts formal Opus review rounds, not
+- The round limit of a critical gate counts formal Opus review rounds, not
   all reviewer launches. A formal Opus review round is one launch of
   `arnsf-reviewer-opus` assessing the gate's critical material. A critical gate
-  permits at most 2 formal Opus rounds. After the second round, unresolved
-  disagreement or open findings are escalated to the owner; no third Opus
-  review is permitted under the same critical gate.
-- The first Opus review is Round 1. The second Opus review is the final
-  Round 2. A focused Opus correction check is a formal Opus round and counts
-  toward the limit; it does not become an unlimited extra round.
+  permits at most 2 formal Opus rounds, plus the third round described below.
+  Otherwise, after the second round, unresolved disagreement or open findings
+  are escalated to the owner.
+- The first Opus review is Round 1, the second is Round 2. A focused Opus
+  correction check is a formal Opus round and counts toward the limit; it does
+  not become an unlimited extra round.
+- **Third round (narrow exception).** A third formal Opus round of a critical
+  gate is permitted only if both conditions hold: Round 2 reported at least one
+  BLOCKER or MAJOR finding, and the owner explicitly authorizes the third round
+  for that gate. It is never automatic and is limited to checking the
+  corrections to the Round 2 findings. A fourth round is never permitted.
 - A preliminary Sonnet review that finds the material is critical, or cannot
-  verify a critical claim, does not consume either critical Opus round.
+  verify a critical claim, does not consume any critical Opus round.
 - An owner-directed Sonnet review of critical material (Priority rule 3) also
-  does not consume either critical Opus round. It is never reinterpreted as an
+  does not consume any critical Opus round. It is never reinterpreted as an
   Opus round.
 - Neither kind of Sonnet review satisfies or replaces the mandatory Opus
   independent-review requirement, and neither creates an additional allowance
-  beyond the two Opus rounds. An explicit owner waiver stays governed by
+  beyond the Opus round limit. An explicit owner waiver stays governed by
   Priority rule 2.
 - If a correction changes assumptions or substantive derivation content, the
-  changed content needs a new critical assessment within the existing limit of
-  two Opus rounds. The counter is not reset automatically.
+  changed content needs a new critical assessment within the Opus round limit
+  above. The counter is not reset automatically.
 - A non-critical gate stops after 2 formal review rounds of its own, counted
   separately from Opus rounds; a routine gate that turns out to involve
   critical content continues under the critical-gate rules above.

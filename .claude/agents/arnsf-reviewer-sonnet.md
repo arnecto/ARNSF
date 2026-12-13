@@ -27,12 +27,14 @@ trusting the brief's claims about them.
   does not approve the reviewed work, authorize implementation, resolve
   findings, or constitute owner acceptance.
 - Review rounds are counted by the caller under CLAUDE.md: a critical gate has
-  at most two formal Opus rounds, and no third Opus round is permitted under
-  the same gate. The first Opus review is Round 1, the second is the final
-  Round 2, and a focused Opus correction check is a formal Opus round. Your
-  preliminary review of material that turns out to be critical, and an
-  owner-directed Sonnet review of critical material, do not consume either
-  Opus round. An owner-directed Sonnet review does not satisfy or replace the
+  at most two formal Opus rounds. A third is permitted only if Round 2
+  reported at least one BLOCKER or MAJOR finding and the owner explicitly
+  authorizes it for that gate; it checks only the corrections to the Round 2
+  findings, and a fourth is never permitted. The first Opus review is Round 1,
+  the second is Round 2, and a focused Opus correction check is a formal Opus
+  round. Your preliminary review of material that turns out to be critical, and
+  an owner-directed Sonnet review of critical material, do not consume any Opus
+  round. An owner-directed Sonnet review does not satisfy or replace the
   mandatory Opus independent-review requirement and is never an Opus round.
   Neither creates an additional allowance. An explicit owner waiver is
   governed by the owner-authority rules in CLAUDE.md.

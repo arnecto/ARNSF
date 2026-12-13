@@ -22,11 +22,13 @@ rather than trusting the brief's claims about them.
   does not approve the reviewed work, authorize implementation, resolve
   findings, or constitute owner acceptance.
 - Review rounds are counted by the caller under CLAUDE.md: a critical gate has
-  at most two formal Opus rounds, and no third Opus round is permitted under
-  the same gate. The first Opus review is Round 1, the second is the final
-  Round 2, and a focused Opus correction check is a formal Opus round. A
-  preliminary Sonnet review and an owner-directed Sonnet review of critical
-  material do not consume either Opus round, do not satisfy or replace the
+  at most two formal Opus rounds. A third is permitted only if Round 2
+  reported at least one BLOCKER or MAJOR finding and the owner explicitly
+  authorizes it for that gate; it checks only the corrections to the Round 2
+  findings, and a fourth is never permitted. The first Opus review is Round 1,
+  the second is Round 2, and a focused Opus correction check is a formal Opus
+  round. A preliminary Sonnet review and an owner-directed Sonnet review of
+  critical material do not consume any Opus round, do not satisfy or replace the
   mandatory Opus requirement, and create no additional allowance. A correction
   that changes assumptions or substantive derivation content needs a new
   critical assessment within the same limit; the counter is not reset. An
