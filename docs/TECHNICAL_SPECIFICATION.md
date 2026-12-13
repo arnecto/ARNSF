@@ -2005,10 +2005,10 @@ approved; ADR-035]**, swept or continuous queries, spatial partitioning.
 > Parts of Revision 9 refer to earlier approved revisions for unchanged
 > content: the Plane–Plane procedure and Lemmas J and N (Revision 3), the line
 > and segment pair tests D1/D2 (Revision 2), and Lemma CL (Revision 6). They are
-> recorded here from those revisions without change. Since 2026-12-13 one
-> exception: the operation order and scaling of the Plane–Plane line origin and
-> the `std::fma` part of FA3 follow ADR-038, accepted by the owner on
-> 2026-12-13.
+> recorded here from those revisions without change. Since 2026-12-13 two
+> exceptions, both accepted by the owner on that day: the operation order and
+> scaling of the Plane–Plane line origin and the `std::fma` part of FA3 follow
+> ADR-038, and the zero-length segment against a triangle follows ADR-039.
 
 ##### 8.5.6.0 General rules
 
@@ -2101,7 +2101,8 @@ a computed difference, the bound is γ₄.
   2¹⁰³ ≈ 1.0e31 for float; checked by `ARNSF_ASSERT`, not in release builds.
   Inside B_T every intermediate and result is finite (PROVEN for the mandatory
   procedures of §8.5.6.8; for the computed Plane–Plane line origin by the
-  derivation in ADR-038).
+  derivation in ADR-038, and for the zero-length segment against a triangle by
+  the derivation in ADR-039, given in §8.5.6.8).
 - **Queries without that precondition:** `isDegenerate` and `tryNormal` accept
   every finite input. `tryBarycentric`, `Plane::tryFromPoints`, `signedDistance`,
   `distance` and `closestPoint(Plane)` have the conditional ranges stated in
@@ -2151,6 +2152,7 @@ otherwise satisfy the same bounds.
 | Plane–Plane line origin (ADR-038) | d₁, d₂; the normals are not scaled | d₁ = d₂ = 0 ⇒ p₀ = 0 |
 | Triangle in-plane test and ray side test | o − a (exponent j_q); τd | o = a ⇒ ĥ_s = 0, and h(o) = 0 exactly (vertex coincidence) |
 | Segment–Triangle endpoint sides | start − a, end − a (exponent j_h); τd | not reachable |
+| Segment–Triangle, zero length (ADR-039) | x − a, x − b, x − c (exponent j_r); edges use the DEG exponent k | not reachable |
 | Edge tests Tᵢ | {w₁, w₂, w₃} share exponent j_w (wᵢ = vᵢ − o); the edges gᵢ use the DEG exponent k; a segment's d̂ uses exponent j_d; a ray's unit direction is not scaled (j_d := 0) | wᵢ = 0 ⇒ T̂ᵢ = 0 exactly |
 | Coplanar clipping | each 2D edge vector, for its own normalization; all other T7 quantities in world units | not applicable |
 | Plane factor k̂ | none (the normal is approximately unit) | not applicable |
@@ -2529,10 +2531,30 @@ bounded by L-ratio, a posteriori [PROVEN].
 
 **Segment–Triangle.** As Ray–Triangle, with these changes:
 
-- After T1, a zero-length segment is a point: not in plane (T4) →
-  `NoIntersection` (always certified); in plane and inside (all f̂ᵢ ≥ 0,
-  §8.5.6.6) → `CoplanarIntersection{0, 1}`; in plane and outside →
-  `NoIntersection`.
+- After T1, a zero-length segment is a point x = start: not in plane (T4) →
+  `NoIntersection` (always certified); in plane and inside (all f̂ᵢ ≥ 0) →
+  `CoplanarIntersection{0, 1}`; in plane and outside → `NoIntersection`. The
+  f̂ᵢ are computed as follows (ADR-039):
+  1. rᵢ = x − vᵢ (i = a, b, c) form one S5 group with exponent j_r, taken from
+     the largest absolute component of the three differences:
+     r_{i,s} = 2^(−j_r)·rᵢ. The edges keep the DEG exponent k. Inside B_T, DEG
+     halves nothing and x is not halved; outside B_T the result is
+     unspecified.
+  2. f̂ᵢ = fl(n̂ · fl(ĝ_{i,s} × r_{i,s})), with the edges of `tryBarycentric`.
+  3. Inside ⇔ all f̂ᵢ ≥ 0.
+
+  *Finiteness* [PROVEN]: inside B_T the differences x − vᵢ are finite. After
+  scaling, every component of r_{i,s} and of ĝ_{i,s} is at most 2 in magnitude,
+  so the cross products, the dot product with the computed unit normal, the two
+  norms and E_f,i are all bounded by small constants; no NaN or infinity can
+  arise. *Error* (status: CONDITIONAL, row 64 of §8.5.6.12): with
+  F_i = ν·(g_{i,s} × r_{i,s}), which has the sign of fᵢ(x) (L-identity), the
+  bound abs(f̂ᵢ − F_i) ≤ E_f,i of Lemma B (§8.5.6.6) also holds for these
+  j_r-scaled f̂ᵢ, with E_f,i = (δ̂_n + 5ε)·‖ĝ_{i,s}‖·‖r_{i,s}‖·(1 + 8u) + η
+  and both norms computed with the scaled norm (L-norm). Components of r_{i,s}
+  lost to underflow are covered by η by a count of terms, not by a full
+  underflow analysis. Lemma B otherwise still applies only to
+  `tryBarycentric`.
 - T3: d̂_s = 2^(−j_d)·d̂; parallel ⇔ abs(ŝ) ≤ (τa ⊕ A_E) ⊗ N̂_{d,s}.
 - T5 (endpoint sides): ĥ₀,s = n̂·(start − a)_s and ĥ₁,s = n̂·(end − a)_s in one
   group (exponent j_h). Branch condition: both strictly positive or both
@@ -2561,7 +2583,9 @@ disjoint, even if the ray is not exactly coplanar.
 branch is either **certified** — the result is geometrically correct
 (disjoint, respectively intersecting) — or **uncertified**, in which case the
 exact configuration satisfies the stated band inequality, in world units.
-There is no third case.
+There is no third case. The PROVEN label does not cover the zero-length
+segment row: its certificate and band are CONDITIONAL (ADR-039; row 64 of
+§8.5.6.12).
 
 `NoIntersection` decisions:
 
@@ -2573,7 +2597,7 @@ There is no third case.
 | Triangle T5 (ray) | sign(ĥ_s)·sign(ŝ) > 0 | abs(ĥ_s) > A_E·N̂_q,s (Lemma SC.1) | t* < 0, so disjoint | abs(h(o)) ≤ 2.01·A_E·‖o − a‖ (Lemma SC.3) |
 | Triangle T5 (segment) | both ĥ_j,s strictly on the same side | each abs(ĥ_j,s) > A_E·N̂_j,s | disjoint | some endpoint within 2.01·A_E·‖x_j − a‖ of the plane |
 | Triangle T6 | σ_e·T̂ᵢ < 0 for some i | σ_e·T̂ⱼ < −E_T,j for some j (scaled units) | fⱼ(p*) < 0: p* outside the triangle, so disjoint | for every i with σ_e·T̂ᵢ < 0: dist(p*, edge line i) ≤ 12ε(1 + 12u)·‖o − vᵢ‖/sin θ + 2^(J+2)·η/(abs(s)·‖gᵢ‖) |
-| Zero-length segment, in plane, outside | some f̂ᵢ < 0 | f̂ⱼ < −E_f,j for some j | point outside the triangle | for every i with f̂ᵢ < 0: within 2E_f,i/‖gᵢ‖ (converted with 2^k) of edge line i |
+| Zero-length segment, in plane, outside | some f̂ᵢ < 0 | f̂ᵢ < −E_f,i for some edge i, E_f,i with ‖r_{i,s}‖ scaled by 2^(−j_r) (§8.5.6.8) | point outside the triangle | for every i with f̂ᵢ < 0: within 2^(j_r)·2E_f,i/‖g_{i,s}‖ of edge line i (underflow step: a term count) |
 | T7 clipping | lo > hi | Lemma CL margin | exact clip empty, so disjoint | a constraint type is uncertain (abs(den̂ᵢ) ≤ E_den,i), or lo* − hi* ≤ (lo − hi) + Δ_lo + Δ_hi (a posteriori) |
 
 In the T6 row θ is the angle between the line and the plane
@@ -2711,6 +2735,13 @@ Limitations that must stay visible:
    or segment endpoint lying exactly on the plane, but not at a vertex, is
    always treated as uncertain; certifying it would need exact predicates,
    which are outside stage 2.
+8. The inside verdict of a zero-length segment against a triangle has no
+   certificate and no band. The rounding allowance of the inside test grows
+   with ‖x − vᵢ‖, which includes the height of x above the plane: with a large
+   τd, a point far above a small triangle can be reported inside although its
+   projection is outside. On a tilted plane the same rounding can also report
+   "outside" for a point whose projection is inside; that verdict is
+   uncertified and covered by its band.
 
 Guarantee status (status of the derivations, not of the implementation; for that
 see the status note of §8.5.6 and §8.5.7):
@@ -2740,7 +2771,7 @@ see the status note of §8.5.6 and §8.5.7):
 | 21 | `closestPoint(Triangle)` accuracy and range | UNVERIFIED |
 | 22 | L-plane, L-scale, L-identity, L-triple | PROVEN |
 | 23 | Coplanar projection orientation certified | PROVEN |
-| 24 | Finiteness of every intersection query inside B_T, including T_max | PROVEN (computed Plane–Plane line origin: by the derivation in ADR-038) |
+| 24 | Finiteness of every intersection query inside B_T, including T_max | PROVEN (computed Plane–Plane line origin: by the derivation in ADR-038; zero-length segment against a triangle: by the derivation in ADR-039) |
 | 25 | Every branch maps to exactly one alternative; every alternative is reachable | PROVEN |
 | 26 | Zero-length conventions | PROVEN |
 | 27 | Lemma BC for Ray–Plane (sign branch) and Segment–Plane | PROVEN |
@@ -2783,6 +2814,7 @@ see the status note of §8.5.6 and §8.5.7):
 | 61 | Line pair: accuracy | UNVERIFIED |
 | 62 | Bit-identical pair results across call sites | CONDITIONAL (uniform contraction) |
 | 63 | Reversal invariance of pair results | PROVEN in exact arithmetic; bitwise not guaranteed in general |
+| 64 | Certificate and band of the zero-length segment against a triangle (ADR-039) | CONDITIONAL (underflow step is a term count; the proof of Lemma B is not written down) |
 
 Rows 48–63 are recorded by G-10 (ADR-034); their procedures and proofs are in
 §8.5.6.13.
@@ -3078,6 +3110,10 @@ Triangles:
 | UF2 [R5] | Segment of length 2^emin crossing a plane | `ParametricPoint` | S, underflow |
 | UF3 [R5] | Point at subnormal coordinates, exactly on a plane through the origin | in-plane classification | S for criterion P |
 | ZT1 [R5] | Zero-length segment against a triangle: off the plane / in the plane inside / in the plane outside / degenerate triangle | `NoIntersection` / `CoplanarIntersection{0, 1}` / `NoIntersection` / `DegenerateTriangle` | zero-length convention, check order |
+| ZT2 [ADR-039] | Triangle a = 0, b = (L, 0, 0), c = (0, L, 0), L = 2⁻⁵⁰⁰ (double) or 2⁻⁶⁰ (float), also for ZT3–ZT5; zero-length segment x = (H, H, 0), H = 2⁹⁰⁰ or 2⁹⁰; τd = 0 | `NoIntersection` | finiteness and outside verdict for a far point |
+| ZT3 [ADR-039] | x = (L/4, L/4, H), H as in ZT2, τd = 2H | `CoplanarIntersection{0, 1}`; every f̂ᵢ is exactly zero | finiteness only |
+| ZT4 [ADR-039] | x = (L/4, L/4, H), H = 2⁵³⁰ (double) or 2⁷⁰ (float), τd = 2H | `CoplanarIntersection{0, 1}`; every f̂ᵢ is positive (in-plane components survive as subnormals) | exponent j_r, inside |
+| ZT5 [ADR-039] | As ZT4 with x = (L, L, H) | `NoIntersection`, uncertified: f̂ᵢ < 0 for the edge b → c only, far below E_f,i | exponent j_r, outside |
 | ET-band [R6] | Ray at sin θ ≈ 10⁻¹⁰ crossing near an edge | if uncertified, the exact distance of p* from the edge ≤ the T6 band, checked in exact arithmetic | T6 band |
 | ET-cert [R6] | Ray passing at 10⁶ × that bound outside an edge | `NoIntersection` with the certificate holding | T6 certificate |
 | Bary-far [R6] | ‖x − a‖ = 2^⌊emax/4⌋·L | finite λ̂; error within E_λ | `tryBarycentric` conditional range |
@@ -3168,11 +3204,12 @@ floating point; compiled and explicitly instantiated, without a G-7 guarantee;
 §8.5.5.1, §8.5.6.6); the operation order and scaling of the Plane–Plane line
 origin `p₀` (owner, 2026-12-13: (C × V)/‖C‖² with Kahan `std::fma` differences
 of products for C and V, `d₁, d₂` scaled together, direction unchanged;
-accuracy UNVERIFIED; §8.5.6.5, recorded in ADR-038).
+accuracy UNVERIFIED; §8.5.6.5, recorded in ADR-038); the zero-length segment
+against a triangle (owner, 2026-12-13: x − vᵢ gets its own exponent j_r;
+certificate and band CONDITIONAL; §8.5.6.8, recorded in ADR-039).
 
 | Item | Needed before |
 |---|---|
-| Segment–Triangle, zero-length segment: whether the `f̂ᵢ` of `tryBarycentric` stay finite for a tiny triangle and a far point inside `B_T` | Ray/segment–triangle |
 | Line–Triangle intersection: listed in the roadmap scope (D3), not defined here | Stage 2 sign-off |
 | G-10 tests named but not defined (SS-1 … SS-12, SS-16, SS-17, NP-1(b), NP-2(c), NP-4), and whether test D1 exists in Stage 2 although `tryClosestPoints(Line, Line)` is deferred (LR-3, NP-4) | Segment pairs |
 

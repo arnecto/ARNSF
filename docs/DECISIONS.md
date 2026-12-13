@@ -20,7 +20,7 @@ Accepted on 2026-11-21: ADR-001, 002, 003, 005, 008, 009, 010, 011, 012,
 013, 014, 015, 017, 018, 022, 023, 025, 026, 027, 028. Accepted on 2026-11-22:
 ADR-029, 030, 031, 032, 033. Accepted on 2026-11-24: ADR-034, 035. Accepted on
 2026-12-08: ADR-036. Accepted on 2026-12-11: ADR-037. Accepted on
-2026-12-13: ADR-038. Every other ADR keeps its status. The
+2026-12-13: ADR-038, 039. Every other ADR keeps its status. The
 disposition record is in [Owner disposition record](#owner-disposition-record).
 
 **Decision history**
@@ -51,6 +51,7 @@ disposition record is in [Owner disposition record](#owner-disposition-record).
 | 2026-12-13 | Open §8.5.9 item `closestPoint(Triangle)` decided by the owner (edge and face candidates, tie order, no exact barycentric sum, compiled and explicitly instantiated, no G-7 guarantee; spec §8.5.5.1, §8.5.6.6); no ADR changed; accuracy UNVERIFIED |
 | 2026-12-13 | Geometry part 4 accepted by the owner, with two clarifications of spec §8.5.6.6 (exactly-0 opposite weight for edge candidates only; `tryBarycentric` halves the point with the vertices); no ADR changed; accuracy UNVERIFIED |
 | 2026-12-13 | Open §8.5.9 item on the Plane–Plane line origin decided by the owner and recorded in ADR-038, accepted by the owner; supplements ADR-029, which is unchanged; accuracy UNVERIFIED |
+| 2026-12-13 | Open §8.5.9 item on the zero-length segment against a triangle decided by the owner and recorded in ADR-039, accepted by the owner; supplements ADR-029, which is unchanged; not implemented |
 
 | ADR | Title | Status |
 |---|---|---|
@@ -92,6 +93,7 @@ disposition record is in [Owner disposition record](#owner-disposition-record).
 | 036 | `Matrix4` inversion method: cofactor / adjugate (MC-3) | **Accepted** (owner, 2026-12-08) — not implemented |
 | 037 | Fidelity target (physically plausible, not engineering-grade) and a simplified `Matrix4` inversion certificate (if accepted: supersedes D2, amends OB-3 and OB-4, replaces OB-5 for inversion; revised after review) | **Accepted** (owner, 2026-12-11) — not implemented |
 | 038 | Plane–Plane line origin: operation order, scaling group and `std::fma` differences of products (supplements ADR-029) | **Accepted** (owner, 2026-12-13) — implemented |
+| 039 | Zero-length segment against a triangle: own scaling exponent for the inside test | **Accepted** (owner, 2026-12-13) — not implemented |
 
 ---
 
@@ -1578,3 +1580,148 @@ derivation, which belongs to this record.
   small-angle planes checks an estimated tolerance, not a bound.
 - The cost of `std::fma` on targets without a hardware instruction is not
   measured.
+
+## ADR-039 — Zero-length segment against a triangle: own scaling exponent for the inside test
+
+**Status.** **Accepted** (owner, 2026-12-13; proposed the same day). Not
+implemented. It supplements ADR-029, which is unchanged. It is accepted as
+written: the certificate and band are CONDITIONAL. The last changes before
+acceptance (the specification edit list, the note on the two readings of the
+current text and tests ZT3 to ZT5) had no independent review.
+
+**Context.** TECHNICAL_SPECIFICATION §8.5.6.8 treats a zero-length segment
+(`start == end`, here `x`) as a point: after DEG and the in-plane test T4, it is
+inside the triangle when all `f̂ᵢ ≥ 0`, with `f̂ᵢ` as in step 3 of
+`tryBarycentric` (§8.5.6.6). There `rᵢ = x − vᵢ` is scaled by the exponent `k`
+of the **edges**, so a far point and a tiny triangle can overflow inside B_T.
+By hand (not run): double, legs `2⁻⁵⁰⁰` in the plane `z = 0`,
+`x = (2⁹⁰⁰, 2⁹⁰⁰, 0)`. The point is in the plane and inside B_T = 2⁹⁷⁰, but
+`rᵢ·2⁵⁰⁰` is about `2¹⁴⁰⁰`. This contradicts the finiteness of every
+intersection query inside B_T (§8.5.6.3, guarantee row 24). §8.5.9 holds it as
+an open item.
+
+**Decision.** For the zero-length segment only:
+
+1. `rᵢ = x − vᵢ` (i = a, b, c) form one S5 group with exponent `j_r`, taken
+   from the largest absolute component of the three differences:
+   `r_{i,s} = 2^(−j_r)·rᵢ`. The edges keep the DEG exponent `k`. This is the
+   grouping of the edge tests T6 (`wᵢ = −rᵢ`, `j_r = j_w`). The group cannot be
+   all zero, because the triangle is not degenerate. Inside B_T, DEG halves
+   nothing and `x` is not halved; outside B_T the result is unspecified.
+2. `f̂ᵢ = fl(n̂ · fl(ĝ_{i,s} × r_{i,s}))`, edges as in `tryBarycentric`.
+3. Inside ⇔ all `f̂ᵢ ≥ 0` (unchanged rule) → `CoplanarIntersection{0, 1}`,
+   otherwise `NoIntersection`.
+4. Certificate (unchanged form): `f̂ᵢ < −E_f,i` for some edge i, with
+   `E_f,i = (δ̂_n + 5ε)·‖ĝ_{i,s}‖·‖r_{i,s}‖·(1 + 8u) + η`, both norms computed
+   from the values of points 1 and 2 with the scaled norm (L-norm, as N̂ of
+   Lemma B), so a tiny `r_{i,s}` does not underflow to a zero norm.
+5. Band when no certificate holds: for every edge with `f̂ᵢ < 0`, the
+   projection of `x` on the plane is within the world distance
+   `2^(j_r)·2E_f,i/‖g_{i,s}‖` of that edge line.
+
+`tryBarycentric`, T1–T7, non-zero segments, rays and every tolerance are
+unchanged.
+
+**Derivation.**
+
+- *Finiteness.* Inside B_T the differences `x − vᵢ` are finite. After scaling,
+  every component of `r_{i,s}` and of `ĝ_{i,s}` is at most 2 in magnitude, so
+  the cross products, the dot product with the computed unit normal, the two
+  norms and `E_f,i` are all bounded by small constants. No NaN or infinity can
+  arise.
+- *Meaning of `f̂ᵢ`.* With `F_i = ν·(g_{i,s} × r_{i,s}) = 2^(−(k+j_r))·fᵢ(x)`
+  and `fᵢ` of L-identity, `F_i` has the sign of `fᵢ(x)`, and the signed in-plane
+  distance to edge line i is `2^(j_r)·F_i/‖g_{i,s}‖`. `fᵢ` ignores the component of
+  `x` along the normal.
+- *Error.* The bound `abs(f̂ᵢ − F_i) ≤ E_f,i` of Lemma B is homogeneous in
+  `rᵢ`, so it carries over to any common power-of-two scaling without overflow.
+  The additive `η` is absolute in scaled units. Components of `r_{i,s}` lost to
+  underflow contribute at most a few times `2^(emin−p)`, below
+  `η = 2^(emin−p+5)`. This underflow step is a count of terms, not a full
+  underflow analysis. The relative part of the certificate and band rests on
+  Lemma B, whose proof is not written down in the repository.
+- *Status of the certificate and band.* **CONDITIONAL** (owner, 2026-12-13):
+  the underflow step is a term count, and the proof of Lemma B is not written
+  down in the repository. §8.5.6 defines CONDITIONAL as proven under a stated
+  precondition, which is not exactly this case.
+- *Certified case.* `f̂ᵢ < −E_f,i` gives `F_i < 0`: the projection of `x` is
+  outside, so `x` is not a point of the triangle.
+- *Uncertified case.* `f̂ᵢ < 0` without a certificate gives
+  `abs(F_i) ≤ 2E_f,i`, hence the band of point 5.
+
+**Relation to the current text.** Where neither the exponent `k` nor the
+exponent `j_r` evaluation overflows or underflows, and contraction is applied
+alike, the two `f̂ᵢ` differ by the factor `2^(k−j_r) > 0`, so the classification
+is the same.
+
+**Limitations.**
+
+- The inside verdict (`CoplanarIntersection{0, 1}`) has no certificate and no
+  band, as before.
+- The rounding allowance grows with `‖x − vᵢ‖`, which includes the height of
+  `x` above the plane. With a large caller `τd`, a point far above a small
+  triangle can therefore be reported inside although its projection is outside:
+  `f̂ᵢ` is then dominated by rounding (exactly 0 for a plane aligned with the
+  coordinate axes once the in-plane components underflow). On a tilted plane
+  the same rounding can also report "outside" for a point whose projection is
+  inside; that verdict is uncertified and covered by the band of point 5.
+- Nothing here has been compiled or tested.
+
+**Alternatives considered.**
+
+- *Treat a non-finite `f̂ᵢ` as outside:* wrong for a large `τd`. With the point
+  high above the interior, `n̂ = (0, 0, 1)` and overflowing horizontal
+  components of the cross product give `0·∞ = NaN` although the projection is
+  inside.
+- *Narrow the supported range of Segment–Triangle:* changes a public
+  precondition for one degenerate case.
+- *One exponent per vertex:* also finite; it needs three conversion factors and
+  differs from T6.
+- *Change `tryBarycentric`:* not needed; it reports "not representable" with
+  `std::nullopt` by contract.
+
+**Changes to the specification** (made with the acceptance). The spec carries
+the text itself, not only a reference to this record:
+
+- §8.5.6 status note (Revision 9, the sentence on exceptions): also names
+  ADR-039, for the zero-length segment against a triangle.
+- §8.5.6.3 and guarantee row 24: finiteness of the zero-length case is by the
+  derivation in ADR-039; the finiteness argument above is copied into
+  §8.5.6.8.
+- §8.5.6.6 at Lemma B, or §8.5.6.8: one sentence that the bound on
+  `abs(f̂ᵢ − F_i)` also holds for the `j_r`-scaled `f̂ᵢ` of the zero-length
+  segment. Lemma B otherwise still applies only to `tryBarycentric`.
+- §8.5.6.12, guarantee table: a row for the certificate and band of the
+  zero-length segment, with the status above (CONDITIONAL). The PROVEN label
+  of Lemma BC (§8.5.6.9) does not cover this decision, and the text there says
+  so.
+- §8.5.6.4, S5 table: a row "Segment–Triangle, zero length | `x − a`, `x − b`,
+  `x − c` (exponent j_r); edges use the DEG exponent k | not reachable".
+- §8.5.6.8, Segment–Triangle: the zero-length bullet states points 1–3.
+- §8.5.6.9, row "Zero-length segment, in plane, outside", rewritten as: branch
+  "some `f̂ᵢ < 0`"; certificate "`f̂ᵢ < −E_f,i` for some edge i, `E_f,i` with
+  `‖r_{i,s}‖` scaled by `2^(−j_r)`"; meaning "point outside the triangle"; band
+  "for every i with `f̂ᵢ < 0`: within `2^(j_r)·2E_f,i/‖g_{i,s}‖` of edge line i
+  (underflow step: a term count)".
+- §8.5.6.12, limitations: a zero-length segment far above the plane, accepted by
+  a large `τd`, can be reported inside although its projection is outside.
+- §8.5.7, next to ZT1, with a triangle `a = 0`, `b = (L, 0, 0)`,
+  `c = (0, L, 0)`, `L = 2⁻⁵⁰⁰` (double) or `2⁻⁶⁰` (float). Expected values are
+  by hand, assume gradual underflow and have not been run.
+  - ZT2: `x = (H, H, 0)`, `H = 2⁹⁰⁰` or `2⁹⁰`, `τd = 0` → `NoIntersection`.
+  - ZT3: `x = (L/4, L/4, H)`, the same `H`, `τd = 2H` →
+    `CoplanarIntersection{0, 1}`. The in-plane components of `r_{i,s}`
+    underflow and every `f̂ᵢ` is exactly zero, so ZT3 checks finiteness only.
+  - ZT4: `x = (L/4, L/4, H)`, `H = 2⁵³⁰` (double) or `2⁷⁰` (float), `τd = 2H`
+    → `CoplanarIntersection{0, 1}`. The in-plane components survive as
+    subnormals and every `f̂ᵢ` is positive.
+  - ZT5: as ZT4 with `x = (L, L, H)` → `NoIntersection`, uncertified: `f̂ᵢ` is
+    negative for the edge `b → c` only, far below `E_f,i`.
+
+  Under the current text every `f̂ᵢ` in ZT2 to ZT5 is NaN (`r_{i,s}` overflows).
+  The answer then depends on the reading, because NaN compares false: "inside ⇔
+  all `f̂ᵢ ≥ 0`" (§8.5.6.8) gives `NoIntersection`, while the branch "some
+  `f̂ᵢ < 0`" (§8.5.6.9) does not fire and the point counts as inside. So ZT2
+  alone tells the current and proposed texts apart only under the second
+  reading, ZT3 only under the first, and ZT4 with ZT5 under either.
+- §8.5.9: the open item is closed.

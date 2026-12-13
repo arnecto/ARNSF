@@ -31,14 +31,15 @@ Current handoff note, **replaced** (not appended to) at the end of each task.
 Recorded 2026-12-13; verify against Git before relying on it.
 
 **Repository state**
-- `main`: geometry part 5 is the commit `feat(geometry): add the plane
-  intersections` on top of `56539c3`, committed and pushed at the owner's
-  request (2026-12-13).
+- `main`: the commit `docs(arnsf): accept ADR-039` and the commit that allows a
+  narrow third Opus round (`CLAUDE.md`, `.claude/agents/`) follow `52d394b`
+  (`feat(geometry): add the plane intersections`, part 5), committed and pushed
+  at the owner's request (2026-12-13).
 - Untracked and unrelated: the generated `experiments/matrix4_evidence/output*`
   directories.
-- **CI:** run `49111254864` on `56539c3` (part 4) passed (`gh run view`,
-  2026-12-13). The result of the run on the part 5 commit is **not recorded
-  here**; check it with `gh run list`.
+- **CI:** run `49128784616` on `52d394b` passed (`gh run view`, 2026-12-13).
+  The result of the run on the two newer commits is **not recorded here**;
+  check it with `gh run list`.
 
 **Status**
 - ARNSF Stage 2 (Math Core) is **IN PROGRESS** (see Stage 2 below).
@@ -61,7 +62,19 @@ Recorded 2026-12-13; verify against Git before relying on it.
   Known limitation: the `Line` direction error grows roughly as ε/angle
   (analytic estimate, not measured).
 
-**Part 5 checks** (2026-12-13, on the final code)
+**ADR-039** (zero-length segment against a triangle; closes the §8.5.9 item)
+- **Accepted by the owner (2026-12-13), not implemented.** `x − vᵢ` gets its own
+  exponent `j_r`; the certificate and band are CONDITIONAL (guarantee row 64).
+- The specification edits are applied, including tests ZT2 to ZT5 in §8.5.7.
+  Their expected values are derived by hand and have not been run.
+- Review (`arnsf-reviewer-opus`, model `claude-opus-5-5` checked in the
+  transcripts; **both rounds of the gate used**): round 1, 1 major and 3 minor,
+  all applied; round 2, 0 blocker, 0 major, 3 minor, applied afterwards.
+- **Not reviewed:** the round 2 fixes and the specification edits made on
+  acceptance. The `arnsf-reviewer-sonnet` wording check was blocked by the
+  model-router hook.
+
+**Part 5 checks** (2026-12-13, on the code of `52d394b`)
 - MSVC, warnings as errors: Debug 48/48, Release 49/49 (assertion tests skip
   there), consumer 2/2 in both.
 - WSL, GCC 15.2 and Clang 21, warnings as errors: Debug and Release 50/50,
@@ -78,22 +91,11 @@ Recorded 2026-12-13; verify against Git before relying on it.
   far more below. The test tolerance 16ε is an estimate, not a bound.
 - `std::fma` was correctly rounded on the test's random inputs on MSVC, GCC and
   Clang. Its cost was not measured.
-
-**Part 5 review** (`arnsf-reviewer-opus`, model `claude-opus-5-5` checked in the
-transcripts; **both rounds of the gate used**)
-- Round 1: 0 blocker, 0 major, 6 minor. Fixed: finiteness derivation for the
-  computed `p₀` written into ADR-038, status notes, BC-2 checks the branch,
-  PC-9 compares bits, test deviations declared, unrecorded simulation stated.
-- Round 2, on those changes: 0 blocker, 1 major, 2 minor. The major one: the
-  rewritten BC-2 could fail for `float` under contraction. Fixed by inputs with
-  exact products; a test comment and the qualifier of guarantee row 24 and
-  §8.5.6.3 fixed.
-- **Not reviewed by Opus:** those last fixes, the reworded underflow step 5 of
-  ADR-038 (a crude estimate, not an underflow-aware analysis) and the added
-  `float` deviations in §8.5.7. The tests were run after the BC-2 fix.
-- Sonnet review of this note and the status wording (`claude-sonnet-5-5`):
-  1 major and 1 minor, both stale Stage 2 status text further down this file;
-  fixed, not re-reviewed.
+- Part 5 review (`arnsf-reviewer-opus`, model `claude-opus-5-5` checked in the
+  transcripts; both rounds used): the fixes after
+  round 2, the reworded underflow step 5 of ADR-038 (a crude estimate, not an
+  underflow-aware analysis) and the added `float` deviations in §8.5.7 are
+  **not reviewed by Opus**. The tests were run after the last test fix.
 
 **Behaviour to know**
 - The direction of the Plane–Plane `Line` goes through the inline
@@ -161,11 +163,11 @@ comparison, benchmarks, sign-off.
 - The micro-benchmark baseline covers one machine that was not idle.
 
 **Next task:** none is authorized. Part 6 (ray and segment against triangle)
-would follow; it first needs the open §8.5.9 item on the zero-length segment
-against a triangle. Correcting the §8.5.7 catalogue rows listed under Status is
-also open.
+would follow and is **not authorized**; ADR-039 no longer blocks it.
+Correcting the §8.5.7 catalogue rows listed under Status is also open.
 
 **Waiting on owner**
+- Whether to commit the ADR-039 documentation.
 - Whether PS-6 as implemented (scaled against unscaled operations; there is no
   fast path) and S-sub in part are acceptable.
 - Whether the `transformed` property test may keep an empirical tolerance,
