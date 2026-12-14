@@ -155,6 +155,11 @@ template <class T>
 
 /// As for a line, with `NoIntersection` if the non-parallel ray points away from the plane, and
 /// `t ≥ 0` (never `−0`) for a `ParametricPoint`.
+///
+/// Against a plane, what `NoIntersection` guarantees for a ray or segment (disjointness when the
+/// decision is certified, otherwise its band; for a zero-length segment, its certificate) is
+/// CONDITIONAL, not proven, for both operations: the underflow step is a term count (§8.5.6.12,
+/// rows 13 and 27).
 template <class T>
 [[nodiscard]] RayPlaneIntersection<T> intersect(const Ray<T>& ray, const Plane<T>& plane);
 template <class T>

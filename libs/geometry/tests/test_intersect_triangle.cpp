@@ -991,8 +991,8 @@ TEMPLATE_TEST_CASE("An exactly on-plane start at the underflow threshold of the 
     const Exact<T> truth(query(segment), t);
     REQUIRE(truth.height(truth.origin).sign() == 0);
     REQUIRE(truth.intersects());
-    // This guards the start's own group: in a group of its own the start is scaled up before any
-    // square is taken, so the underflow of an unscaled norm cannot arise here.
+    // Fails only if the evaluation of the certificate uses both one exponent for the two
+    // endpoints and an unscaled norm; neither choice is tested on its own.
     REQUIRE_FALSE(trace(query(segment), t).side[0].certified());
     // Either result is allowed; a miss must be uncertified and within its band.
     Seen seen;

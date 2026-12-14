@@ -1379,7 +1379,8 @@ OB-1 and OB-2 need an ADR is an open owner question.
 > owner, 2026-12-13; `closestPoint`, `distance`, `tryBarycentric` and
 > `flipped` of `Triangle`, accepted by the owner, 2026-12-13; the intersections
 > of lines, rays, segments and planes with planes, accepted by the owner,
-> 2026-12-13). Each further part
+> 2026-12-13; the intersections of rays and segments with triangles, accepted
+> by the owner, 2026-12-13). Each further part
 > needs a separate authorization. The open items of
 > §8.5.9 are not decided by this approval. This section
 > specifies the stage 2 (Math Core) part of the `geometry` module. Design
@@ -1676,8 +1677,9 @@ primitives; `closestPoint` and `distance` of `Line`, `Ray`, `Segment`,
 `Box` and `Capsule`; `contains` of `Sphere`, `Box` and `Capsule`;
 `isDegenerate`, `tryNormal`, `closestPoint`, `distance`, `tryBarycentric` and
 `flipped` of `Triangle`; `intersect` of `Line`, `Ray`, `Segment` and `Plane`
-with a `Plane`. The other operations (among them `flipped(Plane)` and the
-triangle intersections) are not implemented.
+with a `Plane`; `intersect` of `Ray` and `Segment` with a `Triangle`. The other
+operations (among them `flipped(Plane)` and the segment-pair operations) are
+not implemented.
 
 - **Free functions.** Every geometry operation is a free function template in
   `arnsf::geometry`. Factories remain static member functions and accessors
@@ -1886,7 +1888,7 @@ Payload and tag types (all trivially copyable, allocation-free, in
 | `Line<T>` | The validated `Line` type itself (§8.5.4), created internally with its invariants: `direction() = normalize(first.normal() × second.normal())` (order of the arguments, right-hand rule); `origin()` = the point of the line closest to the frame origin, computed without assuming unit normals (§8.5.6.8) | Plane vs. Plane |
 | `CoincidentPlanes` | `sameOrientation` — `dot(first.normal(), second.normal()) > 0` (certified, §8.5.6.5). The planes coincide within the configured tolerances, measured from the frame origin (Lemma J) | Plane vs. Plane |
 | `TriangleHit<T>` | `t` (ray/segment parameter), `point`, `barycentric` (`Barycentric<T>`, weights of `a`, `b`, `c`; range and sum per Lemma W, §8.5.6.10) | Ray/Segment vs. Triangle |
-| `CoplanarIntersection<T>` | `tEnter`, `tExit` — the set of parameter values `{t in the domain : the point at t lies in the closed triangle}` of the projected ray or segment; `0 ≤ tEnter ≤ tExit`, finite; a parameter interval, not a geometric length | Ray/Segment vs. Triangle |
+| `CoplanarIntersection<T>` | `tEnter`, `tExit` — the set of parameter values `{t in the domain : the point at t lies in the closed triangle}` of the projected ray or segment, for a ray also limited to `t ≤ T_max` (§8.5.6.8, T7), a bound on the distance from the origin to the points of the triangle: for a ray accepted as parallel or in the plane through a tolerance or a large rounding allowance, this limit can shorten the interval or leave none (`NoIntersection`); `0 ≤ tEnter ≤ tExit`, finite; a parameter interval, not a geometric length | Ray/Segment vs. Triangle |
 | `DegenerateTriangle` | Empty tag: the triangle is degenerate by the DEG procedure (§8.5.6.6) | Ray/Segment vs. Triangle |
 
 Operation-specific results:
@@ -1990,8 +1992,9 @@ approved; ADR-035]**, swept or continuous queries, spatial partitioning.
 > `tryNormal`, `tryBarycentric`, the `Plane` factor, factories and point
 > queries. `closestPoint(Triangle)` is implemented too and has no G-7
 > guarantee (§8.5.6.6). The intersections with planes (criteria A, B and P,
-> Plane–Plane) are implemented; the triangle intersections and the pair
-> procedures are not implemented.
+> Plane–Plane) and the ray and segment intersections with triangles (T1–T7,
+> with ADR-039) are implemented; the segment-pair and line-pair procedures are
+> not implemented.
 > Of the regression tests of §8.5.7, only those of the implemented procedures
 > and FP1 have been executed. The labels **PROVEN**, **CONDITIONAL**, **UNVERIFIED** and
 > **NOT APPLICABLE** describe the status of the mathematical derivations, not
@@ -2013,8 +2016,10 @@ approved; ADR-035]**, swept or continuous queries, spatial partitioning.
 > an η term in criterion P and in the plane side certificates, and rows 13, 27,
 > 29 and 39 CONDITIONAL). ADR-040 is implemented in the code and tests of the
 > plane and triangle intersections. The owner accepted that implementation and
-> geometry part 6 (the triangle intersections) on 2026-12-13; the statement
-> above about unimplemented parts does not yet record part 6.
+> geometry part 6 (the triangle intersections) on 2026-12-13. Since 2026-12-14
+> the evaluation of the T6 edge allowance follows
+> [ADR-041](DECISIONS.md#adr-041--triangle-t6-edge-certificate-evaluation-order-of-e_t-and-its-underflow-count)
+> (row 29 stays CONDITIONAL; no code change).
 
 ##### 8.5.6.0 General rules
 
@@ -2450,6 +2455,13 @@ abs(2^J·T̂ᵢ − Tᵢ) ≤ 2^J·E_T,i ≤ 6ε(1 + 12u)·‖d‖·‖wᵢ‖·
 (2^J·T̂ᵢ is never computed in floating point; the conversion is a statement
 about real numbers.)
 
+The certificates of §8.5.6.9 use the allowance as computed
+([ADR-041](DECISIONS.md#adr-041--triangle-t6-edge-certificate-evaluation-order-of-e_t-and-its-underflow-count)):
+Ê_T,i := (((6ε ⊗ N̂_{d,s}) ⊗ N̂_{w_i,s}) ⊗ N̂_{g_i,s}) ⊕ η, with the scaled
+norms of S5 of the computed scaled vectors and N̂_{d,s} := 1 for a ray; a
+certificate compares strictly. Where §8.5.6.9 and the tests of §8.5.7 write
+E_T,i in a certificate or in a certificate's failure, they mean this value.
+
 **Lemma SC, side certificates [PROVEN].** For a point x and the S5 group
 {x − a}, which holds no other point (ADR-040: each endpoint of a segment has its
 own group), write E_x := A_E·N̂(x − a)_s, with N̂ the scaled norm of S5, in the
@@ -2548,7 +2560,10 @@ The side certificate of step 2, with its η term (ADR-040), is in §8.5.6.9.
    denᵢ = ν̂ᵢ·D₂. Constraint numᵢ + t·denᵢ ≤ 0: denᵢ = 0 and numᵢ > 0 → empty;
    denᵢ < 0 → lower bound −numᵢ/denᵢ; denᵢ > 0 → upper bound −numᵢ/denᵢ. Ray
    domain [0, ∞), upper bound clamped to
-   T_max = (scalbn(N̂_q,s, j_q) ⊕ scalbn(max(Ĝ₁,s, Ĝ₂,s), k)) ⊗ (1 + 8ε)
+   T_max = (scalbn(N̂_q,s, j_q) ⊕ scalbn(max(Ĝ₁,s, Ĝ₂,s), k)) ⊗ (1 + 8ε),
+   where q = o − a and Ĝ₁,s, Ĝ₂,s are the norms of the scaled DEG edges
+   e₁ = b − a and e₂ = c − a, not of the first two edge-test edges b − a and
+   c − b (their maximum can be too small, since ‖c − a‖ can exceed both)
    (finite, ≤ 10.5·B_T; valid because any triangle point x satisfies
    ‖x − o‖ ≤ ‖q‖ + max‖eᵢ‖). lo ≤ hi → `CoplanarIntersection{lo, hi}`,
    otherwise `NoIntersection`. ±∞ values are only compared; NaN is impossible
@@ -2611,7 +2626,7 @@ branch is either **certified** — the result is geometrically correct
 (disjoint, respectively intersecting) — or **uncertified**, in which case the
 exact configuration satisfies the stated band inequality, in world units.
 There is no third case. The rows for Ray–Plane, Segment–Plane and Triangle T6
-are CONDITIONAL (ADR-040; rows 27 and 29 of §8.5.6.12). The PROVEN label does not cover the zero-length
+are CONDITIONAL (ADR-040 and ADR-041; rows 27 and 29 of §8.5.6.12). The PROVEN label does not cover the zero-length
 segment row: its certificate and band are CONDITIONAL (ADR-039; row 64 of
 §8.5.6.12).
 
@@ -2634,13 +2649,14 @@ o = start for a segment.
 
 T6 proofs:
 
-- **Certified case:** σ_e·T̂ⱼ < −E_T,j and abs(T̂ⱼ − T_{j,s}) ≤ E_T,j give
-  σ_e·T_{j,s} < 0; by L-scale σ_e·Tⱼ < 0; σ_e = sign(s) is certified by the
-  non-parallel classification, so s·Tⱼ < 0; by L-identity (i)
+- **Certified case:** σ_e·T̂ⱼ < −Ê_T,j gives abs(T̂ⱼ − T_{j,s}) < abs(T̂ⱼ)
+  (ADR-041), so σ_e·T_{j,s} < 0; by L-scale σ_e·Tⱼ < 0; σ_e = sign(s) is
+  certified by the non-parallel classification, so s·Tⱼ < 0; by L-identity (i)
   s·Tⱼ = s²·fⱼ(p*), hence fⱼ(p*) < 0. A non-parallel line meets the plane only
   at p*, so the primitives are disjoint.
-- **Uncertified case:** abs(T̂ᵢ) ≤ E_T,i ⇒ abs(T_{i,s}) ≤ 2E_T,i ⇒
-  abs(Tᵢ) ≤ 2·2^J·E_T,i ⇒ dist(p*, edge line i) = abs(Tᵢ)/(abs(s)·‖gᵢ‖)
+- **Uncertified case:** abs(T̂ᵢ) ≤ Ê_T,i ⇒ abs(T_{i,s}) ≤ Ê_T,i +
+  abs(T̂ᵢ − T_{i,s}), which is at most the band below in scaled units (ADR-041)
+  ⇒ dist(p*, edge line i) = abs(Tᵢ)/(abs(s)·‖gᵢ‖)
   ≤ 12ε(1 + 12u)·‖o − vᵢ‖/sin θ + 2^(J+2)·η/(abs(s)·‖gᵢ‖). If p* is in fact
   outside the triangle, the `NoIntersection` is correct anyway.
 
@@ -2686,9 +2702,9 @@ applicable condition below is satisfied (world units):
 - **Segment, endpoint j uncertain:** abs(h_j) ≤ 2.01·A_E·‖x_j − a‖ and p* lies
   within 2.01·A_E·‖x_j − a‖/sin θ of x_j along the line; if the segment does
   not actually reach the plane, it misses by at most that distance beyond x_j.
-- **Edge i with failed certificate** (0 ≤ σ_e·T̂ᵢ ≤ E_T,i): abs(T_{i,s}) ≤ 2E_T,i
-  and dist(p*, edge line i) ≤ 12ε(1 + 12u)·‖o − vᵢ‖/sin θ
-  + 2^(J+2)·η/(abs(s)·‖gᵢ‖), with o = start for a segment.
+- **Edge i with failed certificate** (0 ≤ σ_e·T̂ᵢ ≤ Ê_T,i):
+  dist(p*, edge line i) ≤ 12ε(1 + 12u)·‖o − vᵢ‖/sin θ
+  + 2^(J+2)·η/(abs(s)·‖gᵢ‖), with o = start for a segment (ADR-041).
 
 If every side and edge inequality were strict and certified, certificate R or
 S would hold; so an uncertified hit has at least one failed component, and
@@ -2800,22 +2816,22 @@ see the status note of §8.5.6 and §8.5.7):
 | 19 | `tryBarycentric` accuracy (Lemma B) | PROVEN |
 | 20 | `tryBarycentric`: `nullopt` ⇔ degenerate | CONDITIONAL |
 | 21 | `closestPoint(Triangle)` accuracy and range | UNVERIFIED |
-| 22 | L-plane, L-scale, L-identity, L-triple | PROVEN (L-plane for the group {x − a}, ADR-040) |
+| 22 | L-plane, L-scale, L-identity, L-triple | PROVEN (L-plane for the group {x − a}, ADR-040). L-triple relies on `scalbn` rounding to nearest into the subnormal range (S2), spot-checked with MSVC 19.51 only, not with GCC or Clang; for a ray the middle inequality of its world-unit chain (2^J·E_T,i ≤ 6ε(1 + 12u)·‖d‖·‖wᵢ‖·‖gᵢ‖ + 2^(J+1)·η) also needs a lower bound on ‖d‖ close to 1, which no stated accuracy bound of `tryNormalizing` provides (ADR-041; its figure 1 − 6u is too weak for this step: counting the rounding of the differences, ‖d‖ ≥ 1 − 4.7u is enough) |
 | 23 | Coplanar projection orientation certified | PROVEN |
 | 24 | Finiteness of every intersection query inside B_T, including T_max | PROVEN (computed Plane–Plane line origin: by the derivation in ADR-038; zero-length segment against a triangle: by the derivation in ADR-039) |
 | 25 | Every branch maps to exactly one alternative; every alternative is reachable | PROVEN |
 | 26 | Zero-length conventions | PROVEN |
 | 27 | Lemma BC for Ray–Plane (sign branch) and Segment–Plane | CONDITIONAL (ADR-040: underflow step is a term count) |
 | 28 | Lemma BC for triangle T5 | PROVEN |
-| 29 | Lemma BC for triangle T6 (band in world units with J) | CONDITIONAL (ADR-040: the T6 underflow count, including the evaluation of E_T, is open) |
+| 29 | Lemma BC for triangle T6 (band in world units with J) | CONDITIONAL (ADR-041: the underflow step is a term count; `scalbn` rounding into the subnormal range is checked on MSVC only; no test reaches the worst case) |
 | 30 | Lemma BC for T7 (Lemma CL, a posteriori) | PROVEN |
 | 31 | An a-priori coplanar band | UNVERIFIED (not claimed) |
-| 32 | `TriangleHit` certificates V/R (ray) and V/S (segment) ⇒ the primitives intersect | PROVEN |
+| 32 | `TriangleHit` certificates V/R (ray) and V/S (segment) ⇒ the primitives intersect | PROVEN. The edge certificates of R and S rely on `scalbn` rounding to nearest into the subnormal range (S2), spot-checked with MSVC 19.51 only, not with GCC or Clang (ADR-041) |
 | 32a | Lemma SC: certified sign, certified zero by vertex coincidence, band for the uncertain case | PROVEN |
 | 32b | Uncertified `TriangleHit` ⇒ side band(s) and/or edge band(s), in world units | PROVEN |
 | 32c | Certifying an exact zero height other than by vertex coincidence | UNVERIFIED (not claimed) |
 | 33 | Lemma W: range and sum | PROVEN |
-| 34 | Lemma W: fallback (uncertified unless V; band in world units) | PROVEN |
+| 34 | Lemma W: fallback (uncertified unless V; band in world units) | PROVEN. The band is derived through L-triple, so it relies on the same `scalbn` rounding as row 22 and, for a ray, as derived, on the same lower bound on ‖d‖ |
 | 35 | Accuracy of individual `TriangleHit` weights | UNVERIFIED |
 | 36 | `CoplanarIntersection` accuracy | CONDITIONAL |
 | 37 | A backward-error band | UNVERIFIED |
@@ -3038,9 +3054,22 @@ the tolerance-justification rule of §8.4:
 
 **G-7 regression test catalogue [G-7, approved; ADR-029].** All tests below
 were recorded as proposals. **Implemented and executed: PS-1 to PS-5, SD-1,
-SD-2, K1 to K3, PF-1, S-mix, DEG-scale, TFP-big, Bary-far, FP1 and FP2;
-LP1 to LP3, RP1 to RP4, BC-1, BC-2, BC-7, SP1 to SP4, PP1 to PP6, PC-1 to PC-9,
-CR-1, B_T-1, UF2 and UF3**. PC-2 and PC-5 use plane distances of at most B_T,
+SD-2, K1 to K3, PF-1, S-zero, S-sub, S-mix, DEG-scale, TFP-big, Bary-far, FP1
+and FP2; LP1 to LP3, RP1 to RP4, BC-1, BC-2, BC-7, SP1 to SP4, PP1 to PP6,
+PC-1 to PC-9, CR-1, B_T-1, UF2 and UF3; RT1 to RT3, ST1, BT1 to BT3, PS-7,
+UF1, ZT1 to ZT5, ET-band, ET-cert, Orient, BC-3 to BC-6, BC-8 to BC-10, BW-1
+to BW-3, Z-1 to Z-5, E-1 to E-6 and VAR**. Among the triangle tests, RT1, RT2
+and ST1 run for `double` only; for `float`, ET-band uses sin θ ≈ 10⁻⁴, BC-6 a
+height of 1e-40, and ZT2 to ZT5 the values listed for it; BW-2 checks a sum in
+exact arithmetic only where an error-free floating-point pre-check cannot
+decide it; UF1 aims at (side/4, side/4, 0), which is exact, instead of the
+centroid; BW-3 uses a constructed ray perpendicular to the triangle, not a
+searched grazing one; the segment variant of BC-9 compares the edge values and
+certificate decisions but not the computed band; VAR has no explicit matrix,
+the alternatives are returned across the plane and triangle tests; E-4 uses a
+short segment that is not far from vertex a; in the contraction build an
+uncertified triangle `NoIntersection` is checked only against some side or edge
+band, not the band of the branch that rejected. PC-2 and PC-5 use plane distances of at most B_T,
 the asserted precondition of §8.5.6.3, instead of 2¹⁰⁰⁰ and ≈ Ω; for the inputs
 of PP2 the far line lies at about 1e9 (the row says ≈ 1e6). Further deviations:
 PC-1 uses c = fl(1 + 1e-10) for `double` only (`float` rounds it to 1) and
@@ -3049,12 +3078,11 @@ PC-1 uses c = fl(1 + 1e-10) for `double` only (`float` rounds it to 1) and
 CR-1 and PC-4 use τa(1 − 32u), leaving room for the rounding of the stored
 direction or normal; for `float`, PC-2 uses 2^±100 and PC-5 a ratio of 2⁻¹⁰⁰,
 as the listed powers are outside its range. In part:
-S-zero (plane, degenerate-triangle, zero-length-segment and d₁ = d₂ = 0 cases), S-sub (not degenerate; the hit
-waits for Ray–Triangle) and PS-6 (there is no fast path, so the scaled
+PS-6 (there is no fast path, so the scaled
 operations are compared with unscaled ones, for `signedDistance` and
 `tryNormal` on random inputs). Two further tests check the Plane–Plane line
 origin for nearly parallel planes against exact arithmetic (an estimated
-tolerance, not a bound) and `std::fma` rounding on random inputs. The others wait for their procedures. The FP2 build runs every test of the implemented procedures that
+tolerance, not a bound) and `std::fma` rounding on random inputs. The FP2 build runs every test of the implemented procedures that
 checks an error bound or a classification; K1, K2, PF-1 and PS-6 require
 bit-identical results and are left out of it (owner decision, 2026-12-13).
 Each line gives the setup, the expected result and the guarantee
@@ -3163,11 +3191,11 @@ Triangles:
 | Z-1 [R9] | Ray with o = a exactly, pointing into the triangle (not parallel) | `TriangleHit` with t̂ = +0, certified by V | exact zero by vertex coincidence |
 | Z-2 [R9, clarified] | Ray origin o = b exactly (the group {o − a} is not zero); the direction is one that T3 classes as non-parallel | (a) `TriangleHit` certified by V (the accuracy of t̂ is not part of this test); or (b) `NoIntersection`, where the test recomputes the deciding values with the specified operation order (ĥ_s, ŝ for T5; T̂ᵢ for T6) to identify the decision, which must be **uncertified** with its band holding in exact arithmetic: T5 rejection — abs(ĥ_s) ≤ A_E·N̂_q,s and abs(h(o)) ≤ 2.01·A_E·‖o − a‖; T6 rejection at edge i — −E_T,i ≤ σ_e·T̂ᵢ < 0 and dist(p*, edge line i) ≤ 12ε(1 + 12u)·‖o − vᵢ‖/sin θ + 2^(J+2)·η/(abs(s)·‖gᵢ‖), J = j_w + k. A certified `NoIntersection` is a failure; the rejection need not come from T5 | V; Lemma BC for T5 and T6; an exact intersection is never certified disjoint |
 | Z-3 [R9] | Triangle in the plane z = 0; o = (0.2, 0.2, 0); non-parallel direction | `TriangleHit`, uncertified (side), even if ĥ_s = 0 | a computed zero does not certify |
-| Z-4 [R9] | Tilted triangle; exact h(o) < 0 tiny and s > 0 (t* < 0), built so T5 passes (search in exact arithmetic) | if `TriangleHit`, it is uncertified and abs(t*)·‖d‖ ≤ 2.01·A_E·‖o − a‖/sin θ | band behind the origin |
+| Z-4 [R9] | Tilted triangle; exact h(o) tiny with h(o)·s > 0 (t* < 0), built so T5 passes (search in exact arithmetic) | if `TriangleHit`, it is uncertified and abs(t*)·‖d‖ ≤ 2.01·A_E·‖o − a‖/sin θ | band behind the origin |
 | Z-5 [R9] | o at height ±10⁻²⁰·‖o − a‖ above the plane, pointing toward it | uncertified hit or `NoIntersection`; the band holds | uncertain side |
 | E-1 [R9, clarified] | Segment with start = b exactly, end ≠ start; the direction d̂ is one that T3 classes as non-parallel | (a) `TriangleHit` certified by V; or (b) `NoIntersection`, where the test recomputes the deciding values (ĥ₀,s, ĥ₁,s for T5; T̂ᵢ for T6), and the decision must be **uncertified** with its band holding in exact arithmetic: T5 rejection — the certificate fails, at least because abs(ĥ₀,s) ≤ A_E·N̂₀,s for the start, and some endpoint lies within 2.01·A_E·‖x_j − a‖ of the plane (at least the start, where h₀ = 0); T6 rejection at edge i — −E_T,i ≤ σ_e·T̂ᵢ < 0 and dist(p*, edge line i) ≤ 12ε(1 + 12u)·‖start − vᵢ‖/sin θ + 2^(J+2)·η/(abs(s)·‖gᵢ‖), J = j_w + k + j_d. A certified `NoIntersection` is a failure; the rejection need not come from T5 | segment V; Lemma BC for T5 and T6; an exact intersection is never certified disjoint |
 | E-2 [R9] | Segment from height +1 to −1 through the interior | `TriangleHit` certified by S | certified crossing |
-| E-3 [R9] | One endpoint certified negative; the other at exact height +10⁻²⁰·‖x − a‖ with the same sign as the first but ĥ of opposite sign or zero (search in exact arithmetic) | uncertified `TriangleHit` (if the edges pass); the uncertain endpoint satisfies abs(h) ≤ 2.01·A_E·‖x − a‖; the segment truly lies on one side | "entirely on one side within the band" |
+| E-3 [R9] | One endpoint certified on one side; the other at a tiny nonzero exact height of the same sign as the first (about 10⁻²⁰·‖x − a‖ or the rounding size of the type) but with ĥ of the opposite sign or zero (search in exact arithmetic) | uncertified `TriangleHit` (if the edges pass); the uncertain endpoint satisfies abs(h) ≤ 2.01·A_E·‖x − a‖; the segment truly lies on one side | "entirely on one side within the band" |
 | E-4 [R9] | Both endpoints uncertain (short segment far from vertex a, nearly at the plane, classed non-parallel) | uncertified; both endpoint bands hold | (d) for both endpoints |
 | E-5 [R9] | Both ĥ have the same sign but are uncertain | `NoIntersection`, uncertified; the T5 band holds | segment branch |
 | E-6 [R9] | Endpoint exactly on an axis-aligned plane (z = 0), not a vertex, with ĥ = 0 | never "certified on plane"; the hit is uncertified | limitation 7 |
@@ -3194,7 +3222,7 @@ with normal (−3, 0, 5) normalized; E2 = (0, H/2, −H).
 | SU-4 | Segment (109.45u, 0.25, 65.55u) → E2, T2 | `NoIntersection` | no certificate S for a disjoint segment |
 | SU-5 | Ray from (500.6u, H, 300.4u), direction (1, 0, −1) normalized, plane N | `NoIntersection`; the plane side certificate does not hold; the band with 2η·2^e holds | η term in the certificate |
 | SU-6 | Zero-length segment at (601u, H, 300.5u), plane with normal (−1, 0, 2) normalized (the point is exactly on it) | `ParametricPoint{0, start}` | G1 of P under underflow |
-| SU-7 | Triangle (0,0,0), (3,0,1), (0,7,1); segment from (3, 21, 4)·2⁻⁵⁴² (`float` (15, 7, 6)·2⁻⁷⁹), exactly on the plane, to (0, 0, 1) | the start's side is not certified; a `NoIntersection` is uncertified and its band holds | scaled norm in Lemma SC |
+| SU-7 | Triangle (0,0,0), (3,0,1), (0,7,1); segment from (3, 21, 4)·2⁻⁵⁴² (`float` (15, 7, 6)·2⁻⁷⁹), exactly on the plane, to (0, 0, 1) | the start's side is not certified; a `NoIntersection` is uncertified and its band holds | the certificate as the test evaluates it (the library computes none). It fails only if that evaluation uses both one exponent for the two endpoints and an unscaled norm: with its own group per endpoint the scaled and unscaled norms of the start coincide, and with the scaled norm the choice of group changes nothing, so neither choice is tested on its own. With both, it fails where the computed height is then nonzero (it is with MSVC without contraction; the test does not assert it) |
 
 **G-10 test requirements [G-10, approved; ADR-034].** Proposed; none has
 been written or executed. Exact-arithmetic checks use the oracle of §10.6a.

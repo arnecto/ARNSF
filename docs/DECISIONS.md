@@ -20,7 +20,8 @@ Accepted on 2026-11-21: ADR-001, 002, 003, 005, 008, 009, 010, 011, 012,
 013, 014, 015, 017, 018, 022, 023, 025, 026, 027, 028. Accepted on 2026-11-22:
 ADR-029, 030, 031, 032, 033. Accepted on 2026-11-24: ADR-034, 035. Accepted on
 2026-12-08: ADR-036. Accepted on 2026-12-11: ADR-037. Accepted on
-2026-12-13: ADR-038, 039, 040. Every other ADR keeps its status. The
+2026-12-13: ADR-038, 039, 040. Accepted on 2026-12-14: ADR-041. Every other
+ADR keeps its status. The
 disposition record is in [Owner disposition record](#owner-disposition-record).
 
 **Decision history**
@@ -54,6 +55,8 @@ disposition record is in [Owner disposition record](#owner-disposition-record).
 | 2026-12-13 | Open §8.5.9 item on the zero-length segment against a triangle decided by the owner and recorded in ADR-039, accepted by the owner; supplements ADR-029, which is unchanged; not implemented |
 | 2026-12-13 | ADR-040 proposed (side certificates under underflow: one exponent per segment endpoint, underflow term for planes) and accepted by the owner the same day, with guarantee rows 13, 27, 29 and 39 CONDITIONAL; ADR-029 unchanged; not implemented |
 | 2026-12-13 | Geometry part 6 (ray and segment against triangle, with ADR-039) and the ADR-040 implementation accepted by the owner; guarantee rows and UNVERIFIED items unchanged; not run in CI at acceptance |
+| 2026-12-14 | Implementation status: ADR-039 (commit `5e71aa8`, geometry part 6) and ADR-040 (same commit) are implemented. The "not implemented" wording inside those two records describes the state at their acceptance and is left unchanged; no decision or guarantee row changes |
+| 2026-12-14 | ADR-041 proposed (evaluation order of the T6 edge allowance and its underflow count) and accepted by the owner the same day, in the variant that keeps guarantee row 29 CONDITIONAL (the draft proposed PROVEN); ADR-029 and ADR-040 unchanged; specification updated; no code change |
 
 | ADR | Title | Status |
 |---|---|---|
@@ -95,8 +98,10 @@ disposition record is in [Owner disposition record](#owner-disposition-record).
 | 036 | `Matrix4` inversion method: cofactor / adjugate (MC-3) | **Accepted** (owner, 2026-12-08) — not implemented |
 | 037 | Fidelity target (physically plausible, not engineering-grade) and a simplified `Matrix4` inversion certificate (if accepted: supersedes D2, amends OB-3 and OB-4, replaces OB-5 for inversion; revised after review) | **Accepted** (owner, 2026-12-11) — not implemented |
 | 038 | Plane–Plane line origin: operation order, scaling group and `std::fma` differences of products (supplements ADR-029) | **Accepted** (owner, 2026-12-13) — implemented |
-| 039 | Zero-length segment against a triangle: own scaling exponent for the inside test | **Accepted** (owner, 2026-12-13) — not implemented |
-| 040 | Side certificates under underflow: one exponent per segment endpoint and an underflow term for planes (supplements ADR-029) | **Accepted** (owner, 2026-12-13) — not implemented |
+| 039 | Zero-length segment against a triangle: own scaling exponent for the inside test | **Accepted** (owner, 2026-12-13) — implemented |
+| 040 | Side certificates under underflow: one exponent per segment endpoint and an underflow term for planes (supplements ADR-029) | **Accepted** (owner, 2026-12-13) — implemented |
+| 041 | Triangle T6 edge certificate: evaluation order of `E_T` and its underflow count (supplements ADR-029 and ADR-040) | **Accepted** (owner, 2026-12-14) — applied to the specification; no code change |
+| 042 | Status of guarantee rows 22, 32 and 34: subnormal `scalbn` rounding and the ray direction norm (supplements ADR-040 and ADR-041) | **Proposed** (2026-12-14) — not applied |
 
 ---
 
@@ -2035,3 +2040,263 @@ changed.
 **Owner decisions at acceptance.** Point 3 is taken, so G1 and G2 of P are not
 given up. Rows 13, 27 and 39, whose underflow step is a term count, and row 29,
 whose count is open, are CONDITIONAL.
+
+## ADR-041 — Triangle T6 edge certificate: evaluation order of `E_T` and its underflow count
+
+**Status.** **Accepted** (owner, 2026-12-14; proposed the same day). It
+supplements ADR-029 and ADR-040, which are unchanged. The owner accepted the
+variant that fixes the evaluation order and keeps guarantee row 29
+**CONDITIONAL**; the reviewed draft proposed PROVEN. The answer was relayed by
+the coordinating session. The decision section, the alternatives, the list of
+changes and the specification edits were rewritten for that variant after the
+last independent critical review; so were the draft's last two corrections (the
+ray-direction dependency and the list of alternatives).
+
+**Context.** Guarantee row 29 is CONDITIONAL because "the T6 underflow count,
+including the evaluation of E_T, is open" (ADR-040). The allowance is
+
+    E_T,i := 6ε·N̂_{d,s}·N̂_{w_i,s}·N̂_{g_i,s} + η      (§8.5.6.7, L-triple).
+
+The certificates that use it are the certified `NoIntersection` of T6 (row 29)
+and certificates R and S of `TriangleHit` (row 32, marked PROVEN). The bands of
+an uncertified decision (rows 29 and 32b) start from the failed certificate.
+The library evaluates no certificate; the test helper does.
+
+Notation: μ = 2^(emin−p), so η = 32μ; ν = 2μ is the smallest subnormal. Ê is
+the computed value of E_T, and P := 6ε·N̂_d·N̂_w·N̂_g as a real number.
+
+### What is and is not wrong
+
+- The bound of L-triple, abs(T̂ − T_s) ≤ E_T with E_T as a real number, holds.
+- The specification does not say how E_T is evaluated. In the left-to-right
+  order Ê can be below E_T by up to about 4.47μ (two products can lose μ each
+  in the subnormal range, and the first loss is multiplied by N̂_g ≤ 2√3),
+  while, when one wᵢ is tiny, the underflow error of T̂ can reach about 31μ and
+  leaves only about μ of η. The two underflow counts therefore do not add up to
+  η, and ADR-040 point 6 ("an underflow term
+  shown to cover the whole count, the evaluation of the allowance included") is
+  not met by that addition.
+- With the left-to-right order no certificate can nevertheless be false
+  (derivation below): the comparison is strict between floating-point numbers,
+  and the relative part has slack. So the gap is in the derivation; no wrong
+  certificate is known or possible in that order.
+- For other evaluation orders nothing is claimed; neither a proof nor a
+  counterexample was sought.
+- The step "abs(T̂ᵢ) ≤ E_T,i ⇒ abs(T_{i,s}) ≤ 2E_T,i" of §8.5.6.9 is not
+  literally true for a computed Ê, which can also exceed E_T by a few μ. The
+  stated band still holds.
+
+### Decision
+
+1. The T6 allowance is the computed value
+   **Ê_T,i = (((6ε ⊗ N̂_{d,s}) ⊗ N̂_{w_i,s}) ⊗ N̂_{g_i,s}) ⊕ η**, where the N̂
+   are the S5 scaled norms (ADR-040 point 5) of the computed scaled vectors
+   d̂_s, ŵ_{i,s}, ĝ_{i,s}, and N̂_{d,s} := 1 for a ray; 6ε is exact. A
+   certificate compares T̂ᵢ with Ê_T,i strictly. (A comparison with the real
+   number E_T is also valid, by L-triple.)
+2. Guarantee row 29 stays **CONDITIONAL**, for three reasons: its underflow
+   step is a count of terms (as for rows 13, 27 and 39); it needs `scalbn` to
+   round to nearest into the subnormal range, checked on MSVC only; and no test
+   reaches the worst case of the count. Row 32 stays PROVEN, its derivation
+   completed by this record. Row 32b stays PROVEN.
+3. No code change. No tolerance, constant, branch condition, result type or
+   band changes. The test helper already uses this order.
+
+### Derivation
+
+Assumptions: §8.5.6.1, gradual underflow included (no flush-to-zero), inputs
+inside B_T, the triangle not degenerate by DEG. A product satisfies
+fl(x·y) = x·y·(1 + δ) + e with abs(δ) ≤ u, abs(e) ≤ μ and δ·e = 0; sums and
+differences have no term e. Scaling by a power of two adds an error only when
+scaling down, at most μ (S2): `scalbn` into the subnormal range must round to
+nearest; an implementation that truncated would double these terms and the
+count would not close. FMA contraction removes roundings (L0); a fused product
+and sum with a subnormal result has one error of at most μ in place of the
+product's, so the counts below are unchanged. ŵ, ĝ, d̂ are the computed scaled
+vectors, every component below 2 in magnitude. A ray direction is unit within
+the `isUnit` bound, abs(‖d‖ − 1) ≤ √ε/2 + ε.
+
+**Norms.** N̂_d is 1 for a ray and lies in [1 − 3u, 2√3(1 + 3u)] for a segment.
+N̂_g ≤ 2√3(1 + 3u). Also N̂_g ≥ ε: a non-degenerate triangle has
+N̂ > 4ε(1 − 2u)·L̂s² (§8.5.6.6), so ‖C_s‖ ≥ N̂(1 − 2.6u) − √2·γ₄·‖e₁s‖‖e₂s‖ − η
+> ε·L_s², where L_s ≥ 1 is the longest scaled edge; and ‖C_s‖ ≤ ‖g_i‖·L_s for
+every edge gᵢ.
+
+**Error of T̂.** abs(T̂ − T_s) ≤ R + U.
+
+- R, relative roundings: one rounding in each difference w, g and, for a
+  segment, d (at most u each, relative to the product of the norms), the cross
+  product (√2·γ₂, L-cross) and the dot product (γ₃): together
+  (3 + 2√2 + 3)·u = 4.42ε for a segment and 3.92ε for a ray (no difference for
+  d), below 4.43ε and 3.93ε with the second-order terms, times ‖d‖‖w‖‖g‖.
+  A computed norm is within a factor 1 ± 2.6u of the true one (L-norm), and
+  for a ray ‖d‖ ≤ 1.0002 (the `float` value of the bound above). Hence
+  R ≤ c·P with c = 4.83/6 = 0.805; 4.83ε (and 4.33ε for a ray) are the
+  constants of L-triple. A subnormal N̂_w is off by up to μ, which adds less
+  than 0.001μ.
+- U, underflow. Scaling w: abs(δw·(ĝ × d̂)) ≤ μ·‖ĝ × d̂‖₁ ≤ 16μ (the 1-norm of
+  the cross product of two vectors of [−2, 2]³ is convex in each, and at most
+  16 at the vertices). Six cross products: at most 2μ in each component, times
+  abs(d̂ᵢ) < 2, together 12μ. Three products of the dot product: 3μ. Scaling g
+  and d: at most μ·‖d̂ × ŵ‖₁ and μ·‖ŵ × ĝ‖₁, each at most 16μ and at most
+  12μ·max abs(ŵᵢ) (ŵ is the one of the three vectors whose size is not bounded
+  below).
+
+**Two cases.**
+
+- **A. max abs(ŵᵢ) > 2^−30.** Then N̂_w ≥ 2^−31 and P ≥ 6ε²·2^−31 > 2^70·μ in
+  both types, every value in Ê is normal, and Ê ≥ P(1 − 4u). abs(U) ≤ 64μ, so
+  abs(T̂ − T_s) ≤ 0.805·P + 64μ < Ê.
+- **B. max abs(ŵᵢ) ≤ 2^−30.** The terms of g and d are below 0.01μ, so
+  abs(T̂ − T_s) ≤ c·P + 31.02μ (the factors (1 + u) on the underflow terms and
+  the subnormal norm included).
+
+**L-triple** follows in both cases: the error is at most P + η.
+
+**Certified decisions.** T̂ and Ê are floating-point numbers, so
+abs(T̂) > Ê implies abs(T̂) ≥ Ê + ν. It is therefore enough that
+abs(T̂ − T_s) < Ê + ν: then T_s ≠ 0 and has the sign of T̂. Case A is done.
+In case B let a = fl(6ε·N̂_d), t = a·N̂_w (a real number), t̂ = fl(t),
+P̂ = fl(t̂·N̂_g), Ê = fl(P̂ + η); t·N̂_g ≥ P(1 − u).
+
+- **P ≥ 100μ.** P̂ ≥ P(1 − 3u) − 4.5μ, so Ê ≥ (P̂ + η)(1 − u) > 0.805·P +
+  31.02μ.
+- **P < 100μ.** P̂ + η is below 2^(emin+1), where the spacing is ν, so the last
+  sum is exact and Ê + ν = P̂ + 34μ. It remains to show c·P < P̂ + 2.98μ.
+  - t ≤ μ: then P ≤ 3.47μ and c·P < 2.80μ.
+  - t > μ: then t̂ ≥ (2/3)·t (the nearest multiple of ν; for t ≥ 3μ because the
+    error is at most μ, and above the subnormal range because it is relative),
+    hence P̂ ≥ (2/3)·P(1 − 3u) − μ. For P ≤ 14μ this gives
+    P̂ + 2.98μ ≥ (2/3)·P(1 − 3u) + 1.98μ > 0.805·P. For P > 14μ use
+    P̂ ≥ P(1 − 3u) − 4.5μ: P̂ + 2.98μ ≥ P(1 − 3u) − 1.52μ > 0.805·P.
+
+With contraction the last product and sum of Ê may be fused. For P < 100μ the
+value is the same (η is an even multiple of ν, so rounding to nearest even
+commutes with adding it). For P ≥ 100μ a normal result has the relative bound
+used above; a subnormal one has an error of at most μ instead, and then
+Ê ≥ P(1 − 2u) − 4.47μ + η, still above 0.805·P + 31.02μ.
+
+**Consequences for the certificates.** σ_e·T̂ⱼ < −Ê_T,j gives σ_e·T_{j,s} < 0,
+and σ_e·T̂ᵢ > Ê_T,i gives σ_e·T_{i,s} > 0: the two T6 proofs of §8.5.6.9 and
+certificates R and S hold with the computed allowance.
+
+**Uncertified decisions.** An edge that a band speaks about has abs(T̂) ≤ Ê,
+with Ê ≤ P(1 + 5u) + η + 5μ. Then
+abs(T_s) ≤ Ê + abs(T̂ − T_s) ≤ 1.81·P + 101μ, which is below
+12ε(1 + 12u)·‖d_s‖‖w_s‖‖g_s‖ + 4η (4η = 128μ), the band of §8.5.6.9 in scaled
+units. The fallback band of Lemma W uses only T̂ = 0 and L-triple, so its
+scaled form follows. For a ray, the world-unit 6ε forms of L-triple (row 22)
+and of that fallback band (row 34) also need ‖d‖ ≥ 1 − 6u: every ray is
+normalized by `tryNormalizing`, but no accuracy bound for it is stated (§8.4),
+and this record does not establish one. The certificates and the 12ε band do
+not depend on it.
+
+### Alternatives considered
+
+- **A larger η for E_T** (for example 2^(emin−p+6)): covers both counts by
+  addition and depends less on the order, but changes an approved constant and
+  makes the band term larger.
+- **Make row 29 PROVEN** (the reviewed draft): the count below lists every
+  rounded operation of T̂ and of Ê and closes the inequality by cases. Not
+  taken, for the reasons of point 2.
+- **Change nothing:** row 29 stays as it is, and row 32 stays PROVEN on a
+  derivation that does not mention how E_T is evaluated.
+
+### Changes made with the acceptance
+
+- §8.5.6.7, L-triple: the evaluation of point 1, with a reference here.
+- §8.5.6.9: the two T6 proofs; the bullet "Edge i with failed certificate" of
+  the uncertified `TriangleHit`, which stated the same intermediate step (row
+  32b), now gives the final band. The sentence that names the T6 row
+  CONDITIONAL stays and also names this record.
+- §8.5.6.12: row 29 stays CONDITIONAL, with the reason of point 2.
+- §8.5.6 status note: names this record.
+
+### Not verified
+
+The derivation itself was not tested: no test reaches the worst case of the
+underflow count. The bounds of DEG (§8.5.6.6), L-cross and L-norm are used as
+approved and were not re-derived. That `scalbn` rounds to nearest, ties to
+even, into the subnormal range was checked with a scratch program (not in the
+repository) on MSVC 19.51, x64, `/fp:precise`, `float` and `double`; GCC,
+Clang and their libraries were not checked. FA3 calls `scalbn` exact; in the
+subnormal range this record relies on the rounding bound of S2 instead. The certificate of the
+zero-length segment (row 64), which has a similar allowance, is not covered.
+
+## ADR-042 — Status of guarantee rows 22, 32 and 34: subnormal `scalbn` rounding and the ray direction norm
+
+**Status.** **Proposed** (2026-12-14). It supplements ADR-040 and ADR-041, which
+are unchanged. The owner decided on 2026-12-14 that rows 22, 32 and 34 become
+CONDITIONAL and authorized this record, to be accepted only after a critical
+review without an open BLOCKER or MAJOR finding (relayed by the coordinating
+session). **Not accepted:** the first critical review left one MAJOR finding
+open, so the text below is as reviewed and is not applied. The finding: the
+claims that L-plane and the side parts need no P-round, and that row 32b keeps
+PROVEN, are not supported, because their written derivations use the same S2
+bound.
+
+**Context.** In §8.5.6, PROVEN is a complete derivation under the assumptions of
+§8.5.6.1, and CONDITIONAL is a derivation under an additional, stated
+precondition. FA3 calls `scalbn` exact, which it cannot be for every subnormal
+result. The T6 derivations use instead the bound of S2 (§8.5.6.4), an error of
+at most 2^(emin−p). ADR-040 (row-status table) records rows 22 and 32 as PROVEN,
+and ADR-041 (decision point 2) keeps row 32 PROVEN.
+
+### Decision
+
+Two preconditions are named:
+
+- **P-round.** `scalbn` rounds to nearest into the subnormal range. It was
+  spot-checked with MSVC 19.51 and its library only (ADR-041, "Not verified"),
+  not with GCC or Clang.
+- **P-norm** (rays only). The computed direction d is long enough for the middle
+  inequality of the world-unit chain of L-triple,
+  2^J·E_T,i ≤ 6ε(1 + 12u)·‖d‖·‖wᵢ‖·‖gᵢ‖ + 2^(J+1)·η. ‖d‖ ≥ 1 − 4.8u is enough.
+  No accuracy bound of `tryNormalizing` is stated (§8.4).
+
+1. **Row 22 is CONDITIONAL**, for L-triple only: on P-round, and for a ray also
+   on P-norm. L-plane, L-scale and L-identity need neither.
+2. **Row 32 is CONDITIONAL:** the edge certificates of R and S rely on P-round.
+   Certificate V and the side parts do not.
+3. **Row 34 is CONDITIONAL:** its band is derived through L-triple, so it relies
+   on P-round and, for a ray, as derived, on P-norm.
+4. **The figure of ADR-041.** "‖d‖ ≥ 1 − 6u" in its derivation is replaced by
+   the sufficient bound of P-norm.
+5. The floating-point assumptions of §8.5.6.1 are unchanged. No code, tolerance,
+   constant, branch condition, result type or band changes. The other rows,
+   29 (CONDITIONAL) and 32b and 33 (PROVEN) among them, keep their status.
+
+### The bound of P-norm
+
+For a ray, 2^J·E_T,i = 6ε·(2^(j_w)·N̂_w)·(2^k·N̂_g) + 2^J·η. Each computed norm
+is at most (1 + u)(1 + 2.6u) times the norm of the exact difference: one
+rounding in the difference and the error of L-norm. The underflow parts of the
+scaled vectors and of the norms are far below the spare 2^J·η of the right-hand
+side. So the inequality holds if ‖d‖·(1 + 12u) ≥ (1 + u)²(1 + 2.6u)², that is
+for ‖d‖ ≥ 1 − 4.8u up to terms in u². At ‖d‖ = 1 − 6u this count does not close;
+no counterexample is claimed, and the bound is not shown to be necessary.
+
+### Alternatives considered
+
+- **Add `scalbn` conformance to the assumptions of §8.5.6.1:** could keep the
+  rows PROVEN, but changes an approved assumption; the owner chose otherwise.
+- **Derive the end bounds of L-triple and of the fallback without the middle
+  inequality:** would remove P-norm for rays; not derived here.
+- **Keep the rows PROVEN with qualifiers:** contradicts the meaning of the label.
+
+### Changes on acceptance
+
+- §8.5.6.12: rows 22, 32 and 34 CONDITIONAL.
+- §8.5.6.7: the label of L-triple. §8.5.6.10: the label of Lemma W, for its
+  fallback. §8.5.6.9: the label of Lemma BC does not cover a `TriangleHit`
+  certified by the edge certificates of R or S.
+- §8.5.6 status note: name this record.
+
+### Not covered
+
+- Other places that rest on a bound for `scalbn` in the subnormal range are not
+  assessed or changed; rows 6, 10 and 12 and S7 are known to be among them.
+  Row 32b needs a coarser bound than P-round, which FA3 does not state either.
+- The upper bound on ‖d‖ for a ray (from the `isUnit` invariant) and gradual
+  underflow are assumed as in ADR-041 and are not settled here.
+- Nothing was tested for this record. L-norm was not re-derived.

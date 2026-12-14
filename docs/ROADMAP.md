@@ -31,103 +31,120 @@ Current handoff note, **replaced** (not appended to) at the end of each task.
 Recorded 2026-12-14; verify against Git before relying on it.
 
 **Repository state**
-- `main`: `5e71aa8`
-  (`feat(geometry): add the triangle intersections and apply ADR-040`) holds
-  ADR-040 with its specification edits, its implementation and geometry part 6.
-  A documentation commit with this section follows it; both were committed and
-  pushed at the owner's request.
+- `main`: this task is committed at the owner's request on top of `02f3f5f`
+  (`docs(arnsf): record the CI result for 5e71aa8`). It holds documentation and
+  two code comments. **Not pushed.**
 - Untracked and unrelated: the generated `experiments/matrix4_evidence/output*`
   directories.
-- **CI:** run `49169324146` on `5e71aa8` passed, all 17 jobs (`gh run view`,
-  2026-12-14). No job runs on macOS.
+- **CI:** run `49169324146` on `5e71aa8` passed, all 17 jobs (recorded
+  2026-12-14). No job runs on macOS. This task's commit has not run in CI.
 
 **Status**
 - ARNSF Stage 2 (Math Core) is **IN PROGRESS** (see Stage 2 below).
-- Geometry parts 1 to 6 are **implemented, reviewed and accepted by the owner**.
-  Part 6 is `intersect(Ray, Triangle)` and `intersect(Segment, Triangle)`,
-  including ADR-039.
-- **ADR-040 is implemented, reviewed and accepted by the owner** (2026-12-13).
-  It changes part 5 code (`intersect_plane.cpp`) as well as part 6, and
-  addresses the defect of the part 6 round 2 review. Acceptance does not change
-  the guarantee rows or the UNVERIFIED items.
+- Geometry parts 1 to 6 and ADR-040 are **implemented, reviewed and accepted by
+  the owner**.
 - `flipped(Plane)` (§8.5.5.5) and segment pairs do not exist.
 - **UNVERIFIED:** accuracy of the Plane–Plane `Line`; accuracy and range of
   `closestPoint`/`distance` of `Triangle`, `transformed` and the point queries;
   accuracy of the individual barycentric weights of a hit (§8.5.6.12). The
   coplanar interval is CONDITIONAL (§8.5.6.10). Known limitation: the `Line`
   direction error grows roughly as ε/angle (analytic estimate, not measured).
+- Guarantee row values are unchanged, including ADR-040's **13, 27, 29 and 39
+  CONDITIONAL**. A ray against a plane with one very large origin component
+  stays uncertified near the plane (§8.5.6.12, item 9).
 
-**ADR-040 implementation**
-- Each segment endpoint has its own group (triangle and plane);
-  `detail::segmentParameter` in `scaling.hpp` rescales the two heights for t̂;
-  criterion P adds η (`16·denorm_min`). The "Known limitation" text of
-  `intersection.hpp` is removed. Tests SU-1 to SU-7, and the certificate and
-  band helpers of both test files.
-- Guarantee rows are unchanged from ADR-040: **13, 27, 29 and 39 CONDITIONAL**.
-  A ray against a plane with one very large origin component stays uncertified
-  near the plane and can be answered `NoIntersection` although it crosses
-  (§8.5.6.12, item 9; test SU-5 asserts this).
-- With the two source files put back as before ADR-040 (GCC Release), the new
-  test cases for SU-1 to SU-6 fail for both types, each at its first failing
-  check, so SU-3 to SU-6 were not seen to fail individually; SU-7 passes there
-  too (it guards the per-endpoint grouping of the test helper).
-- **Open:** the underflow count of the T6 edge certificate (row 29). The same
-  `E_T` is used by the `TriangleHit` certificates and bands (rows 32, 32b),
-  which are still marked PROVEN.
+**T6 underflow count: [ADR-041](DECISIONS.md#adr-041--triangle-t6-edge-certificate-evaluation-order-of-e_t-and-its-underflow-count), Accepted by the owner (2026-12-14), applied**
+- The certificates use `E_T` as computed, left to right (specification
+  §8.5.6.7, §8.5.6.9). No code change: the library evaluates no certificate and
+  the test helper already uses that order.
+- **Row 29 stays CONDITIONAL**: the underflow step is a count of terms,
+  `scalbn` rounding into the subnormal range is checked on MSVC only, and no
+  test reaches the worst case. Rows 32 and 32b stay PROVEN.
 
-**Review of the ADR-040 implementation** (a new gate; `arnsf-reviewer-opus`,
-model `claude-opus-5-5` checked in the router log and the transcript)
-- The gate includes the fix of the part 6 round 2 major and was counted apart
-  from the part 6 gate (both of whose rounds were used). The owner was told this
-  before accepting.
-- Round 1 of 2 (interrupted by the account usage limit and resumed): 0 blocker,
-  0 major, 2 minor. Applied as text only, **not re-reviewed**: a sentence in the
-  §8.5.6 status note and a comment in test SU-7.
-- Left to the owner: the §8.5.7 SU-7 "Checks" entry says "scaled norm in Lemma
-  SC", but with one group per endpoint the scaled and unscaled norms coincide,
-  so the test cannot tell them apart (it guards the per-endpoint group);
-  whether the public header should mention that the Segment–Plane and Ray–Plane
-  bands are CONDITIONAL.
-- **Not reviewed:** this "Resume here" text.
+**Qualifiers on rows 22, 32 and 34** (owner, 2026-12-14; statuses unchanged)
+- All three now name their reliance on `scalbn` rounding to nearest into the
+  subnormal range (spot-checked with MSVC 19.51 only). Row 34 has it because
+  its band is derived through L-triple.
+- Rows 22 and 34, for a ray: as derived, they need a lower bound on `‖d‖` close
+  to 1, which no stated bound provides. Only the middle step of L-triple's chain
+  needs it.
+- ADR-041 gives that bound as `1 − 6u`, which is too weak (about `1 − 4.8u` is
+  needed); row 22 says so. The ADR text is unchanged.
+- **Decided, not applied:** the owner then chose **CONDITIONAL** for rows 22, 32
+  and 34 (2026-12-14). The specification still says PROVEN, because the
+  accepted ADR-040 (row-status table: rows 22, 32) and ADR-041 (decision
+  point 2: row 32) record PROVEN, so the change needs a new supplementing ADR.
+- **[ADR-042](DECISIONS.md#adr-042--status-of-guarantee-rows-22-32-and-34-subnormal-scalbn-rounding-and-the-ray-direction-norm) is Proposed, not applied** (the owner authorized it, to
+  be accepted only after a clean review). `arnsf-reviewer-opus`
+  (`claude-opus-5-5`), round 1 of 2: 0 blocker, **1 major open**, 3 minor. The
+  major: L-plane (so also Lemma SC, rows 28 and 32a and the side certificates of
+  row 32) and row 32b use the same `scalbn` bound, so the record cannot say they
+  do not depend on it. The minors (the sufficient bound is `1 − 4.7u`, not
+  `4.8u`; ADR-029 is supplemented too; the change list omits stating the
+  preconditions) are not applied to the draft. Row 22's "is needed" was
+  corrected to "`1 − 4.7u` is enough" (not reviewed).
+- Raised by that review: row 44 (PROVEN) has no written proof, and the natural
+  one rests on rows 29 and 32.
 
-**Earlier reviews**
-- ADR-040 itself: two Opus rounds, 0 blocker, 0 major; the round 2 corrections
-  and the specification edits made on acceptance had no independent review of
-  their own (the implementation review read the resulting sections).
-- Part 6: two Opus rounds used; round 1 one major (Segment–Triangle), round 2
-  one major (Segment–Plane), both the defect ADR-040 addresses. The round 2
-  comment edits were not reviewed then.
+**Wording fixes of this task** (specification, header, test comment)
+- SU-7 "Checks": it fails only if the certificate evaluation uses both a shared
+  endpoint exponent and an unscaled norm; neither alone is tested.
+- The header says that the plane `NoIntersection` guarantees are CONDITIONAL.
+- `T_max` edges are named; §8.5.5.4 mentions the clamp; rows Z-4 and E-3 are
+  corrected; the status wording of §8.5, §8.5.5 and §8.5.6, the implemented-test
+  list of §8.5.7 (with its deviations) and the DECISIONS index entries of
+  ADR-039 and ADR-040 are updated. The texts of those accepted ADRs are
+  unchanged.
 
-**Specification points found in part 6** (no specification change was made)
-- §8.5.6.8 T7: `Ĝ1`, `Ĝ2` in `T_max` is ambiguous. The code uses `b − a` and
-  `c − a`; the edge-test edges `b − a`, `c − b` would give a bound that is too
-  small. The clamp by `T_max` also needs reconciling with the §8.5.5.4 wording
-  about the projected set.
-- §8.5.7: row Z-4 ("h<0 and s>0") should say `h·s > 0`; row E-3 contradicts
-  itself ("+10⁻²⁰" against "same sign"). The tests implement the intended setups.
-- Declared test deviations: RT1, RT2 and ST1 run in `double` only; ET-band uses
-  sin θ = 1e-4 for `float`; E-4 is not far from `a`; Z-5 requires a hit; Z-2 and
-  E-1 do not require the miss branch; several random sample counts are lower
-  than specified (CTest timeout).
-- Not updated: the catalogue's implemented-test status (except the SU rows), the
-  part list of the §8.5.6 status note and of §8.5.5 (they still call the triangle
-  intersections not implemented) and ADR-039's "not implemented" wording.
-- The hand-derived expected values of ZT2 to ZT5 agree with the code.
+**Reviews of this task** (models checked in the subagent transcripts)
+- ADR-041 draft and SU-7, `arnsf-reviewer-opus` (`claude-opus-5-5`), 2 of 2
+  rounds: round 1 0 blocker, 0 major, 4 minor; round 2 0 blocker, 0 major, 2
+  minor. **Not reviewed by it:** the two round 2 corrections, the rewrite of
+  ADR-041 for the accepted CONDITIONAL variant, and the specification edits made
+  on acceptance (including the reworded T6 proofs).
+- Wording fixes, `arnsf-reviewer-sonnet`, 2 rounds: 0 blocker, 1 major (SU-7,
+  sent on to Opus), 4 minor; then 0 blocker, 0 major, 2 minor, applied; the correction of the FP2 deviation wording in §8.5.7 has no
+  independent review.
+- ADR-041 application, `arnsf-reviewer-sonnet` (consistency only, not a
+  critical review): round 1 found 1 blocker, a scripted edit that had replaced
+  most of ADR-040 and the start of ADR-041 (the coordinating chat found it too).
+  Repaired; ADR-001 to ADR-040 were then compared byte for byte with HEAD.
+  Re-check: the blocker is resolved; 0 blocker, 0 major, 1 minor (the missing
+  note on the FP2 wording above), applied and not re-reviewed.
+- Row qualifiers, `arnsf-reviewer-opus` (`claude-opus-5-5`), 2 of 2 rounds:
+  round 1 0 blocker, 1 major (the label, **open**, below), 1 minor (the `‖d‖`
+  wording); round 2 0 blocker, 0 major, 1 minor (the ADR-041 figure), applied
+  to row 22 and not re-reviewed.
 
-**Checks** (2026-12-13, before the commit, part 6 with ADR-040)
-- MSVC 19.51, warnings as errors, 0 warnings: Debug 49/49, Release 50/50,
-  consumer 2/2 in both.
-- WSL, GCC and Clang, warnings as errors, 0 warnings: Debug and Release 51/51,
-  no-exceptions 1/1, consumer 2/2 in both; GCC `checked` 51/51 and the x87
-  build 51/51; Clang ASan/UBSan 50/50; Clang release with UBSan 50/50.
-- Consumer-like `-funsafe-math-optimizations -mno-daz-ftz` (release): GCC
-  50/51, the accepted determinant test of `test_matrix4.cpp`; Clang 51/51.
-- clang-format 22.1.8 and clang-tidy 22.1.8 (CI scope) clean;
-  `tools/check_sources.py` passed. A comment in
-  `test_intersect_triangle.cpp` changed after the build matrix; only format and
-  source checks were rerun for it.
-- Longest geometry test binary: 180 s (Clang Debug, contraction build) against
-  the 300 s CTest timeout.
+**Noticed, not changed**
+- **Open major finding:** the table defines PROVEN as a derivation under
+  §8.5.6.1 and CONDITIONAL as needing a further stated precondition. FA3 does
+  not supply the subnormal rounding, so rows 22, 32 and 34 as qualified fit
+  CONDITIONAL, and row 29 is CONDITIONAL partly for the same premise (and for a
+  term count that applies to row 32 too). The alternative is a new ADR adding
+  `scalbn` conformance, and gradual underflow, to the assumptions.
+- The reviewer showed that the end bounds of rows 22 and 34 hold for a ray
+  without a lower bound on `‖d‖`; recording that route needs a new record.
+- Not derived: the upper bound `‖d‖ ≤ 1.0002` used by scaled L-triple and
+  certificate R rests on the `isUnit` invariant of `tryNormalizing`, whose
+  accuracy is not stated either.
+- FA1 does not name gradual underflow (no FTZ/DAZ), which the counts assume.
+- The same premises are unqualified in the inline PROVEN labels of L-triple,
+  Lemma W, the `TriangleHit` part of Lemma BC and S7, and in rows 6, 10 and 12.
+- FA3 calls `scalbn` exact, which it cannot be into the subnormal range; S2
+  states the bound that is used.
+- The `NoIntersection` comment of `intersection.hpp` does not say that triangle
+  T6 (row 29) and the zero-length segment case (row 64) are CONDITIONAL.
+
+**Checks** (2026-12-14, this task, Windows)
+- MSVC 19.51: Debug 49/49 and Release 49/49 passed (termination tests are
+  skipped in Release).
+- clang-format 22.1.3 on the two changed C++ files, `tools/check_sources.py` and
+  `git diff --check` passed.
+- A scratch program (not in the repository): `scalbn` rounds to nearest-even
+  into the subnormal range (`float`, `double`), and SU-7's shared-group height
+  is nonzero.
+- Not run: GCC, Clang, the contraction build (FP2), sanitizers, clang-tidy.
 
 **Behaviour to know**
 - With a tolerance, a ray accepted as parallel or in the plane can have its
@@ -208,13 +225,19 @@ comparison, benchmarks, sign-off.
 **not authorized**.
 
 **Waiting on owner**
-- The status of rows 32 and 32b while the T6 underflow count is open, and
-  whether to authorize that count.
-- Whether to correct the §8.5.7 rows (Z-4, E-3, PC-2, PC-5, PP2, SU-7), clarify
-  `T_max` and update the status wording listed above (the DECISIONS history row
-  of ADR-040 still says "not implemented" and was left as a dated event).
+- Deferred by the owner (2026-12-14) to a new session: ADR-042 stays Proposed.
+  Not a decision: the coordinating chat recommended then stating the `scalbn`
+  behaviour as an assumption and testing it on MSVC, GCC and Clang.
+- ADR-042's open major finding, one of: make L-plane, rows 28, 32a, 32b and the
+  side parts of row 32 CONDITIONAL too; record them as not assessed, with a
+  visible limitation; or add `scalbn` conformance and gradual underflow to the
+  assumptions of §8.5.6.1 (rows stay PROVEN; row 29 to be re-examined).
+- Whether a record supplementing ADR-041 should correct `1 − 6u` or record the
+  route that needs no bound.
+- Push of this task's commit.
+- Whether to correct the remaining §8.5.7 rows (PC-2, PC-5, PP2).
 - Whether PS-6 as implemented (scaled against unscaled operations; there is no
-  fast path) and S-sub in part are acceptable.
+  fast path) is acceptable.
 - Whether the `transformed` property test may keep an empirical tolerance,
   labelled as a sanity check.
 - Whether to add a UBSan configuration with assertions off.
