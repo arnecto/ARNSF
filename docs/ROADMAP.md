@@ -28,242 +28,130 @@ the technical phases.
 ## Resume here
 
 Current handoff note, **replaced** (not appended to) at the end of each task.
-Recorded 2026-12-14; verify against Git before relying on it.
+Recorded 2026-12-15; verify against Git before relying on it.
 
 **Repository state**
-- `main`: this task is committed at the owner's request on top of `02f3f5f`
-  (`docs(arnsf): record the CI result for 5e71aa8`). It holds documentation and
-  two code comments. **Not pushed.**
-- Untracked and unrelated: the generated `experiments/matrix4_evidence/output*`
-  directories.
-- **CI:** run `49169324146` on `5e71aa8` passed, all 17 jobs (recorded
-  2026-12-14). No job runs on macOS. This task's commit has not run in CI.
+- `main`: this task is **committed on top of `45ca6a5`** (one commit, the one
+  that contains this note; see `git log -1`). **Not pushed**, so `main` is one
+  commit ahead of `origin/main` (`45ca6a5`).
+- The commit holds `docs/DECISIONS.md` (index row 042 and the ADR-042 section;
+  the rest of ADR-001 to ADR-041 and the index are byte-identical to the
+  previous HEAD, checked by hash), the new
+  `libs/geometry/tests/test_scalbn_subnormal.cpp`, one line in
+  `libs/geometry/tests/CMakeLists.txt`, and this section.
+- Untracked and unrelated: `experiments/matrix4_evidence/output*` (not added).
+- **CI:** the run on `45ca6a5` (`49548508529`) completed with success (read
+  with `gh run list`, 2026-12-15). This task's commit has not run in CI.
 
 **Status**
-- ARNSF Stage 2 (Math Core) is **IN PROGRESS** (see Stage 2 below).
-- Geometry parts 1 to 6 and ADR-040 are **implemented, reviewed and accepted by
-  the owner**.
-- `flipped(Plane)` (§8.5.5.5) and segment pairs do not exist.
-- **UNVERIFIED:** accuracy of the Plane–Plane `Line`; accuracy and range of
-  `closestPoint`/`distance` of `Triangle`, `transformed` and the point queries;
-  accuracy of the individual barycentric weights of a hit (§8.5.6.12). The
-  coplanar interval is CONDITIONAL (§8.5.6.10). Known limitation: the `Line`
-  direction error grows roughly as ε/angle (analytic estimate, not measured).
-- Guarantee row values are unchanged, including ADR-040's **13, 27, 29 and 39
-  CONDITIONAL**. A ray against a plane with one very large origin component
-  stays uncertified near the plane (§8.5.6.12, item 9).
+- ARNSF Stage 2 (Math Core) is **IN PROGRESS**. Geometry parts 1 to 6 and
+  ADR-040 and ADR-041 are implemented and accepted. Part 7 is **not
+  authorized**.
+- Guarantee row values in the specification are unchanged and the specification
+  is **not** edited: FA5, P-norm and P-dir are not in it yet.
 
-**T6 underflow count: [ADR-041](DECISIONS.md#adr-041--triangle-t6-edge-certificate-evaluation-order-of-e_t-and-its-underflow-count), Accepted by the owner (2026-12-14), applied**
-- The certificates use `E_T` as computed, left to right (specification
-  §8.5.6.7, §8.5.6.9). No code change: the library evaluates no certificate and
-  the test helper already uses that order.
-- **Row 29 stays CONDITIONAL**: the underflow step is a count of terms,
-  `scalbn` rounding into the subnormal range is checked on MSVC only, and no
-  test reaches the worst case. Rows 32 and 32b stay PROVEN.
+**ADR-042: still Proposed, not accepted** (title now "Assumption FA5 (subnormal
+`scalbn` rounding) and the length of ray and line directions")
+- Content: assumption FA5; preconditions **P-norm** (‖d‖ ≥ 1 − 4.7u, ray) for
+  the world-unit forms of rows 22 and 34 and the T_max clamp (rows 30 and 36),
+  and **P-dir** (abs(‖d‖ − 1) ≤ 4.7u, line or ray) for criterion A (row 13, and
+  rows 38 and 39 for lines and rays); the Ray–Triangle parallel test T3 has the
+  same structure but is **not derived**, so those triangle forms are
+  UNVERIFIED. Row 29 stays CONDITIONAL (owner's option A). No two-sided
+  accuracy bound of `tryNormalizing` is claimed (possible later task).
+- Formal critical reviews, all `arnsf-reviewer-opus` (`claude-opus-5-5`, model
+  verified in the router log and the subagent transcript for round 2; round 3
+  see below): round 1 (earlier): 1 major; round 2: 1 major (P-norm reach), 4
+  minor; **round 3 (owner-authorized, the last): complete, 0 blocker, 1 MAJOR,
+  5 minor.** No further round is allowed for this gate.
+  - **Round 3 MAJOR:** the T_max derivation left out the rounding of the
+    differences, so "1 − 11u is enough" was false (the correct first-order
+    figure is about 1 − 10.4u; 1 − 10u is enough). P-norm still suffices, so no
+    status changes. Round 3's other findings: the G1 limit was 5.3u instead of
+    6.3u; row 36 was wrongly attributed to the parallel test of criterion A
+    (criterion A never leads to `CoplanarIntersection`); the triangle forms of
+    rows 38 and 39 were labelled CONDITIONAL although T3 is not derived; a
+    garbled duplicate sentence, an ambiguous "first ruling", row 33 in the wrong
+    list and row 27 missing from the classification; this section was out of
+    date.
+  - **After round 3 the coder applied all of those corrections to the text**
+    (figure 1 − 10u with the rounding added, 6.3u, row 36 reduced to P-norm,
+    triangle forms UNVERIFIED, wording, row 27 and 33 placement). **The
+    corrected text has had NO review.** All three Opus rounds of the gate are
+    used up. An owner-directed Sonnet review of the corrections was requested
+    and **blocked by the model-router hook** (critical item needs at least
+    Opus); the owner decided to skip it and not to touch the hook. The ADR is
+    committed as Proposed on that basis.
+  - Round 3 confirmed: the criterion A constants and the sufficiency of P-dir
+    for soundness, G1 and G2 (checked against the code in
+    `libs/geometry/src/intersect_plane.cpp` and `scaling.hpp`); criteria B and P
+    do not depend on ‖d‖; the T_max requirement T_max ≥ S/‖d‖; the FA5 minors
+    resolved; the test file matches its description.
+  - Open questions the reviewer raised (not resolved): whether `math::tryNormalize`
+    can ever return a length outside P-dir (no bound is stated); T_max with a
+    subnormal reach (pre-existing); rows 38 and 39 for lines and rays need only
+    the lower bound, so P-dir is stronger than necessary; T3 sufficiency (the
+    reviewer's sketch suggests P-dir suffices, not derived).
+- Checks needed for acceptance, not done: the owner's decision on the points
+  above, and then the specification edits listed in the ADR section "Changes
+  on acceptance".
 
-**Qualifiers on rows 22, 32 and 34** (owner, 2026-12-14; statuses unchanged)
-- All three now name their reliance on `scalbn` rounding to nearest into the
-  subnormal range (spot-checked with MSVC 19.51 only). Row 34 has it because
-  its band is derived through L-triple.
-- Rows 22 and 34, for a ray: as derived, they need a lower bound on `‖d‖` close
-  to 1, which no stated bound provides. Only the middle step of L-triple's chain
-  needs it.
-- ADR-041 gives that bound as `1 − 6u`, which is too weak (`1 − 4.7u` is
-  enough); row 22 says so. The ADR text is unchanged.
-- **Decided, not applied:** the owner then chose **CONDITIONAL** for rows 22, 32
-  and 34 (2026-12-14). The specification still says PROVEN, because the
-  accepted ADR-040 (row-status table: rows 22, 32) and ADR-041 (decision
-  point 2: row 32) record PROVEN, so the change needs a new supplementing ADR.
-- **[ADR-042](DECISIONS.md#adr-042--status-of-guarantee-rows-22-32-and-34-subnormal-scalbn-rounding-and-the-ray-direction-norm) is Proposed, not applied** (the owner authorized it, to
-  be accepted only after a clean review). `arnsf-reviewer-opus`
-  (`claude-opus-5-5`), round 1 of 2: 0 blocker, **1 major open**, 3 minor. The
-  major: L-plane (so also Lemma SC, rows 28 and 32a and the side certificates of
-  row 32) and row 32b use the same `scalbn` bound, so the record cannot say they
-  do not depend on it. Of the minors, the sufficient bound `1 − 4.7u` (not
-  `4.8u`) is applied to the draft, from a cloud session's patch (2026-12-15; a
-  preliminary cloud Opus review found one wording minor, applied; no formal
-  review, so not a round). Not applied: ADR-029 is supplemented too; the change
-  list omits stating the preconditions. Row 22's "is needed" was corrected to
-  "`1 − 4.7u` is enough" (not reviewed).
-- Raised by that review: row 44 (PROVEN) has no written proof, and the natural
-  one rests on rows 29 and 32.
 
-**Wording fixes of this task** (specification, header, test comment)
-- SU-7 "Checks": it fails only if the certificate evaluation uses both a shared
-  endpoint exponent and an unscaled norm; neither alone is tested.
-- The header says that the plane `NoIntersection` guarantees are CONDITIONAL.
-- `T_max` edges are named; §8.5.5.4 mentions the clamp; rows Z-4 and E-3 are
-  corrected; the status wording of §8.5, §8.5.5 and §8.5.6, the implemented-test
-  list of §8.5.7 (with its deviations) and the DECISIONS index entries of
-  ADR-039 and ADR-040 are updated. The texts of those accepted ADRs are
-  unchanged.
+**FA5 regression test** (`test_scalbn_subnormal.cpp`, tag `[fa5]`)
+- Own integer reference (not the probe's code); hand-computed ties, rounding to
+  zero, tie into the smallest normal, a systematic design, every scaling of nine
+  subnormal significands, 20,000 seeded random cases, `float` and `double`;
+  the `float` reference is also checked against hardware double arithmetic.
+  Checks round-to-nearest and, on x86-64, no FTZ or DAZ. About 0.02 s.
+- Found while writing it: one of my own hand-computed expectations was wrong
+  (a tie between two subnormals); the library was right and the test is
+  corrected.
+- Not run as a mutation test (no deliberately broken `scalbn` was tried).
 
-**Reviews of this task** (models checked in the subagent transcripts)
-- ADR-041 draft and SU-7, `arnsf-reviewer-opus` (`claude-opus-5-5`), 2 of 2
-  rounds: round 1 0 blocker, 0 major, 4 minor; round 2 0 blocker, 0 major, 2
-  minor. **Not reviewed by it:** the two round 2 corrections, the rewrite of
-  ADR-041 for the accepted CONDITIONAL variant, and the specification edits made
-  on acceptance (including the reworded T6 proofs).
-- Wording fixes, `arnsf-reviewer-sonnet`, 2 rounds: 0 blocker, 1 major (SU-7,
-  sent on to Opus), 4 minor; then 0 blocker, 0 major, 2 minor, applied; the correction of the FP2 deviation wording in §8.5.7 has no
-  independent review.
-- ADR-041 application, `arnsf-reviewer-sonnet` (consistency only, not a
-  critical review): round 1 found 1 blocker, a scripted edit that had replaced
-  most of ADR-040 and the start of ADR-041 (the coordinating chat found it too).
-  Repaired; ADR-001 to ADR-040 were then compared byte for byte with HEAD.
-  Re-check: the blocker is resolved; 0 blocker, 0 major, 1 minor (the missing
-  note on the FP2 wording above), applied and not re-reviewed.
-- Row qualifiers, `arnsf-reviewer-opus` (`claude-opus-5-5`), 2 of 2 rounds:
-  round 1 0 blocker, 1 major (the label, **open**, below), 1 minor (the `‖d‖`
-  wording); round 2 0 blocker, 0 major, 1 minor (the ADR-041 figure), applied
-  to row 22 and not re-reviewed.
-
-**Noticed, not changed**
-- **Open major finding:** the table defines PROVEN as a derivation under
-  §8.5.6.1 and CONDITIONAL as needing a further stated precondition. FA3 does
-  not supply the subnormal rounding, so rows 22, 32 and 34 as qualified fit
-  CONDITIONAL, and row 29 is CONDITIONAL partly for the same premise (and for a
-  term count that applies to row 32 too). The alternative is a new ADR adding
-  `scalbn` conformance, and gradual underflow, to the assumptions.
-- The reviewer showed that the end bounds of rows 22 and 34 hold for a ray
-  without a lower bound on `‖d‖`; recording that route needs a new record.
-- Not derived: the upper bound `‖d‖ ≤ 1.0002` used by scaled L-triple and
-  certificate R rests on the `isUnit` invariant of `tryNormalizing`, whose
-  accuracy is not stated either.
-- FA1 does not name gradual underflow (no FTZ/DAZ), which the counts assume.
-- The same premises are unqualified in the inline PROVEN labels of L-triple,
-  Lemma W, the `TriangleHit` part of Lemma BC and S7, and in rows 6, 10 and 12.
-- FA3 calls `scalbn` exact, which it cannot be into the subnormal range; S2
-  states the bound that is used.
-- The `NoIntersection` comment of `intersection.hpp` does not say that triangle
-  T6 (row 29) and the zero-length segment case (row 64) are CONDITIONAL.
-
-**Checks** (2026-12-14, this task, Windows)
-- MSVC 19.51: Debug 49/49 and Release 49/49 passed (termination tests are
-  skipped in Release).
-- clang-format 22.1.3 on the two changed C++ files, `tools/check_sources.py` and
-  `git diff --check` passed.
-- A scratch program (not in the repository): `scalbn` rounds to nearest-even
-  into the subnormal range (`float`, `double`), and SU-7's shared-group height
-  is nonzero.
-- Not run: GCC, Clang, the contraction build (FP2), sanitizers, clang-tidy.
-
-**Behaviour to know**
-- With a tolerance, a ray accepted as parallel or in the plane can have its
-  coplanar interval cut short by `T_max`, or get none.
-- The direction of the Plane–Plane `Line` goes through the inline
-  `math::tryNormalize`, as the normalizing `Plane` factories do.
-- Inherited from part 4: for a point very far from a triangle the computed
-  distances of the candidates can round to one value, and the order face, `ab`,
-  `bc`, `ca` then decides; a subnormal edge with a unit-size point raises the
-  IEEE overflow flag.
-- Older specification text noticed in review and left unchanged: the range
-  constant 0.86Ω of §8.5.6.5 is about 0.862Ω under the stated bounds (still
-  below Ω); §8.5.6.8 says `t̂ ∈ (0, 1)` for a segment, while the computed
-  quotient can round to 0 or 1.
-
-**Compiler flags against consumer `-funsafe-math-optimizations`** (part 3, owner
-decisions of 2026-12-13)
-- `-fno-associative-math -fno-reciprocal-math -fsigned-zeros` (GCC/Clang) and
-  `-ftrapping-math` (GCC only). The one remaining GCC test failure in that
-  unsupported build is an accepted limitation. The `-ftrapping-math` change had
-  no Opus review, nor did the last part 3 test-comment and FP2-gating edits.
-- Such a consumer's link step enables flush-to-zero (subnormal tests fail
-  without `-mno-daz-ftz`); Clang with `-DARNSF_WARNINGS_AS_ERRORS=ON` does not
-  build there (`-Woverriding-option`).
-
-**Carried over**
-- ADR-038 (Plane–Plane line origin) and ADR-039 are accepted. The ADR-039
-  specification edits made on acceptance were not reviewed.
-- Accepted with part 5: the changes made after its Opus round 2 without a
-  review; guarantee row 24 as PROVEN with its qualifier; the declared test
-  deviations of §8.5.7. Correcting those rows is still open (PC-2 and PC-5
-  values beyond B_T or not representable; PP2 "≈ 1e6" where the inputs give 1e9).
-- Flags that permit reassociation do not reach code a consumer compiles,
-  including inline ARNSF functions the linker may select; the normalizing
-  `Plane` factories still call inline `math::tryNormalize`, and the triangle
-  procedures call inline `isValid` in assertions. Raw `-flto`/`/GL` and
-  custom-configuration IPO variables are not overridden.
-- Point queries of `Line`, `Ray`, `Segment`, `Sphere`, `Box`, `Capsule` are
-  header code; their `contains` caveats of part 2 stand.
-- Test tolerances of parts 2 to 4 marked as estimates in the tests are not
-  proven bounds. The last test-tolerance correction of part 1 is unreviewed;
-  the owner accepted it.
-- No recorded derivation says that Lemma B (§8.5.6.6) covers the case where
-  `tryBarycentric` halves the vertices and the point.
-
-**Implementation split (parts 0 to 6 authorized)**
-0 module skeleton; 1 primitive types and `transformed`; 2 point queries of line,
-ray, segment, sphere, box, capsule; 3 scaling procedure, `Plane` (with the
-degeneracy test and `tryNormal` that its factory needs, and `transformed` of a
-`Plane`) and the contraction test build; 4 triangle operations; 5 intersections
-with planes; 6 ray and segment against triangle; 7 segment pairs; 8 test
-comparison, benchmarks, sign-off.
-
-**Open limitations (no decision recorded)**
-- Exact or computed condition number: with contraction, a `float` matrix with
-  three equal columns `(1, 0.1f, 0.3f)` is still accepted.
-- With contraction, `inverse(m)` and `*tryInverse(m)` can differ in the last
-  bits. The existing test of bit equality therefore runs with contraction off
-  only.
-- With assertions off and a degeneracy tolerance outside [0, 1], `tryNormal`
-  can return NaN components (unspecified result).
+**Checks run** (2026-12-15, uncommitted tree)
+- MSVC 19.51, warnings as errors: Debug 49/49 and Release 50/50 passed
+  (termination tests skipped in Release); new test about 0.02 s.
+- WSL Ubuntu 26.04, glibc 2.43, warnings as errors: GCC 15.2.0 Debug and
+  Release, Clang 21.1.8 (libstdc++) Debug and Release: 51/51 each, 0 warnings.
+  Clang 21.1.8 with libc++ 21, Release: `[fa5]` tests passed (geometry target
+  only).
+- clang-format 22.1.8 (WSL) on `libs`, `tests`, `benchmarks`, clang-tidy 22.1.8
+  on the CI scope (`libs/*/src`, header checks): clean.
+  `tools/check_sources.py --root .` OK; `git diff --check` clean. The test
+  comment edit made after the last full build changed only a comment (format
+  re-checked, not rebuilt).
+- **Not run:** GCC 14.2.0, Clang 19.1.1 (either library), MSVC 19.52 (not
+  installed here); FP2 contraction build, sanitizers, no-exceptions preset,
+  consumer test; macOS, AArch64, musl, MinGW. No CI.
 
 **Not covered / UNVERIFIED**
-- Inverse and condition-estimate accuracy (ADR-035); AArch64; flush-to-zero
-  modes (η then acts as 0); header code compiled with FMA contraction by a
-  consumer.
-- Parts 3 to 6 and ADR-040 with GCC 14 or Clang 19 locally; part 6 and ADR-040
-  on macOS.
-- No preset or CI job runs UBSan with assertions off (run locally).
-- Correct rounding of the platform `std::fma` beyond the random test inputs.
-- Micro-benchmarks of the queries (part 8).
-- `tryAffineInverse` may accept an exactly singular `A` (documented limit).
-- The `Matrix4` F1 case has not been reproduced in compiled code; the residual
-  check is tested by injection.
-- The micro-benchmark baseline covers one machine that was not idle.
+- Everything listed in ADR-042 "Not checked" and "Not covered". The
+  derivations using S2 were not re-derived. P-norm is a precondition, not a
+  derived bound. Row 44 has no written proof (not addressed).
+- Inherited items of the earlier Resume here that this task did not touch
+  (UNVERIFIED rows, flush-to-zero modes, AArch64, Plane–Plane `Line` accuracy,
+  open limitations of parts 3 to 6) remain as recorded in the specification
+  section 8.5.6.12 and the previous roadmap entries.
 
-**Next task:** none is authorized. Part 7 (segment pairs) would follow and is
-**not authorized**.
+**Next task:** none is authorized. Part 7 (segment pairs) is **not authorized**.
 
 **Waiting on owner**
-- **Owner decision (2026-12-15), ADR-042's open major finding: option 1.** Add
-  `scalbn` rounding to nearest (ties to even) into the subnormal range, and
-  gradual underflow, to the assumptions of §8.5.6.1; rows stay PROVEN; row 29 to
-  be re-examined; add a regression test of this behaviour to the repository.
-  Not yet done: ADR-042 is still the older draft (Proposed) and must be
-  rewritten, reviewed by a formal `arnsf-reviewer-opus` round, and only then
-  accepted. Evidence so far, from a cloud session (Claude Duet, hashes in
-  `ARNSF-handoff-scalbn`, outside the repository): 1,052,956 cases per build,
-  0 mismatches, GCC 13.3 and Clang 18.1, glibc 2.39, x86-64, `-O0`/`-O2`,
-  `float` and `double`. Not tested: macOS, musl, MinGW, libc++, other glibc
-  versions, AArch64, compile-time evaluation, other rounding modes. MSVC 19.51
-  was spot-checked earlier. The cloud work is not a formal review.
-- Whether a record supplementing ADR-041 should correct `1 − 6u` or record the
-  route that needs no bound.
-- Push of this task's commit.
-- Whether to correct the remaining §8.5.7 rows (PC-2, PC-5, PP2).
-- Whether PS-6 as implemented (scaled against unscaled operations; there is no
-  fast path) is acceptable.
-- Whether the `transformed` property test may keep an empirical tolerance,
-  labelled as a sanity check.
-- Whether to add a UBSan configuration with assertions off.
-- Whether the DECISIONS index may say "partly implemented" for ADR-029 to
-  ADR-033; it still says "not implemented" and was not changed.
-- A GCC or Clang consumer that compiles everything with `-ffast-math` cannot
-  build ARNSF, even without using geometry. Accept and document this, keep
-  `arnsf_geometry` out of such a consumer's default build, or override the
-  flags on ARNSF targets (changes the §10.9 flag set).
-- Whether "no IPO/LTO" (§8.5.2) also binds consumer-built geometry.
-- Whether Line–Triangle intersection (roadmap D3) is in stage 2.
-- Whether the §8.4 `Matrix3` rule should promise anything about the exact
-  condition number.
-
-**Boundaries**
-- Preserve all accepted architectural and mathematical decisions.
-- Proposed ADRs are not accepted decisions ([DECISIONS.md](DECISIONS.md)).
-- Do not reopen Matrix4 Numerical Analysis Stages 1–2 unless a concrete
-  contradiction is found.
+- **ADR-042 (Proposed):** accept it or not. The gate is not closed (the
+  reviewed text had one MAJOR, the T_max count; the correction is unreviewed;
+  no Opus round is left). T3 is not derived, so the triangle forms of rows 38
+  and 39 are UNVERIFIED: derive T3 or keep UNVERIFIED. Rows 38 and 39 for lines
+  and rays carry P-dir. The specification is not edited until the owner
+  accepts.
+- Push of this task's commit and of the earlier unpushed work, if any.
+- ADR-041's `1 − 6u` is superseded in part by ADR-042 (decision 4) if it is accepted.
+- Whether the wider "term count" question (rows 13, 22, 27, 29, 32, 32b, 34,
+  39) is to be decided separately.
+- Push of earlier commits, the remaining §8.5.7 corrections (PC-2, PC-5, PP2),
+  PS-6 acceptance, the `transformed` tolerance, a UBSan configuration with
+  assertions off, the ADR-029 to ADR-033 index wording, the `-ffast-math`
+  consumer question, "no IPO/LTO" for consumer-built geometry, Line–Triangle
+  intersection (roadmap D3) and the `Matrix3` condition-number promise remain
+  open as before.
 
 ---
 

@@ -101,7 +101,7 @@ disposition record is in [Owner disposition record](#owner-disposition-record).
 | 039 | Zero-length segment against a triangle: own scaling exponent for the inside test | **Accepted** (owner, 2026-12-13) — implemented |
 | 040 | Side certificates under underflow: one exponent per segment endpoint and an underflow term for planes (supplements ADR-029) | **Accepted** (owner, 2026-12-13) — implemented |
 | 041 | Triangle T6 edge certificate: evaluation order of `E_T` and its underflow count (supplements ADR-029 and ADR-040) | **Accepted** (owner, 2026-12-14) — applied to the specification; no code change |
-| 042 | Status of guarantee rows 22, 32 and 34: subnormal `scalbn` rounding and the ray direction norm (supplements ADR-040 and ADR-041) | **Proposed** (2026-12-14) — not applied |
+| 042 | Assumption FA5 (subnormal `scalbn` rounding) and the length of ray and line directions: preconditions P-norm and P-dir (supplements ADR-029, ADR-040 and ADR-041) | **Proposed** (2026-12-14, rewritten 2026-12-15) — not applied |
 
 ---
 
@@ -2223,50 +2223,256 @@ Clang and their libraries were not checked. FA3 calls `scalbn` exact; in the
 subnormal range this record relies on the rounding bound of S2 instead. The certificate of the
 zero-length segment (row 64), which has a similar allowance, is not covered.
 
-## ADR-042 — Status of guarantee rows 22, 32 and 34: subnormal `scalbn` rounding and the ray direction norm
+## ADR-042 — Assumption FA5 (subnormal `scalbn` rounding) and the length of ray and line directions
 
-**Status.** **Proposed** (2026-12-14). It supplements ADR-040 and ADR-041, which
-are unchanged. The owner decided on 2026-12-14 that rows 22, 32 and 34 become
-CONDITIONAL and authorized this record, to be accepted only after a critical
-review without an open BLOCKER or MAJOR finding (relayed by the coordinating
-session). **Not accepted:** the first critical review left one MAJOR finding
-open, so the text below is as reviewed and is not applied. The finding: the
-claims that L-plane and the side parts need no P-round, and that row 32b keeps
-PROVEN, are not supported, because their written derivations use the same S2
-bound. One change after that review: on 2026-12-15, at the owner's request, the
-sufficient bound of P-norm was corrected from 1 − 4.8u to 1 − 4.7u (a MINOR
-finding of that review); the correction has not had a critical review.
+**Status.** **Proposed** (2026-12-14; rewritten 2026-12-15). It supplements
+ADR-029, ADR-040 and ADR-041; their texts are unchanged. It supersedes in
+part one figure of ADR-041 (decision point 4) and one reason of the status text
+of row 29 (section "Row 29"). **Not accepted, not applied.**
+
+History of this record:
+
+- 2026-12-14: the owner decided that rows 22, 32 and 34 become CONDITIONAL and
+  authorized this record, to be accepted only after a critical review without
+  an open BLOCKER or MAJOR finding (relayed by the coordinating session). The
+  first critical review of that draft (`arnsf-reviewer-opus`, round 1) left one
+  MAJOR finding open: L-plane, and with it Lemma SC, rows 28 and 32a and the
+  side certificates of row 32, and also row 32b rest on the same `scalbn`
+  bound of S2 as the parts the draft made CONDITIONAL, so the draft could not
+  say that they do not depend on it.
+- 2026-12-15: at the owner's request the sufficient bound on ‖d‖ was corrected
+  from 1 − 4.8u to 1 − 4.7u (a MINOR finding of that review).
+- 2026-12-15: the owner decided the MAJOR finding by option 1: state the
+  subnormal behaviour of `scalbn`, with gradual underflow, as an assumption of
+  §8.5.6.1; the rows keep PROVEN under it; row 29 is to be re-examined; a
+  regression test of this behaviour is to be added to the repository. This
+  decision replaces the decision of 2026-12-14 on rows 22, 32 and 34 as far as
+  `scalbn` rounding is concerned, and the text below is rewritten for it. The
+  decision does not mention the ray direction norm (P-norm), which the draft of
+  2026-12-14 named as a precondition of rows 22 and 34 for a ray. Option 1
+  neither confirms nor withdraws that part; it is left to the owner (decision
+  point 3). The two other MINOR findings of the first
+  review are applied: this record supplements ADR-029 too (it adds an
+  assumption to §8.5.6.1, which ADR-029 approved), and the list of changes now
+  states the assumption it adds.
+- 2026-12-15: the owner decided decision point 3 and the proposal on row 29.
+  For a ray, the world-unit forms of rows 22 and 34 become CONDITIONAL, with
+  precondition P-norm (‖d‖ ≥ 1 − 4.7u), because the specification states no
+  accuracy bound of `tryNormalizing`; the other parts of rows 22 and 34 keep
+  PROVEN under FA5. Row 29: option A, CONDITIONAL with a new reason text. The
+  text below is updated for both decisions.
+- 2026-12-15: the formal critical review, round 2 (`arnsf-reviewer-opus`)
+  found one MAJOR finding: P-norm covered only rows 22 and 34, but the same
+  unstated premise (no accuracy bound of `tryNormalizing`) reaches the clamp
+  T_max of the coplanar clip (rows 30 and 36, for a ray) and criterion A (row
+  13, used by rows 38 and 39; lines too, and with an upper bound). It also
+  found four MINOR ones. The owner decided: widen the precondition to every row
+  that depends on it (not a two-sided accuracy bound of `tryNormalizing`, which
+  stays a possible later task), complete the list of rows that depend on FA5,
+  name rows 22 and 34 in the row 29 comparison, bring the title and the index
+  entry up to date, and authorized round 3. The text below is rewritten for
+  that decision (point 3, the new sections "The bounds for T_max and for
+  criterion A" and "Where the length of d enters"). **The rewritten text has
+  had no formal critical review** until round 3 reports.
+- 2026-12-15: round 3 (`arnsf-reviewer-opus`, the last permitted round) found
+  one MAJOR finding (the T_max count left out the rounding of the differences,
+  so "1 − 11u" was false; P-norm still suffices) and five MINOR ones. The coder
+  then corrected the text. **The corrected text has had no review.** All three
+  Opus rounds of this gate are used up; an owner-directed Sonnet review of the
+  corrections was blocked by the model-router hook and skipped at the owner's
+  decision. T3 is not derived, so the triangle forms of rows 38 and 39 are
+  UNVERIFIED. The record stays Proposed.
+- Note: the specification at HEAD already carries the figure 1 − 4.7u in row 22
+  (written with the qualifiers of 2026-12-14 and attributed there to ADR-041,
+  which states 1 − 6u). This record does not change that text; on acceptance
+  the cell is replaced (section "Changes on acceptance").
 
 **Context.** In §8.5.6, PROVEN is a complete derivation under the assumptions of
 §8.5.6.1, and CONDITIONAL is a derivation under an additional, stated
-precondition. FA3 calls `scalbn` exact, which it cannot be for every subnormal
-result. The T6 derivations use instead the bound of S2 (§8.5.6.4), an error of
-at most 2^(emin−p). ADR-040 (row-status table) records rows 22 and 32 as PROVEN,
-and ADR-041 (decision point 2) keeps row 32 PROVEN.
+precondition. FA3 calls `scalbn` exact, which it cannot be when the exact
+result lies in the subnormal range and is not representable, and FA1 does not
+name gradual underflow. The derivations use instead the bound of S2 (§8.5.6.4):
+scaling down adds an error of at most 2^(emin−p) in scaled units. That bound
+holds only if `scalbn` rounds to nearest there and subnormal values are kept;
+with a `scalbn` that truncated, the underflow terms of the T6 count would double
+and the count would not close (ADR-041, "Derivation"). The S2 bound is used,
+among other places, by L-plane and so by Lemma SC (rows 22, 28, 32a and the
+side certificates of row 32), by L-triple and certificates R and S (rows 22, 29
+and 32), by the bands of rows 29, 32b and 34, by the plane side certificates
+(ADR-040; rows 13, 27 and 39), and by S7 and rows 6, 9, 10, 12 and 43. It is
+also used by the DEG and Lemma B bounds (rows 14 to 16 and 19, "+ η" over
+scaled edges), by Lemma W (row 33, exact subnormal additions), by COIN and S3
+(an overflowing `scalbn` gives +∞; row 40), by K3 (rows 47, 50 and 51, which
+cite S2) and by the η count of row 64 (ADR-039). ADR-040
+(row-status table) records rows 22 and 32 as PROVEN; ADR-041 (decision point
+2) keeps rows 32 and 32b PROVEN and row 29 CONDITIONAL.
 
 ### Decision
 
-Two preconditions are named:
+1. **New assumption FA5** in §8.5.6.1, with the text given below, and FA3
+   corrected so that it no longer calls `scalbn` exact into the subnormal
+   range or on overflow. The library does not detect or enforce FA5.
+2. **Rows that keep PROVEN under FA5.** With FA5 the bound of S2 follows from
+   the assumptions of §8.5.6.1, so the derivations that use it need no further
+   precondition for it. These rows keep PROVEN: row 22 (L-plane, L-scale,
+   L-identity, L-triple), row 28 (Lemma BC for T5), row 32 (certificates V, R
+   and S, their side parts and the edge certificates of R and S included), row
+   32a (Lemma SC), row 32b and row 34, except, for a ray, the world-unit forms
+   of rows 22 and 34 (point 3). The rows 6, 9,
+   10, 12 and 43, which rest on the same bound or on S7, keep their status
+   too. Their reliance on `scalbn` rounding
+   is no longer a qualifier of these rows: it is FA5. Rows 13, 27 and 39,
+   which are CONDITIONAL for the term count of their underflow step (ADR-040),
+   keep that status and reason; FA5 supplies only their `scalbn` premise. The
+   same holds for the other derivations named in "Context" (rows 14 to 16, 19,
+   33, 40, 47, 50, 51 and 64, and S3): their `scalbn` or gradual-underflow
+   premise is FA5, and their status does not change. The list is the result of
+   a search, not a proof of completeness: FA5 is an assumption of §8.5.6.1 and
+   so applies to every derivation of §8.5.6.
+3. **A length precondition on the direction d of a ray or line** (owner's
+   decisions, 2026-12-15). FA5 does not settle the length of a direction.
+   Part (a) is the owner's decision on rows 22 and 34 (the third history entry
+   of 2026-12-15), parts (b) and (c) widen it (the fourth). The specification states no accuracy bound of `tryNormalizing`
+   (§8.4); the `isUnit` invariant gives only abs(‖d‖ − 1) ≤ √ε/2 + ε (about
+   1.7·10⁻⁴ for `float`). Two preconditions are stated, and the library checks
+   neither: **P-norm: ‖d‖ ≥ 1 − 4.7u** for the direction d of a ray, and
+   **P-dir: abs(‖d‖ − 1) ≤ 4.7u** for the direction d of a line or a ray (it
+   implies P-norm). A row below that needs one of them is CONDITIONAL for the
+   form named, and keeps its status for every other form.
+   - **(a) World-unit forms of rows 22 and 34, for a ray: CONDITIONAL on
+     P-norm.** For a ray, the world-unit form of L-triple (row 22) needs
+     condition P-norm: the computed direction d is long enough for the middle
+     inequality of its world-unit chain,
+     2^J·E_T,i ≤ 6ε(1 + 12u)·‖d‖·‖wᵢ‖·‖gᵢ‖ + 2^(J+1)·η;
+     ‖d‖ ≥ 1 − 4.7u is enough (section "The bound of P-norm"). The world-unit
+     fallback band of Lemma W (row 34) is derived through it. The other parts
+     of rows 22 and 34 keep PROVEN under FA5: L-plane, L-scale, L-identity, the
+     scaled form of L-triple (and of the Lemma W band, which ADR-041 derives),
+     and the world-unit forms for a segment. The certificates and the 12ε edge
+     bands do not depend on P-norm (ADR-041).
+   - **(b) Rows 30 and 36, for a ray: CONDITIONAL on P-norm.** The clamp T_max
+     of the coplanar clip (§8.5.6.8, T7) bounds the ray parameter by
+     ‖x − o‖/‖d‖ ≤ (‖q‖ + max‖eᵢ‖)/‖d‖ and so needs ‖d‖ ≥ 1 − 10u (section
+     "The bounds for T_max and for criterion A"); P-norm is stronger, so it is
+     the stated precondition. Without it a certified `NoIntersection` of Lemma
+     CL can be false (the reviewer's float example: ‖d‖ = 1 − 2⁻¹³, which
+     passes `isUnit`). A segment has no clamp (domain [0, 1]).
+   - **(c) Criterion A, for a line or a ray (row 13, and so rows 38 and 39 for
+     them): CONDITIONAL on P-dir.** The
+     soundness bound σ ≤ τa(1 + 12u) + 3.6ε needs ‖d‖ ≥ 1 − 6.3u (first
+     order), and G1 and G2 need ‖d‖ ≤ 1 + 6.3u (the τa parts of G1 and G2 are one inequality): a bound on
+     both sides, so P-norm is not enough. Criterion B (segments) divides by the
+     computed norm N̂(d̂_s) and is not affected; criterion P has no direction.
+     For the Ray–Triangle parallel test T3 the same structure holds
+     (ŝ = n̂·d against τa ⊕ A_E with N̂_{d,s} := 1); that P-dir suffices there
+     is **not derived**, so the triangle forms of rows 38 and 39 are
+     UNVERIFIED, not CONDITIONAL (section "Where the length of d enters").
+4. **The figure of ADR-041.** "‖d‖ ≥ 1 − 6u" in its derivation is superseded
+   by the sufficient bound of P-norm, 1 − 4.7u; the text of ADR-041 stays
+   unchanged. ADR-041 is thus partly superseded by this record (that figure and
+   one reason of row 29), and otherwise supplemented.
+5. **Row 29** keeps its status, CONDITIONAL, with the reason text of
+   option A below (owner's decision, 2026-12-15).
+6. No code, tolerance, constant, branch condition, result type or band changes.
+   The regression test of FA5 that the owner decided on
+   (`libs/geometry/tests/test_scalbn_subnormal.cpp`) is a separate change, not
+   part of this record; it tests the platform's `scalbn` and the thread's
+   floating-point state, and changes no library code.
 
-- **P-round.** `scalbn` rounds to nearest into the subnormal range. It was
-  spot-checked with MSVC 19.51 and its library only (ADR-041, "Not verified"),
-  not with GCC or Clang.
-- **P-norm** (rays only). The computed direction d is long enough for the middle
-  inequality of the world-unit chain of L-triple,
-  2^J·E_T,i ≤ 6ε(1 + 12u)·‖d‖·‖wᵢ‖·‖gᵢ‖ + 2^(J+1)·η. ‖d‖ ≥ 1 − 4.7u is enough.
-  No accuracy bound of `tryNormalizing` is stated (§8.4).
+### Proposed text of FA5
 
-1. **Row 22 is CONDITIONAL**, for L-triple only: on P-round, and for a ray also
-   on P-norm. L-plane, L-scale and L-identity need neither.
-2. **Row 32 is CONDITIONAL:** the edge certificates of R and S rely on P-round.
-   Certificate V and the side parts do not.
-3. **Row 34 is CONDITIONAL:** its band is derived through L-triple, so it relies
-   on P-round and, for a ray, as derived, on P-norm.
-4. **The figure of ADR-041.** "‖d‖ ≥ 1 − 6u" in its derivation is replaced by
-   the sufficient bound of P-norm.
-5. The floating-point assumptions of §8.5.6.1 are unchanged. No code, tolerance,
-   constant, branch condition, result type or band changes. The other rows,
-   29 (CONDITIONAL) and 32b and 33 (PROVEN) among them, keep their status.
+For §8.5.6.1, after FA4:
+
+> **FA5. Subnormal range.** Underflow is gradual: subnormal results are not
+> flushed to zero and subnormal operands are not treated as zero (no FTZ or DAZ
+> mode). `scalbn(x, n)` returns x·2ⁿ rounded to nearest, ties to even, as
+> IEEE 754 `scaleB` under round-to-nearest, and ±∞ when that rounds beyond Ω.
+> So it is exact whenever x·2ⁿ is representable, a subnormal operand scaled
+> into the normal range included, and when abs(x·2ⁿ) < 2^emin its error is at
+> most 2^(emin−p), also where the result rounds to zero or up to 2^emin.
+> FA5 must hold in the thread that runs the code and for the platform's
+> `scalbn`; the library does not detect or enforce it
+> ([ADR-042](DECISIONS.md#adr-042--assumption-fa5-subnormal-scalbn-rounding-and-the-length-of-ray-and-line-directions)).
+
+FA3 becomes: "`+ − × / sqrt` are correctly rounded; `ilogb` is exact; `scalbn`
+is exact except into the subnormal range or on overflow (FA5). `std::fma` is
+correctly rounded; …" (the rest unchanged).
+
+The wording follows the environment statement of the `Matrix4` inversion
+(§8.4), which already names a conforming `scalbn` and gradual underflow. FA1
+already requires round-to-nearest-even, so FA5 adds no rounding mode of its
+own. S3 relies on the ±∞ of FA5 for an overflowing `scalbn(τd, −e)`. The first
+sentence of FA5, gradual underflow, is also the premise of the underflow terms
+that do not come from `scalbn`: the product model of the ADR-041 count
+(an absolute error of at most 2^(emin−p) on a subnormal product), the exact
+subnormal additions of Lemma W (row 33) and the underflow terms of §8.5.6.5.
+
+### Where FA5 was checked
+
+Evidence, not a proof. The first two bullets ran outside the repository and
+outside ARNSF's CI. The third is the repository's regression test, which has
+run only on the developer's machine so far (it has not run in CI).
+
+- **MSVC 19.51** (x64, `/fp:precise`, `float` and `double`): a scratch program,
+  not in the repository, found `scalbn` rounding to nearest, ties to even, into
+  the subnormal range (ADR-041, "Not verified"). A spot check: no case count,
+  file hashes or FTZ and DAZ state were recorded.
+- **GCC 13.3.0 and Clang 18.1.3 (with libstdc++ 13), glibc 2.39 libm, x86-64,
+  Linux** (2026-12-15, outside the repository): `-std=c++23`, `-O0` and `-O2`,
+  `float` and `double`, four builds. 1,052,956 cases per build (242,300
+  `float`, 810,656 `double`): ties to even in both directions, results rounded
+  to zero, ties into the smallest normal, subnormal inputs and extreme
+  exponents. 0 mismatches against two independent exact references, bit for
+  bit, in all four builds. Checked at run time: round-to-nearest, FTZ and DAZ
+  off. Checked at build time: no fast-math macros; every build calls the
+  library `scalbn`/`scalbnf` (checked with `objdump`; nothing
+  constant-folded). The files are outside the repository, in the hand-off
+  folder that "Resume here" calls `ARNSF-handoff-scalbn` (named
+  `scalbn-subnormal-check` in the cloud); the hashes below identify them.
+  SHA-256 of the hand-off files (the downloaded copies carry the extensions
+  `.txt` or `.bin` instead of `.cpp`, `.py`, `.sh`, `.gz`; the hashes of the
+  renamed copies match, checked 2026-12-15):
+  - `scalbn_check.cpp`
+    `d1186d2c9700cf43f011c71742fe494d2788f6cc7c8379ddf711937e4faa0a5c`
+  - `reference.py`
+    `8c06bc8c1789cb00dfe44a62d37c2b505cab5667f694af90511024be22280e8b`
+  - `run.sh` `77affab1facdf523ce57e205f73f28daaab9a5da85c5a45156eb4a026e90408d`
+  - `run.log` `82cb07ce0512c2005622e912a065a3fb8975d37a833ec5a6acd722e87e37a869`
+  - `cases.txt.gz`
+    `12272adb013b539cfa3f90dc8338bbf88002db2b406464d4c616a23823998aeb`
+    (uncompressed `cases.txt`:
+    `b2a6dd6cb0ef7a59b8d960972c608f03d5b4eabd24c6a13a7f2ba308f40073db`)
+- **The regression test** `libs/geometry/tests/test_scalbn_subnormal.cpp`
+  (tests tagged `[fa5]`, in `arnsf_geometry_tests`), written for this record
+  with its own integer reference, not the probe's code: hand-computed ties,
+  results rounding to zero, a tie into the smallest normal number, a systematic
+  design (every count of dropped bits against tie, near-tie and carry patterns,
+  at three exponents), every scaling of nine subnormal significands, and 20,000
+  seeded random cases, for `float` and `double`; the reference for `float` is
+  also checked against hardware double arithmetic. It checks at run time that
+  the rounding mode is to nearest and, on x86-64, that MXCSR has neither FTZ nor
+  DAZ, and that a subnormal product and quotient are kept. It runs in about
+  0.02 s. Result (2026-12-15, uncommitted tree): passed with MSVC 19.51
+  (Debug and Release), GCC 15.2.0 (Debug and Release) and Clang 21.1.8 with
+  libstdc++ (Debug and Release) on WSL Ubuntu, and Clang 21.1.8 with libc++ 21
+  (Release, WSL; glibc 2.43). Not run: GCC 14.2.0, Clang 19.1.1 and MSVC 19.52 (not
+  installed on that machine). A test cannot cover constant evaluation by a
+  compiler, a consumer's thread that turns on FTZ or DAZ, or a platform where
+  the thread's flush mode is not readable (only x86-64 is read).
+
+**Not checked:** of the project's minimum and CI toolchains (spec §14, A-1:
+GCC 14.2.0, Clang 19.1.1 with libstdc++ 14 and libc++ 19, MSVC 19.51/19.52),
+MSVC 19.51 had the spot check and the repository test; GCC 14.2.0, Clang 19.1.1
+with either library and MSVC 19.52 were not checked (the repository test ran
+only with the newer GCC 15.2.0 and Clang 21.1.8 named above). Also not checked: macOS and its libm; musl; MinGW-w64 and its C
+runtime; libc++ by the exhaustive probe (the repository test used libc++ 21
+once); glibc versions other than 2.39, apart from 2.43 under the repository
+test (WSL Ubuntu 26.04); AArch64
+and every other architecture, 32-bit x87 included; compile-time evaluation
+(constant folding or `constexpr` paths of the compilers); rounding modes other
+than round-to-nearest; FTZ or DAZ turned on; other flags (`-O3`,
+`-march=native`, LTO); the floating-point exception flags; `ldexp`, `scalbln`
+and `long double`. The cases are targeted and random, not exhaustive.
 
 ### The bound of P-norm
 
@@ -2280,27 +2486,231 @@ term is below 76u², far less than 0.1u, so ‖d‖ ≥ 1 − 4.7u is enough. At
 ‖d‖ = 1 − 6u this count does not close;
 no counterexample is claimed, and the bound is not shown to be necessary.
 
+### The bounds for T_max and for criterion A
+
+Derived by the coder for this rewrite from the specification's own constants
+(L-norm: 2.6u; Lemma K: abs(k̂·m − 1) ≤ 3.7u; the dot product: γ₃·m‖d‖); first
+and second order counted, underflow terms left out as in the specification's
+own statements. Not reviewed before round 3.
+
+**T_max (rows 30 and 36, ray).** For a point x of the triangle and the ray
+o + t·d with x = o + t·d, t = ‖x − o‖/‖d‖ ≤ S/‖d‖, where
+S = ‖q‖ + max‖eᵢ‖ (q = o − a). The computed clamp is
+T_max = (A ⊕ B) ⊗ (1 + 8ε), with A and B the scaled norms of the computed
+differences q̂ = o ⊖ a and ê = b ⊖ a or c ⊖ a, brought back by the exact
+`scalbn` (FA5 aside). Each is at least (1 − u)(1 − 2.6u) times the true norm
+(one rounding in the difference, then L-norm; the maximum of the two computed
+edge norms is at least that of the larger edge), the sum rounds by a factor of
+at least (1 − u), and the product by (1 − u), while 1 + 8ε = 1 + 16u is exact.
+So T_max ≥ S·(1 − u)³(1 − 2.6u)(1 + 16u) = S·(1 + 10.4u − 78.8u² + …). The
+clamp holds (T_max ≥ S/‖d‖) if ‖d‖ ≥ 1/(1 + 10.4u − 78.8u²), and ‖d‖ ≥ 1 − 10u
+is enough (the product (1 − 10u)(1 + 10.4u − 78.8u²) exceeds 1 for u below
+about 0.002). P-norm (1 − 4.7u) implies it. (The first text of this section
+left out the rounding of the differences and gave 11u; round 3 found it.) The
+specification says T_max is valid because ‖x − o‖ ≤ S; that is a bound on a
+length, and the parameter is the length divided by ‖d‖.
+
+**Criterion A (row 13; lines and rays).** Let σ = abs(n·d)/(m‖d‖) be the sine
+of the angle (m = ‖n‖). The computed value is
+Q̂ = fl(abs(fl(n·d)) · k̂), with abs(fl(n·d) − n·d) ≤ γ₃·m‖d‖, k̂·m within
+3.7u of 1, one product rounding (u) and a threshold fl(τa + 2ε) within u.
+- *Soundness* (Q̂ ≤ threshold ⇒ σ ≤ τa(1 + 12u) + 3.6ε):
+  σ ≤ (τa + 2ε)·F + γ₃ with F = (1 + u)/((1 − u)(1 − 3.7u)·‖d‖). For ‖d‖ ≥ 1 − 4.7u,
+  F ≤ 1 + 10.4u + 72u² ≤ 1 + 12u (u below 0.02), and
+  2ε·F + γ₃ ≤ 3.5ε + 25.3u·ε + … ≤ 3.6ε (u below about 0.004). At ‖d‖ = 1
+  the same count gives F = 1 + 5.7u + …, so the statement of the specification
+  has about 6u of slack in τa(1 + 12u); ‖d‖ ≥ 1 − 6.3u is the first-order
+  limit.
+- *G1* (σ ≤ τa(1 − 12u) ⇒ Q̂ ≤ threshold): Q̂ ≤ ‖d‖(σ + γ₃)(1 + 3.7u)(1 + u),
+  and (1 − 12u)(1 + 4.7u)(1 + 3.7u)(1 + u) = 1 − 2.6u − 87u² ≤ 1 − u, so
+  ‖d‖ ≤ 1 + 4.7u is enough for the τa part (first-order limit 1 + 6.3u); the ε
+  part has a wide margin (γ₃ ≈ 1.5ε against 2ε).
+- *G2* (Q̂ > threshold ⇒ σ > τa(1 − 12u), sign certified): needs
+  (1 − u)/((1 + 3.7u)(1 + u)‖d‖) ≥ 1 − 12u, which holds for ‖d‖ ≤ 1 + 4.7u
+  (first-order limit 1 + 6.3u); the ε part gives 2ε(1 − 10.4u) − γ₃ > 0.
+So both sides are needed, and P-dir, abs(‖d‖ − 1) ≤ 4.7u, suffices for all three
+statements. The 12u of the specification does not cover a direction that only
+passes `isUnit`: for `float` and ‖d‖ = 1 − 2⁻¹³, F is about 1 + 2⁻¹³ and
+soundness fails by a factor far above 12u.
+
+### Where the length of d enters
+
+A search of §8.5.6 for a use of ‖d‖ = 1 for a ray or line direction (the
+output of `tryNormalizing`, which goes through `math::tryNormalize` of §8.4;
+bounded only by `isUnit`):
+
+- **Needs P-norm or P-dir (this record):** the world-unit chain of L-triple and
+  the Lemma W band, ray (rows 22 and 34; P-norm); the clamp T_max, ray (rows 30
+  and 36; P-norm); criterion A, line and ray (row 13, and rows 38 and 39 for
+  them; P-dir).
+- **Same structure, not derived:** the Ray–Triangle parallel test T3
+  (ŝ = n̂·d compared with τa ⊕ A_E, with N̂_{d,s} := 1) and the radius
+  statements that use it (rows 38 and 39 for a triangle). Soundness and G1/G2
+  have the same factor ‖d‖ as criterion A; the constants of T3 (δ̂_n, A_E) were
+  not counted for it. P-dir is stated as the precondition; whether it suffices
+  is **UNVERIFIED**.
+- **Uses `isUnit` explicitly or has slack, so no accuracy bound is needed
+  (as found by the round 2 review, not re-derived here):** the scaled form of
+  L-triple, certificate R and the edge bands (the actual ray error 4.33ε
+  against the allowance 6ε covers ‖d‖ up to 1.0002 from `isUnit`); the sign
+  certification of ŝ at T3 and T5 and the sign branch of Ray–Plane (rows 27,
+  28, 29, 32 and 32b: the sign part needs only abs(ŝ) > γ₃·m‖d‖, which holds
+  for ‖d‖ below about 1.33; row 33 has no sign step); the
+  Line–Line tests D1/D2 and the constants of rows 47, 50 and 51, which carry the
+  `isUnit` bound μ = √ε/2 + ε on the line directions; the segment forms (they
+  divide by the computed norm N̂(d̂_s)).
+- **Not affected:** `ParametricPoint` t of a ray or line (row 43: a ratio of
+  computed heights, L-ratio, a posteriori), the plane criteria B and P, the
+  Plane–Plane tests.
+- **Noticed, not analyzed:** the ray point queries of part 2 (`closestPoint`,
+  `contains`; header code, no row in the table), and S7, which calls the
+  parameter t of a ray a length in world units; for a ray that is exact only if
+  ‖d‖ = 1, otherwise the length is t·‖d‖.
+
+### Row 29 (decided: option A)
+
+ADR-041 (decision point 2) keeps row 29 CONDITIONAL for three reasons: its
+underflow step is a count of terms (as for rows 13, 27 and 39); it needs
+`scalbn` to round to nearest into the subnormal range, checked on MSVC only;
+and no test reaches the worst case of the count. With FA5 the second reason is
+an assumption of §8.5.6.1 and no longer a reason. The first and the third stay,
+and neither is a stated precondition in the sense of the table: they describe
+how the derivation was made and tested; so row 29's CONDITIONAL label has no
+stated precondition in the sense of the table. Rows 32 and 32b (PROVEN) rest on
+the same count of ADR-041 ("Certified decisions" and "Uncertified decisions"),
+and so do L-triple's η coverage (row 22, ADR-041 "L-triple follows in both
+cases") and the scaled Lemma W band (row 34, ADR-041). So the split between
+row 29 and rows 22, 32, 32b and 34 does not come from FA5.
+
+- **Option A (decided):** row 29 stays CONDITIONAL, and its reason reads
+  "ADR-041: the underflow step is a term count; no test reaches the worst case;
+  `scalbn` rounding into the subnormal range is assumption FA5 (ADR-042)".
+  Consistent with rows 13, 27 and 39, which share the term-count reason; no
+  status changes.
+- **Option B:** row 29 becomes PROVEN, like rows 32 and 32b, on the reading
+  that a complete count under §8.5.6.1 is a derivation. Then rows 13, 27 and 39
+  would need the same re-examination. The count of ADR-041 had two critical
+  review rounds as a draft that proposed row 29 PROVEN, but its later
+  corrections were not reviewed; they would need a review, as would rows 32
+  and 32b, which rest on it.
+
+The owner chose option A (2026-12-15). It changes no status and leaves the
+wider question (rows 13, 27, 29 and 39 against rows 22, 32, 32b and 34) to a
+separate owner decision. Option B is not taken.
+
 ### Alternatives considered
 
-- **Add `scalbn` conformance to the assumptions of §8.5.6.1:** could keep the
-  rows PROVEN, but changes an approved assumption; the owner chose otherwise.
-- **Derive the end bounds of L-triple and of the fallback without the middle
-  inequality:** would remove P-norm for rays; not derived here.
-- **Keep the rows PROVEN with qualifiers:** contradicts the meaning of the label.
+- **Rows 22, 32 and 34 CONDITIONAL on `scalbn` rounding** (the first draft,
+  the owner's decision of 2026-12-14): to be consistent it would also make
+  L-plane, rows 28, 32a and 32b and the side certificates of row 32
+  CONDITIONAL, and rows 6, 9, 10, 12 would need the same review. Replaced by
+  option 1.
+- **Record those parts as not assessed, with a visible limitation:** leaves
+  PROVEN labels that rest on an unstated premise.
+- **A larger η, or allowances that also cover a truncating `scalbn`:** changes
+  approved constants and bands; the counts were not redone for it.
+- **Scale by multiplying with exact powers of two instead of `scalbn`:** the
+  rounding would then follow from FA3, but S and the code change, scaling up
+  from deep in the subnormal range needs two multiplications, and gradual
+  underflow is still an assumption. Not derived.
+- **Keep the rows PROVEN with the present `scalbn` qualifiers:** contradicts
+  the meaning of the label; replaced by FA5. The same objection applies to
+  keeping PROVEN with a qualifier on ‖d‖ for a ray; replaced by decision
+  point 3.
+- **P-norm as an assumption of §8.5.6.1, or a stated accuracy bound of
+  `tryNormalizing`:** would keep the ray forms PROVEN, but the bound is not
+  derived for `tryNormalizing` and FA5 does not give it. Not taken.
+- **A two-sided accuracy bound of `tryNormalizing`** (for example
+  abs(‖d‖ − 1) ≤ c·u, derived from its scaled computation): would remove P-norm
+  and P-dir and cover every row of "Where the length of d enters" at once. Not
+  derived; a possible later task. The owner chose to state the preconditions
+  (2026-12-15).
+- **A world-unit form for a ray that needs no lower bound on ‖d‖:** for a ray
+  N̂_d,s = 1, so the chain could be stated with that factor instead of ‖d‖, and
+  the Lemma W band restated with ‖d‖·sin θ in its denominator. It changes the
+  stated inequality and band and was not derived. Not taken: the owner chose
+  CONDITIONAL (2026-12-15).
+- **Row 29 PROVEN (option B above):** not taken.
 
 ### Changes on acceptance
 
-- §8.5.6.12: rows 22, 32 and 34 CONDITIONAL.
-- §8.5.6.7: the label of L-triple. §8.5.6.10: the label of Lemma W, for its
-  fallback. §8.5.6.9: the label of Lemma BC does not cover a `TriangleHit`
-  certified by the edge certificates of R or S.
-- §8.5.6 status note: name this record.
+- §8.5.6.1: FA5 added and FA3 corrected, as above. The enforcement paragraph
+  says that FA5 is not checked at compile time or at run time.
+- §8.5.6.4: S2 and S7 cite FA5 for the bound 2^(emin−p), and state when
+  `scalbn` is inexact by the exact value, not the result: exact unless
+  abs(x·2ⁿ) < 2^emin (then the error is at most 2^(emin−p), and the result may
+  be 0 or 2^emin) or it overflows. In S2, "becomes zero only if
+  abs(x) < m·2^(emin−p)" becomes "≤": under ties to even a component of
+  exactly m·2^(emin−p) rounds to zero (for example {2, 2^−1074} in `double`);
+  its contribution is still below η.
+- §8.5.6.12, limitation 5: FA5 must also hold in the thread that runs the code
+  (no FTZ or DAZ) and for the platform's `scalbn`.
+- §8.5.6.12, row 32: the qualifiers on `scalbn` rounding and the MSVC spot
+  check are removed; it keeps PROVEN.
+- §8.5.6.12, rows 13, 22, 29, 30, 34, 36, 38 and 39: proposed status cells
+  (the rest of each row unchanged):
+  - Row 13: "CONDITIONAL (ADR-040: the underflow step of P is a term count; A
+    and B are unaffected by it). For a line or ray, criterion A is also
+    CONDITIONAL on P-dir, abs(‖d‖ − 1) ≤ 4.7u (ADR-042)".
+  - Row 30: "PROVEN. For a ray, the clamp T_max of the clip is CONDITIONAL on
+    P-norm, ‖d‖ ≥ 1 − 4.7u (it needs ‖d‖ ≥ 1 − 10u; ADR-042)".
+  - Row 36: "CONDITIONAL (for a ray also on P-norm, through T_max; ADR-042)".
+  - Row 38: "PROVEN. For a line or ray the radius statement is CONDITIONAL on
+    P-dir (criterion A); for a triangle (T3) UNVERIFIED, not derived
+    (ADR-042)".
+  - Row 39: "CONDITIONAL (ADR-040: underflow step is a term count). For a line or
+    ray also on P-dir (criterion A); for a triangle (T3) UNVERIFIED, not
+    derived (ADR-042)".
+  - Row 22: "PROVEN (L-plane for the group {x − a}, ADR-040). For a
+    ray, the world-unit form of L-triple is CONDITIONAL on P-norm,
+    ‖d‖ ≥ 1 − 4.7u, which the middle inequality of its world-unit chain
+    (2^J·E_T,i ≤ 6ε(1 + 12u)·‖d‖·‖wᵢ‖·‖gᵢ‖ + 2^(J+1)·η) needs; no accuracy
+    bound of `tryNormalizing` is stated (ADR-041, ADR-042)".
+  - Row 29: "CONDITIONAL (ADR-041: the underflow step is a term count; no test
+    reaches the worst case; `scalbn` rounding into the subnormal range is
+    assumption FA5, ADR-042)".
+  - Row 34: "PROVEN. For a ray, the world-unit band is CONDITIONAL on
+    P-norm, ‖d‖ ≥ 1 − 4.7u, because it is derived through the world-unit form
+    of L-triple (row 22; ADR-042)".
+  The cells say "PROVEN", not "PROVEN under FA5": FA5 is part of §8.5.6.1,
+  and in this table "PROVEN under X" marks an assumption outside it (rows 50
+  and 51). Rows 32, 28, 32a and 32b, which also rest on FA5, say "PROVEN" too.
+- §8.5.6.7 (L-triple) and §8.5.6.10 (Lemma W, item 3): their [PROVEN] tags
+  name P-norm as the precondition of the world-unit form for a ray, with a
+  reference to this record, so that the text agrees with rows 22 and 34.
+- §8.5.6.8 (T7, T_max) and the tag of Lemma CL: P-norm for a ray; §8.5.6.5
+  (criterion A) and §8.5.6.10 (`ParallelWithinTolerance`, `ContainedInPlane`):
+  P-dir for a line or ray, with a reference to this record.
+- §8.5.6.4, S3 and K3 (§8.5.6.5, line pairs): cite FA5 for the +∞ of an
+  overflowing `scalbn` and for the bound of S2.
+- §8.5.6.12, limitations: P-norm and P-dir are added as preconditions that the
+  library does not check. It concerns the directions that `tryNormalizing` returns,
+  which a caller can neither establish nor check, so it is not a caller
+  obligation.
+- §8.5.6 status note: names this record.
+- DECISIONS index and decision history: the entry of this record, which also
+  names ADR-029 among the records it supplements.
+- §8.5.7: the regression test of FA5 (`test_scalbn_subnormal.cpp`), with its
+  limits (below).
 
 ### Not covered
 
-- Other places that rest on a bound for `scalbn` in the subnormal range are not
-  assessed or changed; rows 6, 10 and 12 and S7 are known to be among them.
-  Row 32b needs a coarser bound than P-round, which FA3 does not state either.
-- The upper bound on ‖d‖ for a ray (from the `isUnit` invariant) and gradual
-  underflow are assumed as in ADR-041 and are not settled here.
-- Nothing was tested for this record. L-norm was not re-derived.
+- The derivations that use the bound of S2 were not re-derived; this record
+  supplies their premise only. The list in "Context" was not searched
+  exhaustively; row 43 also rests on S7, and row 64 (ADR-039) and §8.4 were
+  not checked for it.
+- P-norm and P-dir are stated as preconditions, not derived: no accuracy bound
+  of `tryNormalizing` is established, and the upper bound on ‖d‖ for a ray from
+  the `isUnit` invariant is not revisited. The derivations of T_max and of
+  criterion A (above) were made for this rewrite and checked by no one but the
+  author before round 3; the original Revision 4 derivation of criterion A was
+  not found in the repository. T3 is not derived (above). The search "Where the
+  length of d enters" was made by reading §8.5.6, not by a mechanical check, and
+  the ray point queries and S7's wording are not analyzed.
+- Row 44 (PROVEN), which the first review found to have no written proof, is
+  not addressed.
+- FA5 holds only where it was checked (above). The regression test runs only
+  on the platforms of the CI and of the developer's machines; a test cannot
+  cover compile-time evaluation or a consumer's thread that turns on FTZ or
+  DAZ.
+- Nothing was tested for this record itself. L-norm was not re-derived.

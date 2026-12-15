@@ -11,6 +11,7 @@ arnsf_add_catch_test(arnsf_geometry_tests
         test_plane.cpp
         test_point_queries.cpp
         test_primitives.cpp
+        test_scalbn_subnormal.cpp
         test_transformed.cpp
         test_triangle_normal.cpp
         test_triangle_queries.cpp
