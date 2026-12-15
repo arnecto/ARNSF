@@ -2233,7 +2233,9 @@ session). **Not accepted:** the first critical review left one MAJOR finding
 open, so the text below is as reviewed and is not applied. The finding: the
 claims that L-plane and the side parts need no P-round, and that row 32b keeps
 PROVEN, are not supported, because their written derivations use the same S2
-bound.
+bound. One change after that review: on 2026-12-15, at the owner's request, the
+sufficient bound of P-norm was corrected from 1 − 4.8u to 1 − 4.7u (a MINOR
+finding of that review); the correction has not had a critical review.
 
 **Context.** In §8.5.6, PROVEN is a complete derivation under the assumptions of
 §8.5.6.1, and CONDITIONAL is a derivation under an additional, stated
@@ -2251,7 +2253,7 @@ Two preconditions are named:
   not with GCC or Clang.
 - **P-norm** (rays only). The computed direction d is long enough for the middle
   inequality of the world-unit chain of L-triple,
-  2^J·E_T,i ≤ 6ε(1 + 12u)·‖d‖·‖wᵢ‖·‖gᵢ‖ + 2^(J+1)·η. ‖d‖ ≥ 1 − 4.8u is enough.
+  2^J·E_T,i ≤ 6ε(1 + 12u)·‖d‖·‖wᵢ‖·‖gᵢ‖ + 2^(J+1)·η. ‖d‖ ≥ 1 − 4.7u is enough.
   No accuracy bound of `tryNormalizing` is stated (§8.4).
 
 1. **Row 22 is CONDITIONAL**, for L-triple only: on P-round, and for a ray also
@@ -2273,7 +2275,9 @@ is at most (1 + u)(1 + 2.6u) times the norm of the exact difference: one
 rounding in the difference and the error of L-norm. The underflow parts of the
 scaled vectors and of the norms are far below the spare 2^J·η of the right-hand
 side. So the inequality holds if ‖d‖·(1 + 12u) ≥ (1 + u)²(1 + 2.6u)², that is
-for ‖d‖ ≥ 1 − 4.8u up to terms in u². At ‖d‖ = 1 − 6u this count does not close;
+for ‖d‖ ≥ 1 − 4.8u + (75.76u² + 18.72u³ + 6.76u⁴)/(1 + 12u) exactly. The last
+term is below 76u², far less than 0.1u, so ‖d‖ ≥ 1 − 4.7u is enough. At
+‖d‖ = 1 − 6u this count does not close;
 no counterexample is claimed, and the bound is not shown to be necessary.
 
 ### Alternatives considered

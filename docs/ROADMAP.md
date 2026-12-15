@@ -68,8 +68,8 @@ Recorded 2026-12-14; verify against Git before relying on it.
 - Rows 22 and 34, for a ray: as derived, they need a lower bound on `‖d‖` close
   to 1, which no stated bound provides. Only the middle step of L-triple's chain
   needs it.
-- ADR-041 gives that bound as `1 − 6u`, which is too weak (about `1 − 4.8u` is
-  needed); row 22 says so. The ADR text is unchanged.
+- ADR-041 gives that bound as `1 − 6u`, which is too weak (`1 − 4.7u` is
+  enough); row 22 says so. The ADR text is unchanged.
 - **Decided, not applied:** the owner then chose **CONDITIONAL** for rows 22, 32
   and 34 (2026-12-14). The specification still says PROVEN, because the
   accepted ADR-040 (row-status table: rows 22, 32) and ADR-041 (decision
@@ -79,10 +79,12 @@ Recorded 2026-12-14; verify against Git before relying on it.
   (`claude-opus-5-5`), round 1 of 2: 0 blocker, **1 major open**, 3 minor. The
   major: L-plane (so also Lemma SC, rows 28 and 32a and the side certificates of
   row 32) and row 32b use the same `scalbn` bound, so the record cannot say they
-  do not depend on it. The minors (the sufficient bound is `1 − 4.7u`, not
-  `4.8u`; ADR-029 is supplemented too; the change list omits stating the
-  preconditions) are not applied to the draft. Row 22's "is needed" was
-  corrected to "`1 − 4.7u` is enough" (not reviewed).
+  do not depend on it. Of the minors, the sufficient bound `1 − 4.7u` (not
+  `4.8u`) is applied to the draft, from a cloud session's patch (2026-12-15; a
+  preliminary cloud Opus review found one wording minor, applied; no formal
+  review, so not a round). Not applied: ADR-029 is supplemented too; the change
+  list omits stating the preconditions. Row 22's "is needed" was corrected to
+  "`1 − 4.7u` is enough" (not reviewed).
 - Raised by that review: row 44 (PROVEN) has no written proof, and the natural
   one rests on rows 29 and 32.
 
@@ -225,13 +227,18 @@ comparison, benchmarks, sign-off.
 **not authorized**.
 
 **Waiting on owner**
-- Deferred by the owner (2026-12-14) to a new session: ADR-042 stays Proposed.
-  Not a decision: the coordinating chat recommended then stating the `scalbn`
-  behaviour as an assumption and testing it on MSVC, GCC and Clang.
-- ADR-042's open major finding, one of: make L-plane, rows 28, 32a, 32b and the
-  side parts of row 32 CONDITIONAL too; record them as not assessed, with a
-  visible limitation; or add `scalbn` conformance and gradual underflow to the
-  assumptions of §8.5.6.1 (rows stay PROVEN; row 29 to be re-examined).
+- **Owner decision (2026-12-15), ADR-042's open major finding: option 1.** Add
+  `scalbn` rounding to nearest (ties to even) into the subnormal range, and
+  gradual underflow, to the assumptions of §8.5.6.1; rows stay PROVEN; row 29 to
+  be re-examined; add a regression test of this behaviour to the repository.
+  Not yet done: ADR-042 is still the older draft (Proposed) and must be
+  rewritten, reviewed by a formal `arnsf-reviewer-opus` round, and only then
+  accepted. Evidence so far, from a cloud session (Claude Duet, hashes in
+  `ARNSF-handoff-scalbn`, outside the repository): 1,052,956 cases per build,
+  0 mismatches, GCC 13.3 and Clang 18.1, glibc 2.39, x86-64, `-O0`/`-O2`,
+  `float` and `double`. Not tested: macOS, musl, MinGW, libc++, other glibc
+  versions, AArch64, compile-time evaluation, other rounding modes. MSVC 19.51
+  was spot-checked earlier. The cloud work is not a formal review.
 - Whether a record supplementing ADR-041 should correct `1 − 6u` or record the
   route that needs no bound.
 - Push of this task's commit.
