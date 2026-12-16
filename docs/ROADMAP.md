@@ -1,6 +1,6 @@
 # ARNSF Roadmap
 
-Version 0.17 — 2026-11-24 (Stage 2 scope closed, ADR-035: G-12 not in Stage 2, Math Core scope, `tryClosestPoints(Line, Line)` deferred, UNVERIFIED sign-off policy; geometry decision G-10 approved — not implemented, ADR-034; G-7, G-8, G-9 and G-11 approved 2026-11-22 — not implemented, ADR-029/030/031/032/033; G-1 … G-6 and G-13 approved 2026-11-21, ADR-026/027/028).
+Version 0.17 — 2026-11-24 (status at that date: Stage 2 scope closed, ADR-035: G-12 not in Stage 2, Math Core scope, `tryClosestPoints(Line, Line)` deferred, UNVERIFIED sign-off policy; geometry decision G-10 approved — not implemented, ADR-034; G-7, G-8, G-9 and G-11 approved 2026-11-22 — not implemented, ADR-029/030/031/032/033; G-1 … G-6 and G-13 approved 2026-11-21, ADR-026/027/028).
 
 Phases are ordered by dependency, not by calendar. Each phase has **exit
 criteria** that are checkable; a phase is done when they pass, not when a date
@@ -31,26 +31,61 @@ Current handoff note, **replaced** (not appended to) at the end of each task.
 Recorded 2026-12-16; verify against Git before relying on it.
 
 **Repository state**
-- `main`: this note is committed on top of `32f87e5` (the commit that contains
-  it; see `git log -1`, and `git status` for its push state). `32f87e5` is
-  pushed.
-- `32f87e5` holds `docs/DECISIONS.md` (index row 042 and the ADR-042 section;
-  the rest of ADR-001 to ADR-041 and the index are byte-identical to `45ca6a5`,
-  checked by hash in the earlier task), the new
-  `libs/geometry/tests/test_scalbn_subnormal.cpp`, one line in
-  `libs/geometry/tests/CMakeLists.txt`, and the previous version of this
-  section.
+- `main`: this note is committed on top of `da03072` (the commit that contains
+  it; see `git log -1`, and `git status` for its push state). CI run
+  `49798509940` on `da03072` completed with success (read with `gh run list`,
+  2026-12-16).
+- That commit holds Part 7 (new `closest_points.hpp`, `closest_points.cpp`,
+  `segment_pair_steps.hpp`, `test_closest_points.cpp`, one termination test;
+  CMake and probe changes), the G-10 test definitions and status lines in the
+  specification, and status lines in this file and `README.md`. **CI had not
+  run on this work when this note was written.**
 - Untracked and unrelated: `experiments/matrix4_evidence/output*` (not added).
-- **CI:** the run on `32f87e5` (`49594374683`) completed with success, all jobs
-  (read with `gh run view`, 2026-12-16). CI success does not review the ADR-042
-  text. The commit that contains this note was not yet in CI when written.
 
 **Status**
 - ARNSF Stage 2 (Math Core) is **IN PROGRESS**. Geometry parts 1 to 6 and
-  ADR-040 and ADR-041 are implemented and accepted. Part 7 is **not
-  authorized**.
-- Guarantee row values in the specification are unchanged and the specification
-  is **not** edited: FA5, P-norm and P-dir are not in it yet.
+  ADR-040 and ADR-041 are implemented and accepted.
+- **Part 7 (segment pairs): implemented, accepted by the owner on
+  2026-12-16.**
+  `closestPoints` and `distance` of two segments, procedure SP of §8.5.6.13.
+  Accuracy (row 58) and branch choice near 0 and 1 (row 56) stay UNVERIFIED;
+  finiteness stays CONDITIONAL (abs ≤ Ω/4). Line pairs are deferred.
+- G-10 test definitions approved by the owner on 2026-12-16 (NP-4 and LR-3
+  deferred, NP-1 and NP-2 observation only). Three corrections made after the
+  third review round of that text are **unreviewed**; no round is left there.
+- Guarantee row values are unchanged: FA5, P-norm and P-dir are not in the
+  specification.
+
+**Part 7 review** (`arnsf-reviewer-opus`, `claude-opus-5-5` verified in both
+subagent transcripts, both complete)
+- Round 1: 0 blocker, **1 MAJOR**, 5 minor. The MAJOR: the SB-1 test compared
+  constants with constants and could not fail. It was removed, not replaced.
+- Round 2 (corrections only): 0 blocker, 0 major, 2 minor, both applied.
+  **Those two corrections (test file only) are unreviewed**; the gate has no
+  further round. No defect in the library code was reported in either round.
+
+**Recorded departures from the test requirements** (§8.5.7)
+- **Open:** SB-1 is not implemented: the expression of P7 that derives the K5 constants
+  is not in the repository. The approved table row still names SB-1.
+- Accepted by the owner with Part 7: QC-1 has no floating-point input with x in
+  (1, 1 + u], so the nearest quotients above 1 are tested; DC-1 is not asserted
+  in the FMA contraction build.
+
+**Wording gaps in §8.5.6.13** (from a preliminary external probe of the text,
+not a review round; the specification was not edited for them)
+- λ is used but not defined (only λ_min and η are). Recommended: define
+  λ = 2^(emin − p); MS-1 asserts with that stricter value.
+- Ĉ and N̂_C of a segment pair are not stated. The code uses
+  Ĉ = û_s × v̂_s and its S5 norm in the units of u_s·v_s. Recommended: say so.
+- The product order of the D2 threshold is not stated. The code forms it left
+  to right; with τa = 0 and segment pairs both orders give the same bits (4ε
+  times a norm in [1, 4) is exact). Editorial.
+- P1 does not write the step from R2 on S₂′ to R2 on S₂. Recommended: add it.
+- s = 1 need not reproduce P₁. No test or documentation assumes it for general
+  inputs. Recommended: one sentence in the contract.
+
+The probe's worst-case inputs, run through this build (GCC release), gave the
+same distance errors as its emulation (up to 9.6 u·L). Observation only.
 
 **ADR-042: Proposed, not accepted** (owner decision, 2026-12-16; title
 "Assumption FA5 (subnormal `scalbn` rounding) and the length of ray and line
@@ -102,47 +137,41 @@ directions")
   and no Opus round is left. The specification edits listed in the ADR section
   "Changes on acceptance" are not made.
 
-**FA5 regression test** (`test_scalbn_subnormal.cpp`, tag `[fa5]`)
-- Own integer reference (not the probe's code); hand-computed ties, rounding to
-  zero, tie into the smallest normal, a systematic design, every scaling of nine
-  subnormal significands, 20,000 seeded random cases, `float` and `double`;
-  the `float` reference is also checked against hardware double arithmetic.
-  Checks round-to-nearest and, on x86-64, no FTZ or DAZ. About 0.02 s.
-- Found while writing it: one of my own hand-computed expectations was wrong
-  (a tie between two subnormals); the library was right and the test is
-  corrected.
-- Not run as a mutation test (no deliberately broken `scalbn` was tried).
+**FA5 regression test** (`test_scalbn_subnormal.cpp`, tag `[fa5]`) is
+committed in `32f87e5`; it was not run as a mutation test. GCC 14.2.0, Clang
+19.1.1 and MSVC 19.52 were not run locally.
 
-**Checks run** (record of the earlier task, 2026-12-15, on its then
-uncommitted tree)
-- MSVC 19.51, warnings as errors: Debug 49/49 and Release 50/50 passed
-  (termination tests skipped in Release); new test about 0.02 s.
-- WSL Ubuntu 26.04, glibc 2.43, warnings as errors: GCC 15.2.0 Debug and
-  Release, Clang 21.1.8 (libstdc++) Debug and Release: 51/51 each, 0 warnings.
-  Clang 21.1.8 with libc++ 21, Release: `[fa5]` tests passed (geometry target
-  only).
-- clang-format 22.1.8 (WSL) on `libs`, `tests`, `benchmarks`, clang-tidy 22.1.8
-  on the CI scope (`libs/*/src`, header checks): clean.
-  `tools/check_sources.py --root .` OK; `git diff --check` clean. The test
-  comment edit made after the last full build changed only a comment (format
-  re-checked, not rebuilt).
-- **Not run:** GCC 14.2.0, Clang 19.1.1 (either library), MSVC 19.52 (not
-  installed here); FP2 contraction build, sanitizers, no-exceptions preset,
-  consumer test; macOS, AArch64, musl, MinGW. No CI at that time (for the later
-  run on `32f87e5` see Repository state).
+**Checks run (Part 7)**
+- MSVC, warnings as errors: Debug 50/50, Release 51/51.
+- WSL GCC 15.2: debug, release, checked, relwithdebinfo, asan-ubsan and
+  no-exceptions all passed. Clang 21.1.8: the same presets passed, except that
+  in the last debug run `arnsf_geometry_contraction_tests` hit the 300 s
+  timeout with `ctest -j8` on 2 cores; run alone it passed in 243 s (the new
+  tests take 17 s of it). The full presets ran before the last test-file
+  corrections; the geometry tests were repeated afterwards.
+- clang-tidy 22.1.8 (CI scope plus the new source): no findings.
+  clang-format, `tools/check_sources.py`, `git diff --check`: clean.
+- Not run: CI, GCC 14, Clang 19, libc++, the consumer build, benchmarks (no
+  geometry benchmark was added), the FP2 build on MSVC (it has none).
+- Test time: `arnsf_geometry_tests` took 248 s of its 300 s limit in a local
+  MSVC Debug run; CI's Windows Debug took 69 s before Part 7.
 
 **Not covered / UNVERIFIED**
-- Everything listed in ADR-042 "Not checked" and "Not covered". The
-  derivations using S2 were not re-derived. P-norm is a precondition, not a
-  derived bound. Row 44 has no written proof (not addressed).
-- Inherited items of the earlier Resume here that this task did not touch
+- D2-G1, D2-SB and D2-CERT call the D2 step compiled into the test file, not
+  the library's copy; in the contraction build the two may be fused
+  differently.
+- Everything listed in ADR-042 "Not checked" and "Not covered". Inherited items
   (UNVERIFIED rows, flush-to-zero modes, AArch64, Plane–Plane `Line` accuracy,
   open limitations of parts 3 to 6) remain as recorded in the specification
-  section 8.5.6.12 and the previous roadmap entries.
+  section 8.5.6.12.
 
-**Next task:** none is authorized. Part 7 (segment pairs) is **not authorized**.
+**Next task:** none authorized.
 
 **Waiting on owner**
+- SB-1: record the P7 expression so the test can be written, or accept it as
+  not implemented.
+- The §8.5.6.13 wording gaps above.
+- The ADR-034 row of the DECISIONS index still says "not implemented".
 - ADR-041's `1 − 6u` would be superseded in part by ADR-042 (decision 4) if
   ADR-042 is accepted later.
 - Whether the wider "term count" question (rows 13, 22, 27, 29, 32, 32b, 34,
@@ -291,7 +320,7 @@ artifacts not required (D4).
 | Quaternion | COMPLETE | `quaternion.hpp`, `test_quaternion.cpp`; M0-AC-16, -17 |
 | Transform | COMPLETE | `transform.hpp`, `test_transform.cpp`; M0-AC-16, -17 |
 | Coordinate systems | COMPLETE | Frames, notation and composition (spec §8.1–8.2) with the five convention tests; Euler-angle conversions for the 24 named orders (spec §8.4.5, §8.4.6; `euler.hpp`, `test_euler.cpp`; commit `561301c`, CI run `48874994267`) |
-| Geometric operations | **PARTIAL** (scope per D3, D5) | Algebraic operations exist (dot, cross, rotate, apply, compose, inverse). The stage 2 general-purpose geometry of D3 and D5 (primitives including sphere, box and capsule; distances, projections, closest points, containment, basic intersections) is drafted in spec §8.5 — decisions G-1 … G-6 (ADR-026, ADR-028) and G-13 (ADR-027) approved; G-7 (numerical accuracy, ADR-029) **APPROVED — PARTLY IMPLEMENTED**; G-9 (module form: hybrid static library, ADR-030, clarified by ADR-031) approved; G-11 (public API shape, ADR-032) approved; G-8 (boundary inclusion: closed sets, ADR-033) approved; G-10 (segment and line pair closest points, ADR-034) approved; G-12 closed — not in Stage 2 (ADR-035); `tryClosestPoints(Line, Line)` deferred from Stage 2 (ADR-035). Implemented: the primitive types, their `transformed`, the point queries of line, ray, segment, sphere, box and capsule (accuracy and range UNVERIFIED), and of G-7 the scaling procedure, DEG, `tryNormal`, the `Plane` factories and point queries with their regression tests (S-zero, S-sub and PS-6 in part, spec §8.5.7) and FP1, FP2; `closestPoint`, `distance`, `tryBarycentric` and `flipped` of `Triangle` (accuracy of `closestPoint` and `distance` UNVERIFIED); `intersect` of line, ray, segment and plane with a plane (accuracy of the Plane–Plane line UNVERIFIED); no segment pair or triangle intersection is implemented. Mass properties belong to stage 3, collision-specific geometry to stage 4 |
+| Geometric operations | **PARTIAL** (scope per D3, D5) | Algebraic operations exist (dot, cross, rotate, apply, compose, inverse). The stage 2 general-purpose geometry of D3 and D5 (primitives including sphere, box and capsule; distances, projections, closest points, containment, basic intersections) is drafted in spec §8.5 — decisions G-1 … G-6 (ADR-026, ADR-028) and G-13 (ADR-027) approved; G-7 (numerical accuracy, ADR-029) **APPROVED — PARTLY IMPLEMENTED**; G-9 (module form: hybrid static library, ADR-030, clarified by ADR-031) approved; G-11 (public API shape, ADR-032) approved; G-8 (boundary inclusion: closed sets, ADR-033) approved; G-10 (segment and line pair closest points, ADR-034) approved; G-12 closed — not in Stage 2 (ADR-035); `tryClosestPoints(Line, Line)` deferred from Stage 2 (ADR-035). Implemented: the primitive types, their `transformed`, the point queries of line, ray, segment, sphere, box and capsule (accuracy and range UNVERIFIED), and of G-7 the scaling procedure, DEG, `tryNormal`, the `Plane` factories and point queries with their regression tests (S-zero, S-sub and PS-6 in part, spec §8.5.7) and FP1, FP2; `closestPoint`, `distance`, `tryBarycentric` and `flipped` of `Triangle` (accuracy of `closestPoint` and `distance` UNVERIFIED); `intersect` of line, ray, segment and plane with a plane (accuracy of the Plane–Plane line UNVERIFIED); `closestPoints` and `distance` of two segments (accuracy UNVERIFIED; accepted 2026-12-16); `intersect` of ray and segment with a triangle. Mass properties belong to stage 3, collision-specific geometry to stage 4 |
 | Numerical accuracy | COMPLETE (ADR-035 sign-off policy) | Rules of spec §8.4 (no global epsilon, scaled normalization, relative condition limit, justified tolerances) implemented and tested. Accuracy items marked UNVERIFIED in the specification stay UNVERIFIED and are not guarantees |
 | Tests of math operations | COMPLETE | Unit, property, convention, termination and configure-time tests pass in CI, including the x87 check (commit `c8f2891`, run `48994882900`). A §8.4.7 comparison found 141 of 149 cases covered; the gaps it listed are closed, and the comparison was not repeated. Owner decision 2026-12-12: for the Integration row, a representative set of the new APIs in smoke and consumer is enough. Micro-benchmark baselines: see remaining work 2 |
 
@@ -303,10 +332,11 @@ artifacts not required (D4).
    (spec §8.5.2); the target, floating-point guards, primitive types, their
    `transformed`, the point queries of line, ray, segment, plane, sphere, box
    and capsule, triangle degeneracy, normal and point queries, and intersections with
-   planes and triangles exist (parts 1 to 6 of the split in Resume here);
+   planes and triangles exist (parts 1 to 6 of the implementation split);
    G-11 (ADR-032) is approved: free function templates for every operation
-   (spec §8.5.5). Segment pairs are not
-   implemented. G-8 (ADR-033) is approved: closed sets, G-7 unchanged, `contains`
+   (spec §8.5.5). Segment pairs
+   (`closestPoints` and `distance`) are implemented and accepted (2026-12-16).
+   G-8 (ADR-033) is approved: closed sets, G-7 unchanged, `contains`
    numerically UNVERIFIED (spec §8.5.5.3). G-10 (ADR-034) is approved:
    segment-pair closest points (spec §8.5.5.2, §8.5.6.13); floating-point
    accuracy UNVERIFIED; `tryClosestPoints(Line, Line)` is deferred from
@@ -469,8 +499,8 @@ Scope:
   of line, ray, segment, plane, sphere, box and capsule, and triangle
   degeneracy, normal and point queries implemented; intersections with planes
   implemented), G-8 approved — partly implemented (ADR-033; closed
-  sets), G-10 approved — not implemented (ADR-034; segment and line pair
-  closest points; `tryClosestPoints(Line, Line)` deferred from Stage 2 by
+  sets), G-10 approved — partly implemented (ADR-034; segment pair closest
+  points implemented and accepted, 2026-12-16; `tryClosestPoints(Line, Line)` deferred from Stage 2 by
   ADR-035), G-12 closed — not in Stage 2 (ADR-035)):
   primitives for points,
   directions, lines, rays, segments, planes and triangles, and sphere, box and

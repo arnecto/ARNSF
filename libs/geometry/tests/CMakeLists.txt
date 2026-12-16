@@ -6,6 +6,7 @@ include(ArnsfTesting)
 
 arnsf_add_catch_test(arnsf_geometry_tests
     SOURCES
+        test_closest_points.cpp
         test_intersect_plane.cpp
         test_intersect_triangle.cpp
         test_plane.cpp
@@ -31,7 +32,7 @@ if(NOT MSVC AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$" AND ARNS
     set(_arnsf_fp2_flags -O2 -ffp-contract=fast -mfma)
 
     add_library(arnsf_geometry_contraction STATIC
-        ../src/fp_model.cpp ../src/intersect_plane.cpp ../src/intersect_triangle.cpp ../src/plane.cpp
+        ../src/closest_points.cpp ../src/fp_model.cpp ../src/intersect_plane.cpp ../src/intersect_triangle.cpp ../src/plane.cpp
         ../src/triangle.cpp)
     target_include_directories(arnsf_geometry_contraction
         PUBLIC ../include
@@ -42,7 +43,7 @@ if(NOT MSVC AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$" AND ARNS
     target_compile_options(arnsf_geometry_contraction PRIVATE ${_arnsf_fp2_flags})
 
     arnsf_add_catch_test(arnsf_geometry_contraction_tests
-        SOURCES test_intersect_plane.cpp test_intersect_triangle.cpp test_plane.cpp test_triangle_normal.cpp
+        SOURCES test_closest_points.cpp test_intersect_plane.cpp test_intersect_triangle.cpp test_plane.cpp test_triangle_normal.cpp
             test_triangle_queries.cpp
         LINK arnsf_geometry_contraction
         LABELS geometry)
@@ -61,7 +62,7 @@ arnsf_header_config_checks(geometry fp_model.hpp
 # the closest-point result type compile with `double` and are rejected with `long double`, also where it has 53 digits.
 foreach(_arnsf_primitive IN ITEMS Line Ray Segment Plane Triangle Sphere Box Capsule PointOnLine
         Barycentric TriangleClosestPoint ParametricPoint IntersectionTolerances TriangleHit
-        CoplanarIntersection)
+        CoplanarIntersection ClosestPointPair)
     set(_arnsf_probe "${CMAKE_CURRENT_LIST_DIR}/config/scalar_type_probe.cpp")
     _arnsf_header_probe(geometry/scalar.hpp "${_arnsf_probe}" ${_arnsf_primitive}_double PASS ""
         -DARNSF_PROBE_PRIMITIVE=${_arnsf_primitive})

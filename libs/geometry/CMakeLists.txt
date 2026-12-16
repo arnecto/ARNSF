@@ -4,10 +4,11 @@
 # The primitive types and their non-G-7 procedures (factories, transformed, point queries) are
 # defined in the public headers. The compiled sources hold the G-7 procedures implemented so far
 # (scaling, triangle degeneracy, normal and point queries, Plane factories and point queries,
-# plane and triangle intersections) and the floating-point model guard query.
+# plane and triangle intersections, segment pairs) and the floating-point model guard query.
 
 arnsf_add_module(geometry
     SOURCES
+        src/closest_points.cpp
         src/fp_model.cpp
         src/intersect_plane.cpp
         src/intersect_triangle.cpp

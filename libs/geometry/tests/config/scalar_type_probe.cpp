@@ -7,6 +7,7 @@
 
 #include <arnsf/geometry/box.hpp>
 #include <arnsf/geometry/capsule.hpp>
+#include <arnsf/geometry/closest_points.hpp>
 #include <arnsf/geometry/intersection.hpp>
 #include <arnsf/geometry/line.hpp>
 #include <arnsf/geometry/plane.hpp>

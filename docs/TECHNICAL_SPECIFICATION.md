@@ -1380,7 +1380,9 @@ OB-1 and OB-2 need an ADR is an open owner question.
 > `flipped` of `Triangle`, accepted by the owner, 2026-12-13; the intersections
 > of lines, rays, segments and planes with planes, accepted by the owner,
 > 2026-12-13; the intersections of rays and segments with triangles, accepted
-> by the owner, 2026-12-13). Each further part
+> by the owner, 2026-12-13). The segment-pair operations
+> (`closestPoints` and `distance` for two segments) were implemented on
+> 2026-12-16 and accepted by the owner the same day. Each further part
 > needs a separate authorization. The open items of
 > §8.5.9 are not decided by this approval. This section
 > specifies the stage 2 (Math Core) part of the `geometry` module. Design
@@ -1677,8 +1679,9 @@ primitives; `closestPoint` and `distance` of `Line`, `Ray`, `Segment`,
 `Box` and `Capsule`; `contains` of `Sphere`, `Box` and `Capsule`;
 `isDegenerate`, `tryNormal`, `closestPoint`, `distance`, `tryBarycentric` and
 `flipped` of `Triangle`; `intersect` of `Line`, `Ray`, `Segment` and `Plane`
-with a `Plane`; `intersect` of `Ray` and `Segment` with a `Triangle`. The other
-operations (among them `flipped(Plane)` and the segment-pair operations) are
+with a `Plane`; `intersect` of `Ray` and `Segment` with a `Triangle`;
+`closestPoints` and `distance` of two segments (accepted, 2026-12-16). The other
+operations (among them `flipped(Plane)` and the line-pair operations) are
 not implemented.
 
 - **Free functions.** Every geometry operation is a free function template in
@@ -1763,7 +1766,8 @@ make a result non-finite or wrong, never undefined behaviour.
 | `distance(Line, Line)` | — | **Deferred from stage 2** **[G-10, approved; ADR-034]** |
 
 **Segment and line pairs [G-10, approved; [ADR-034](DECISIONS.md#adr-034--closest-points-for-segment-and-line-pairs-g-10-d1d2-evaluation-clarification)].**
-Not implemented. Notation: the first segment is `P₀ = first.start`,
+The segment-pair operations are implemented (accepted, 2026-12-16); the line-pair
+operations are not. Notation: the first segment is `P₀ = first.start`,
 `P₁ = first.end`, the second `Q₀ = second.start`, `Q₁ = second.end`; D* is the
 exact minimum distance; σ is the sine of the angle between the two directions.
 The numerical procedures are specified in §8.5.6.13.
@@ -1993,8 +1997,8 @@ approved; ADR-035]**, swept or continuous queries, spatial partitioning.
 > queries. `closestPoint(Triangle)` is implemented too and has no G-7
 > guarantee (§8.5.6.6). The intersections with planes (criteria A, B and P,
 > Plane–Plane) and the ray and segment intersections with triangles (T1–T7,
-> with ADR-039) are implemented; the segment-pair and line-pair procedures are
-> not implemented.
+> with ADR-039) and the segment-pair procedure are implemented; the line-pair
+> procedure is not implemented.
 > Of the regression tests of §8.5.7, only those of the implemented procedures
 > and FP1 have been executed. The labels **PROVEN**, **CONDITIONAL**, **UNVERIFIED** and
 > **NOT APPLICABLE** describe the status of the mathematical derivations, not
@@ -2868,7 +2872,8 @@ Rows 48–63 are recorded by G-10 (ADR-034); their procedures and proofs are in
 
 ##### 8.5.6.13 Segment-pair and line-pair procedures [G-10, approved; ADR-034]
 
-Not implemented. Notation as in §8.5.5.2 ("Segment and line pairs"); ε, u, λ,
+Procedure SP is implemented (`closest_points.cpp`; accepted, 2026-12-16); the
+line-pair part is not. Notation as in §8.5.5.2 ("Segment and line pairs"); ε, u, λ,
 η, Ω and B_T as in §8.5.6.1–§8.5.6.3. Exact quantities: u = P₁ − P₀,
 v = Q₁ − Q₀, r = P₀ − Q₀, a = u·u, b = u·v, c = v·v, d = u·r, e = v·r,
 Δ = ac − b² = ‖u × v‖².
@@ -3224,21 +3229,153 @@ with normal (−3, 0, 5) normalized; E2 = (0, H/2, −H).
 | SU-6 | Zero-length segment at (601u, H, 300.5u), plane with normal (−1, 0, 2) normalized (the point is exactly on it) | `ParametricPoint{0, start}` | G1 of P under underflow |
 | SU-7 | Triangle (0,0,0), (3,0,1), (0,7,1); segment from (3, 21, 4)·2⁻⁵⁴² (`float` (15, 7, 6)·2⁻⁷⁹), exactly on the plane, to (0, 0, 1) | the start's side is not certified; a `NoIntersection` is uncertified and its band holds | the certificate as the test evaluates it (the library computes none). It fails only if that evaluation uses both one exponent for the two endpoints and an unscaled norm: with its own group per endpoint the scaled and unscaled norms of the start coincide, and with the scaled norm the choice of group changes nothing, so neither choice is tested on its own. With both, it fails where the computed height is then nonzero (it is with MSVC without contraction; the test does not assert it) |
 
-**G-10 test requirements [G-10, approved; ADR-034].** Proposed; none has
-been written or executed. Exact-arithmetic checks use the oracle of §10.6a.
+**G-10 test requirements [G-10, approved; ADR-034].** The segment-pair groups
+are implemented in `libs/geometry/tests/test_closest_points.cpp` (2026-12-16);
+the line-pair tests, including NP-4 and LR-3, are deferred. Exact-arithmetic
+checks use the oracle of §10.6a. Not implemented, or implemented short of the
+text (the QC-1 and DC-1 departures accepted by the owner, 2026-12-16; SB-1
+stays open):
+SB-1 is not implemented, because the expression of P7 that derives the K5
+constants is not recorded, and a comparison of the listed values with the
+recorded ones cannot fail;
+QC-1 has no input with x ∈ (1, 1 + u]: after scaling, n and d lie in [1, 2) on a
+grid of spacing 2u, so x > 1 implies x > 1 + u, and the test uses the nearest
+quotients above 1, (2 − ε)/(2 − 2ε) and 2/(2 − ε);
+DC-1 is not asserted in the contraction build, where the test's own norm may be
+fused differently.
 
 | Group | Tests |
 |---|---|
 | Exact oracle | R2-LEM (the R2 lemma, u, v ≠ 0); SB-1 (exact derived constants ≤ the recorded bounds of K5); SSA-EX (SS-A against exhaustive exact minimization: b > 0, b < 0, b = 0, all edges and corners); BND-1 (branch agreement at t₁ ∈ {0, 1}) |
 | MS / QC | MS-1: zero terms, subnormal coefficients, exponent gaps up to the full range, exact and near cancellation; asserts row 52 against the oracle. MS-2: p = 1000, x = 2⁻¹⁰⁷⁴, q = −100, y = 1 (scaling both terms by max(p, q) fails it). QC-1: E ∈ {−1, 0, 1}, x ∈ (1, 1 + u], n = 0, subnormal n |
-| Classification | D2-G1 (exactly parallel → `parallel`), D2-SB (`parallel` ⇒ oracle σ ≤ 6.8285ε), D2-CERT (`non-parallel` ⇒ oracle σ > 1.1715ε); NP-4 (D1 recomputed in the specified order); LR-3 (D1 `nullopt` for directions that are not exactly parallel) |
+| Classification | D2-G1 (exactly parallel → `parallel`), D2-SB (`parallel` ⇒ oracle σ ≤ 6.8285ε), D2-CERT (`non-parallel` ⇒ oracle σ > 1.1715ε); NP-4 and LR-3 (test D1) are deferred, see the line-pair row |
 | Exact-parallel R2 | SS-1 to SS-12, SS-16, each compared with the oracle |
 | SS-8 (reversal) | (a) Oracle: in exact arithmetic, reversing the second segment leaves s and both points unchanged and gives t′ = 1 − t. (b) Bitwise assertion only for verified cases: the test replays every floating-point operation of procedure SP for both runs and checks each rounded result against its exact value; only if all are exact does it assert s, pointOnFirst and pointOnSecond bitwise equal and t′ = 1 − t exactly. SS-8's inputs pass this check by hand; the test must re-verify them mechanically. (c) All other cases: observation only (UNVERIFIED) |
 | Near-parallel representative | CE-1 (binary64: (0,0,0)–(1,0,0) vs (0,0,0)–(1,2⁻⁵³,0): `parallel`, s = t = 0.5, distance 2⁻⁵⁴, D* = 0; binary32 analogue with 2⁻²⁴: distance 2⁻²⁵), CE-1×2⁶⁰ (distance 64, D* = 0), CE-2 ((0,0,0)–(1,0,0) vs (0,−2⁻⁵⁵,0)–(1,3·2⁻⁵⁵,0): `parallel`, R2 distance 2⁻⁵⁵, D* = 0 at s* = t* = ¼) |
 | Range | RG-1: coordinates near ±Ω/4 with large differences between e_u, e_v, e_r → finite results |
-| Line pairs (deferred from Stage 2 with the operation, ADR-035) | LR-1 (origin coordinates 2⁹⁷⁴ violate the B_T/2 precondition → `ARNSF_ASSERT` termination test); LR-2 (asserted only after the pre-implementation item); LL-1 to LL-6 (`nullopt` cases only) |
+| Line pairs (deferred from Stage 2 with the operation, ADR-035) | LR-1 (origin coordinates 2⁹⁷⁴ violate the B_T/2 precondition → `ARNSF_ASSERT` termination test); LR-2 (asserted only after the pre-implementation item); LL-1 to LL-6 (`nullopt` cases only); NP-4 (D1 recomputed in the specified order); LR-3 (D1 `nullopt` for directions that are not exactly parallel) |
 | Accuracy | Observation only, no assertion: NP-1(b), NP-2(c), SS-17 under general rotations |
 | Consistency | DC-1 (`distance` is bitwise equal to the length of the returned pair); DET-1 (two identical runs) |
+
+**Definitions of the named G-10 tests [APPROVED — owner, 2026-12-16].**
+The rows above name SS-1 to SS-12, SS-16, SS-17, NP-1(b), NP-2(c) and NP-4
+without defining them (SS-8 only in part: no inputs). The definitions below are
+accepted, including SS-13 to SS-15. With the approval the owner deferred NP-4
+and LR-3 together with the line-pair operation, and kept NP-1 and NP-2 as
+observations only (no assertion on the computed result). The three corrections
+made after the third review round of this text were not reviewed, and no review
+round is left for that gate.
+
+*Origin.* The inputs and expected values were recovered from the G-10 design
+analysis of 2026-11-22 (two drafts, the second revising the first), which was
+never committed: it survives only in a local session transcript (session
+`3ceeabf7-d10f-4a17-b429-5750d4fb6b5a`), which is not durable. Those drafts
+were proposals made before ADR-034 and were never approved. Rows marked
+**recovered** repeat the inputs and stated results of the drafts; rows marked
+**changed** differ and say how; "recovered intent" means the assertion is the
+drafts' but the inputs are those of the changed (a) row. Where a draft stated
+only some of s, t, the points and the distance, the others (in the SS table,
+in SS-16 and in NP-1(b)) are **new** derivations. So are D* = 1 and the excess
+statement in the NP-2 rows and the computed NP-2 result quoted under
+"Near-parallel pairs"; the drafts gave no NP-2 values. The drafts also had SS-13 to SS-15 and
+NP-3, which the approved rows do not name.
+
+*Segment pairs.* S₁ is the first argument, S₂ the second, each written
+start–end; `float` and `double`. Expected values: s, t, `pointOnFirst` /
+`pointOnSecond`, distance. Assert s, t and both points with `==` (so −0 equals
++0; only the SS-8 row is bitwise) and the distance `==` `std::sqrt(T(D²))`,
+where D² is the integer square of the listed distance. The oracle of §10.6a
+checks the listed values: D² is the exact minimum and the exact squared
+distance of the returned points equals D². The oracle has no box minimizer, so
+the test computes the minimum with the oracle's rationals as the smallest value
+over these candidates (s, t): each of the four endpoints with its clamped
+projection onto the other segment, and, when Δ ≠ 0 and it lies in [0,1]², the
+stationary point ((be − cd)/Δ, (ae − bd)/Δ) (SS-15 needs it). A zero-length
+segment takes parameter 0, also as the other segment of a projection. These
+suffice: on each edge of the box the squared distance is convex, so the edge
+minimum is the clamped projection; a minimum inside the box is a stationary
+point, the one above when Δ ≠ 0; and when Δ = 0 the minimizers form a line or
+the whole plane, so if one lies inside the box, one also lies on its boundary.
+Every product in these cases is exact, so the tests also run in the
+contraction build FP2. For these inputs the values follow from the specified operation
+sequence (§8.5.7, "follows exactly"); they are not an accuracy guarantee for
+other inputs.
+
+| Id | S₁ ; S₂ | Expected | Checks | Origin |
+|---|---|---|---|---|
+| SS-1 | (0,0,0)–(4,0,0) ; (1,1,0)–(3,1,0) | 0.5, 0.5; (2,0,0)/(2,1,0); 1 | R2: parallel, overlapping, not collinear | recovered |
+| SS-2 | (0,0,0)–(1,0,0) ; (3,1,0)–(5,1,0) | 1, 0; (1,0,0)/(3,1,0); √5 | R2: parallel, disjoint | recovered |
+| SS-3 | (0,0,0)–(1,0,0) ; (3,0,0)–(5,0,0) | 1, 0; (1,0,0)/(3,0,0); 2 | R2: collinear, disjoint | recovered |
+| SS-4 | (0,0,0)–(1,0,0) ; (1,0,0)–(2,0,0) | 1, 0; (1,0,0)/(1,0,0); 0 | R2: touching (G-8) | recovered |
+| SS-5 | (0,0,0)–(2,0,0) ; (1,0,0)–(3,0,0) | 0.75, 0.25; (1.5,0,0)/(1.5,0,0); 0 | R2: partial overlap | recovered |
+| SS-6 | (0,0,0)–(4,0,0) ; (1,0,0)–(2,0,0) | 0.375, 0.5; (1.5,0,0)/(1.5,0,0); 0 | R2: one inside the other | recovered |
+| SS-7 | (0,0,0)–(2,0,0) ; (0,0,0)–(2,0,0) | 0.5, 0.5; (1,0,0)/(1,0,0); 0 | R2: identical | recovered |
+| SS-8 | SS-5 and SS-5 with S₂ = (3,0,0)–(1,0,0) | reversed run: 0.75, 0.75; (1.5,0,0)/(1.5,0,0); 0 | reversal; assertions as in the SS-8 row above | recovered inputs; the assertion rule is the approved row |
+| SS-9 | (0,0,0)–(2,0,0) ; (2,0,0)–(0,0,0) | 0.5, 0.5; (1,0,0)/(1,0,0); 0 | R2: identical, reversed | recovered |
+| SS-10 | (1,1,0)–(1,1,0) ; (0,0,0)–(2,0,0) | 0, 0.5; (1,1,0)/(1,0,0); 1 | Z: first has zero length | recovered |
+| SS-11 | (0,0,0)–(2,0,0) ; (3,1,0)–(3,1,0) | 1, 0; (2,0,0)/(3,1,0); √2 | Z: second has zero length | recovered |
+| SS-12 | (0,0,0)–(0,0,0) ; (0,3,4)–(0,3,4) | 0, 0; (0,0,0)/(0,3,4); 5 | Z: both have zero length | recovered |
+| SS-13 | (0,0,0)–(2,0,0) ; (1,1,0)–(1,3,0) | 0.5, 0; (1,0,0)/(1,1,0); 1 | SS-A: endpoint–interior | recovered; not named above |
+| SS-14 | (0,0,0)–(1,0,0) ; (2,1,0)–(2,3,0) | 1, 0; (1,0,0)/(2,1,0); √2 | SS-A: endpoint–endpoint | recovered; not named above |
+| SS-15 | (−1,0,0)–(1,0,0) ; (0,−1,1)–(0,1,1) | 0.5, 0.5; (0,0,0)/(0,0,1); 1 | SS-A: interior–interior, skew | recovered; not named above, but SS-16 uses it |
+| SS-16 | SS-1, SS-5 and SS-15 with the arguments swapped | SS-1: 0.5, 0.5; (2,1,0)/(2,0,0); 1. SS-5: 0.25, 0.75; (1.5,0,0)/(1.5,0,0); 0. SS-15: 0.5, 0.5; (0,0,1)/(0,0,0); 1 | argument order, for these three inputs only (swapping is not bitwise in general) | recovered |
+
+The approved table files SS-1 to SS-12 and SS-16 under "Exact-parallel R2".
+That label is approximate: SS-10 to SS-12 take the zero-length branch Z, and
+SS-16 includes SS-15, which takes SS-A.
+
+*SS-17 (rigid motion).* (a) SS-1 to SS-15
+under each of the 24 rotations that are signed axis permutations, each followed
+by the translations (0,0,0), (8,−16,32), (2¹⁰,2¹⁰,−2¹⁰) and (−2²⁰,0,2²⁰).
+The test builds the moved inputs and checks with the oracle that no coordinate
+was rounded; then s, t and the distance `==` those of the unmoved case and both
+points `==` the moved points.
+(b) General rotations: observation only, as the approved "Accuracy" row says.
+**Changed:** the first draft used random motions; the second limited equality
+to motions that change no floating-point value and listed axis permutations,
+sign flips and power-of-two translations. The lists of rotations and
+translations in (a) are **new**.
+
+*Near-parallel pairs.* NP-1 and NP-2 are recovered in intent. Both first-draft
+inputs are changed: NP-1's fails for `float`, and NP-2's (`double` only in the
+drafts) fails altogether. Running NP-2 for `float` as well is **new**. **As
+named, neither NP-1 nor NP-2 asserts anything about the library's output:** (a)
+checks only that the input lies on the intended side of D2 (the test recomputes
+it); NP-1(b) and NP-2(c) are observations; NP-2(b) is exact arithmetic. The computed result is nevertheless
+fixed by the specified operation sequence (NP-1: s = 0.25, t = 0,
+(1,0,0)/(1,1,0), distance 1; NP-2: s = t = 0.5, (2,−1,0)/(2,2⁻⁶¹,0),
+distance 1). No such assertion is made: the owner kept NP-1 and NP-2
+observation only (2026-12-16).
+
+| Id | Setup | Assertion | Origin |
+|---|---|---|---|
+| NP-1(a) | S₁ (0,0,0)–(4,0,0); S₂ (1,1,0)–(3, 1 + δ, 0), δ = 2⁻²⁰ (`double`), 2⁻¹⁰ (`float`) | D2, recomputed in the specified order, is `non-parallel` | **changed**: for `float` the drafts' δ = 2⁻²⁰ gives σ ≈ 4ε, inside the gray zone, and D2 as specified returns `parallel` |
+| NP-1(b) | As NP-1(a) | Observation only: record s, t, the points and the distance beside the exact minimum (s = 0.25, t = 0, (1,0,0)/(1,1,0), distance 1) | recovered intent; s, t and distance are **new**; observation only, as the approved "Accuracy" row says |
+| NP-2(a) | S₁ (0,−1,0)–(4,−1,0); S₂ (1,0,0)–(3, 2⁻⁶⁰, 0) | D2, recomputed in the specified order, is `parallel` | **changed**: the drafts' S₂ end y = 1 + 2⁻⁶⁰ is not representable in either type, so their pair was exactly parallel. This is the same configuration moved by (0,−1,0) |
+| NP-2(b) | As NP-2(a) | Exact arithmetic only: d_R2 − D* ≤ 2σ‖v‖, with D* = 1 from the oracle (a case of R2-LEM) | recovered intent |
+| NP-2(c) | As NP-2(a) | Observation only: record the computed distance beside D*. The excess is far below one rounding unit, so the record shows nothing about accuracy | recovered intent |
+
+*NP-4 and LR-3 (test D1; deferred, owner, 2026-12-16).* The second draft's
+NP-4: line pairs just above the D1 threshold, D1 recomputed in the specified
+order, a value is returned if and only if the computed fl‖d₁ × d₂‖ > 2ε. LR-3
+above has the same subject. Both assert the result of
+`tryClosestPoints(Line, Line)`, which is deferred (ADR-035), and no Stage 2
+operation uses D1; both are deferred with that operation, as LR-1, LR-2 and
+LL-1 to LL-6 are.
+
+The other cases that the G-10 review record (§11, item 4) lists as missing are
+not covered by these definitions and remain open.
+
+*Not defined:* NP-3 (its subject is LR-3's) and the drafts' LL-1 to LL-6
+definitions (deferred with the line pair).
+
+*Checks made before the approval.* A bit-level emulation of procedure SP, D2 and
+the S5 norm (exact rationals with rounding to nearest-even, `double` and
+`float`; not C++, no contraction, no signed zero) reproduced the SS-1 to SS-16
+values, D*² from an exact minimization, the SS-17(a) equalities (2 880 runs),
+the NP-1 and NP-2 findings and NP-2(b) on the exact R2 pair. The script is
+outside the repository, so these runs cannot be repeated from it.
+
 
 #### 8.5.8 Later-stage content of the module (not stage 2)
 
@@ -3267,7 +3404,7 @@ stages:
 | G-7 | Numerical thresholds, degeneracy, triangle sidedness and intersection classification | **APPROVED — PARTLY IMPLEMENTED** (owner, 2026-11-22; [ADR-029](DECISIONS.md#adr-029--numerical-accuracy-of-stage-2-geometry-tolerances-scaling-certificates-and-uncertainty-bands); Revision 9 with the clarification of tests Z-2 and E-1) | §8.5.6: IEEE floating-point model FA; three tolerance classes with default 0 plus derived rounding allowances; power-of-two scaling S1–S7; cached plane factor `k̂`; certificates and quantified uncertainty bands (Lemma BC, Lemma SC); double-sided triangles; `CoplanarIntersection`, `DegenerateTriangle` and `ParallelWithinTolerance` results (amending the result lists of ADR-028); regression tests as listed in §8.5.7 | Superseded draft: `√ε` defaults, coplanar overlap and degenerate triangles reported as no hit; single-sided triangle test; caller-supplied thresholds only |
 | G-8 | Boundary inclusion | **APPROVED** (owner, 2026-11-22; [ADR-033](DECISIONS.md#adr-033--boundary-inclusion-semantics-closed-sets-g-8)) — partly implemented (point containment) | Approach A: every primitive is a closed set (§8.5.4); boundary contact is intersection through the existing G-6/G-7 alternatives; the G-7 tie rule (a computed zero counts as included) and all §8.5.6 procedures, certificates and bands are unchanged; `contains` has a mathematical contract (closed set; tolerance overload inclusive, absolute, may be negative) separate from its floating-point implementation, whose numerical status is UNVERIFIED and outside G-7 (§8.5.5.3); no new API, classification, flag or tolerance. Watertight-mesh rules and solid–solid tangency are deferred to stage 4 | Open sets; half-open (tie-breaking) conventions; three-way inside/on/outside classification; a certification flag on `contains` |
 | G-9 | Module form | **APPROVED** (owner, 2026-11-22; [ADR-030](DECISIONS.md#adr-030--geometry-module-form-hybrid-static-library), clarified by [ADR-031](DECISIONS.md#adr-031--g-9-clarifications-procedure-placement-scalar-types-and-fp2)) — partly implemented | Hybrid static library `arnsf_geometry` (§8.5.2): class templates, layouts, trivial accessors, tolerance and result types and declarations in public headers; every G-7 procedure and the computation of `k̂` in compiled sources built with ARNSF's floating-point flags, explicitly instantiated for `float` and `double` only; G-7 guarantees unchanged | Header-only templates like `math` (the earlier draft: consumer flags would compile the G-7 procedures); fully compiled with every member out of line (no benefit for trivial members) |
-| G-10 | Parallel segment pairs and closest-points semantics | **APPROVED** (owner, 2026-11-24; [ADR-034](DECISIONS.md#adr-034--closest-points-for-segment-and-line-pairs-g-10-d1d2-evaluation-clarification)) — not implemented | §8.5.5.2 and §8.5.6.13: `closestPoints(Segment, Segment)` returns `ClosestPointPair<T>`; D2 (τa = 0) selects SS-A (`non-parallel`: the minimizer in exact arithmetic) or R2 (`parallel`: the overlap midpoint, a representative within 2σ‖Q₁ − Q₀‖ of D* when not exactly parallel); one-way D1/D2 guarantees (K5); `distance(Segment, Segment)` is the length of the returned pair; `tryClosestPoints(Line, Line)` returns `nullopt` exactly for D1 `parallel`, with an asserted B_T/2 precondition; `distance(Line, Line)` deferred; separate scaling groups, MS, QC/CQ and procedure SP; segment-pair finiteness conditional on abs ≤ Ω/4; floating-point accuracy UNVERIFIED; no caller angular tolerance | The draft rule (s from the second segment's start only); renaming or a tagged result; better-of-candidates; a common scaling group; `distance(Line, Line)` via the distance from `second.origin()`; scaling a mixed sum by max(p, q) |
+| G-10 | Parallel segment pairs and closest-points semantics | **APPROVED** (owner, 2026-11-24; [ADR-034](DECISIONS.md#adr-034--closest-points-for-segment-and-line-pairs-g-10-d1d2-evaluation-clarification)) — segment pairs implemented (accepted, 2026-12-16), line pairs not | §8.5.5.2 and §8.5.6.13: `closestPoints(Segment, Segment)` returns `ClosestPointPair<T>`; D2 (τa = 0) selects SS-A (`non-parallel`: the minimizer in exact arithmetic) or R2 (`parallel`: the overlap midpoint, a representative within 2σ‖Q₁ − Q₀‖ of D* when not exactly parallel); one-way D1/D2 guarantees (K5); `distance(Segment, Segment)` is the length of the returned pair; `tryClosestPoints(Line, Line)` returns `nullopt` exactly for D1 `parallel`, with an asserted B_T/2 precondition; `distance(Line, Line)` deferred; separate scaling groups, MS, QC/CQ and procedure SP; segment-pair finiteness conditional on abs ≤ Ω/4; floating-point accuracy UNVERIFIED; no caller angular tolerance | The draft rule (s from the second segment's start only); renaming or a tagged result; better-of-candidates; a common scaling group; `distance(Line, Line)` via the distance from `second.origin()`; scaling a mixed sum by max(p, q) |
 | G-11 | API shape | **APPROVED** (owner, 2026-11-22; [ADR-032](DECISIONS.md#adr-032--geometry-public-api-shape-g-11)) — partly implemented | §8.5.5: free function templates for every operation; static member factories and member accessors; canonical argument order without reversed overloads; tolerances last (separate `IntersectionTolerances<T>` overloads for intersections); `try…` for every `std::optional` return (`barycentric` renamed `tryBarycentric`), `is…` for predicates; `transformed`, `flipped` kept; read-only internal access to private state through `detail::PlaneAccess` | Member functions on primitives; a mixed member/free style; reversed-order overloads; a public or `detail/` header accessor for `k̂` |
 | G-12 | Surface variants and measures | **APPROVED** (owner, 2026-11-24; [ADR-035](DECISIONS.md#adr-035--stage-2-scope-closure)) | Not in stage 2: closest-point and distance operations stay solid-only; surface-only variants are outside stage 2; volume and area are deferred to stage 3 with the mass properties; no stage 2 work added | Add surface closest points and volume/area as general geometry in stage 2 |
 | G-13 | Construction form of `Plane`, `Sphere`, `Box`, `Capsule` (raised while applying G-2) | **APPROVED with refinement** (owner, 2026-11-21; ADR-027) | Validated construction: private members, read-only accessors, no setters, `std::optional` factories, valid default states; `Segment` and `Triangle` stay aggregates. No factory normalizes silently: `Plane::tryFromPointNormal` validates a unit normal, normalization only through `tryNormalizingFromPointNormal`; unit length checked with the `isUnit` rule (§8.5.4) | Aggregates with invariants as preconditions plus `isValid` |
@@ -3283,12 +3420,13 @@ origin `p₀` (owner, 2026-12-13: (C × V)/‖C‖² with Kahan `std::fma` diffe
 of products for C and V, `d₁, d₂` scaled together, direction unchanged;
 accuracy UNVERIFIED; §8.5.6.5, recorded in ADR-038); the zero-length segment
 against a triangle (owner, 2026-12-13: x − vᵢ gets its own exponent j_r;
-certificate and band CONDITIONAL; §8.5.6.8, recorded in ADR-039).
+certificate and band CONDITIONAL; §8.5.6.8, recorded in ADR-039); the G-10 test definitions (owner, 2026-12-16:
+the definitions of §8.5.7 approved, NP-4 and LR-3 deferred with the line pair,
+NP-1 and NP-2 observation only).
 
 | Item | Needed before |
 |---|---|
 | Line–Triangle intersection: listed in the roadmap scope (D3), not defined here | Stage 2 sign-off |
-| G-10 tests named but not defined (SS-1 … SS-12, SS-16, SS-17, NP-1(b), NP-2(c), NP-4), and whether test D1 exists in Stage 2 although `tryClosestPoints(Line, Line)` is deferred (LR-3, NP-4) | Segment pairs |
 
 ### 8.6 `dynamics` module (rigid bodies, Phase 2+)
 
@@ -3849,5 +3987,5 @@ Summary — details and licensing in [DEPENDENCIES.md](DEPENDENCIES.md):
 | O-12 | Audit notes not yet incorporated: convergence-order tests must avoid integrators that are exact for the reference solution; exact large-angle pendulum reference; "numerical stability" as its own category in §10.1; ω_max estimate and XPBD wording in §8.9; calibration-vs-verification separation for the axial bar; plasticity strain definition; rigid–deformable coupling risks; D2 chunking in the task interface (ADR-016); CCD for vehicles; float/GPU implications of ADR-009; scaling-benchmark methodology | OPEN | Before the phase each note concerns (Phase 2–7) |
 | O-13 | Stage of solid primitive shapes (sphere, box, capsule) and of shape mass properties | **RESOLVED** — owner decision D5 (ROADMAP.md): primitives in stage 2, mass properties in stage 3, collision-shape use in stage 4; types defined once | — |
 | O-14 | Whether verified CI build artifacts are appropriate at Master stage 1 | **RESOLVED** — owner decision D4 (ROADMAP.md): not required at stage 1; may be revisited on concrete need; releases/packaging/installation stay in stage 9 | — |
-| O-15 | Stage 2 general-purpose geometry design decisions G-1 … G-12 (§8.5.9) | **RESOLVED** — G-1 … G-5 (ADR-026) and G-6 (ADR-028) approved 2026-11-21; G-7 (ADR-029), G-8 (ADR-033), G-9 (ADR-030, clarified by ADR-031) and G-11 (ADR-032) approved 2026-11-22 (G-7, G-8, G-9 and G-11 partly implemented); G-10 (ADR-034) approved 2026-11-24, not implemented; G-12 (ADR-035) approved 2026-11-24: not in stage 2 | Before stage 2 geometry is implemented |
+| O-15 | Stage 2 general-purpose geometry design decisions G-1 … G-12 (§8.5.9) | **RESOLVED** — G-1 … G-5 (ADR-026) and G-6 (ADR-028) approved 2026-11-21; G-7 (ADR-029), G-8 (ADR-033), G-9 (ADR-030, clarified by ADR-031) and G-11 (ADR-032) approved 2026-11-22 (G-7, G-8, G-9 and G-11 partly implemented); G-10 (ADR-034) approved 2026-11-24, partly implemented (segment pairs, accepted 2026-12-16); G-12 (ADR-035) approved 2026-11-24: not in stage 2 | Before stage 2 geometry is implemented |
 | O-16 | Construction form of `Plane`, `Sphere`, `Box`, `Capsule` — decision G-13 (§8.5.9) | **RESOLVED** — approved with refinement 2026-11-21 (ADR-027): validated construction, no silent normalization | — |
