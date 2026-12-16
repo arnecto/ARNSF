@@ -28,20 +28,22 @@ the technical phases.
 ## Resume here
 
 Current handoff note, **replaced** (not appended to) at the end of each task.
-Recorded 2026-12-15; verify against Git before relying on it.
+Recorded 2026-12-16; verify against Git before relying on it.
 
 **Repository state**
-- `main`: this task is **committed on top of `45ca6a5`** (one commit, the one
-  that contains this note; see `git log -1`). **Not pushed**, so `main` is one
-  commit ahead of `origin/main` (`45ca6a5`).
-- The commit holds `docs/DECISIONS.md` (index row 042 and the ADR-042 section;
-  the rest of ADR-001 to ADR-041 and the index are byte-identical to the
-  previous HEAD, checked by hash), the new
+- `main`: this note is committed on top of `32f87e5` (the commit that contains
+  it; see `git log -1`, and `git status` for its push state). `32f87e5` is
+  pushed.
+- `32f87e5` holds `docs/DECISIONS.md` (index row 042 and the ADR-042 section;
+  the rest of ADR-001 to ADR-041 and the index are byte-identical to `45ca6a5`,
+  checked by hash in the earlier task), the new
   `libs/geometry/tests/test_scalbn_subnormal.cpp`, one line in
-  `libs/geometry/tests/CMakeLists.txt`, and this section.
+  `libs/geometry/tests/CMakeLists.txt`, and the previous version of this
+  section.
 - Untracked and unrelated: `experiments/matrix4_evidence/output*` (not added).
-- **CI:** the run on `45ca6a5` (`49548508529`) completed with success (read
-  with `gh run list`, 2026-12-15). This task's commit has not run in CI.
+- **CI:** the run on `32f87e5` (`49594374683`) completed with success, all jobs
+  (read with `gh run view`, 2026-12-16). CI success does not review the ADR-042
+  text. The commit that contains this note was not yet in CI when written.
 
 **Status**
 - ARNSF Stage 2 (Math Core) is **IN PROGRESS**. Geometry parts 1 to 6 and
@@ -50,8 +52,9 @@ Recorded 2026-12-15; verify against Git before relying on it.
 - Guarantee row values in the specification are unchanged and the specification
   is **not** edited: FA5, P-norm and P-dir are not in it yet.
 
-**ADR-042: still Proposed, not accepted** (title now "Assumption FA5 (subnormal
-`scalbn` rounding) and the length of ray and line directions")
+**ADR-042: Proposed, not accepted** (owner decision, 2026-12-16; title
+"Assumption FA5 (subnormal `scalbn` rounding) and the length of ray and line
+directions")
 - Content: assumption FA5; preconditions **P-norm** (‖d‖ ≥ 1 − 4.7u, ray) for
   the world-unit forms of rows 22 and 34 and the T_max clamp (rows 30 and 36),
   and **P-dir** (abs(‖d‖ − 1) ≤ 4.7u, line or ray) for criterion A (row 13, and
@@ -92,10 +95,12 @@ Recorded 2026-12-15; verify against Git before relying on it.
     subnormal reach (pre-existing); rows 38 and 39 for lines and rays need only
     the lower bound, so P-dir is stronger than necessary; T3 sufficiency (the
     reviewer's sketch suggests P-dir suffices, not derived).
-- Checks needed for acceptance, not done: the owner's decision on the points
-  above, and then the specification edits listed in the ADR section "Changes
-  on acceptance".
-
+- **Owner decision, 2026-12-16:** ADR-042 remains **Proposed**. T3 is not to be
+  derived for now, so the triangle forms of rows 38 and 39 remain
+  **UNVERIFIED**. The specification is not edited.
+- The gate is **not closed**: the text as corrected after round 3 is unreviewed
+  and no Opus round is left. The specification edits listed in the ADR section
+  "Changes on acceptance" are not made.
 
 **FA5 regression test** (`test_scalbn_subnormal.cpp`, tag `[fa5]`)
 - Own integer reference (not the probe's code); hand-computed ties, rounding to
@@ -108,7 +113,8 @@ Recorded 2026-12-15; verify against Git before relying on it.
   corrected.
 - Not run as a mutation test (no deliberately broken `scalbn` was tried).
 
-**Checks run** (2026-12-15, uncommitted tree)
+**Checks run** (record of the earlier task, 2026-12-15, on its then
+uncommitted tree)
 - MSVC 19.51, warnings as errors: Debug 49/49 and Release 50/50 passed
   (termination tests skipped in Release); new test about 0.02 s.
 - WSL Ubuntu 26.04, glibc 2.43, warnings as errors: GCC 15.2.0 Debug and
@@ -122,7 +128,8 @@ Recorded 2026-12-15; verify against Git before relying on it.
   re-checked, not rebuilt).
 - **Not run:** GCC 14.2.0, Clang 19.1.1 (either library), MSVC 19.52 (not
   installed here); FP2 contraction build, sanitizers, no-exceptions preset,
-  consumer test; macOS, AArch64, musl, MinGW. No CI.
+  consumer test; macOS, AArch64, musl, MinGW. No CI at that time (for the later
+  run on `32f87e5` see Repository state).
 
 **Not covered / UNVERIFIED**
 - Everything listed in ADR-042 "Not checked" and "Not covered". The
@@ -136,22 +143,15 @@ Recorded 2026-12-15; verify against Git before relying on it.
 **Next task:** none is authorized. Part 7 (segment pairs) is **not authorized**.
 
 **Waiting on owner**
-- **ADR-042 (Proposed):** accept it or not. The gate is not closed (the
-  reviewed text had one MAJOR, the T_max count; the correction is unreviewed;
-  no Opus round is left). T3 is not derived, so the triangle forms of rows 38
-  and 39 are UNVERIFIED: derive T3 or keep UNVERIFIED. Rows 38 and 39 for lines
-  and rays carry P-dir. The specification is not edited until the owner
-  accepts.
-- Push of this task's commit and of the earlier unpushed work, if any.
-- ADR-041's `1 − 6u` is superseded in part by ADR-042 (decision 4) if it is accepted.
+- ADR-041's `1 − 6u` would be superseded in part by ADR-042 (decision 4) if
+  ADR-042 is accepted later.
 - Whether the wider "term count" question (rows 13, 22, 27, 29, 32, 32b, 34,
   39) is to be decided separately.
-- Push of earlier commits, the remaining §8.5.7 corrections (PC-2, PC-5, PP2),
-  PS-6 acceptance, the `transformed` tolerance, a UBSan configuration with
-  assertions off, the ADR-029 to ADR-033 index wording, the `-ffast-math`
-  consumer question, "no IPO/LTO" for consumer-built geometry, Line–Triangle
-  intersection (roadmap D3) and the `Matrix3` condition-number promise remain
-  open as before.
+- The remaining §8.5.7 corrections (PC-2, PC-5, PP2), PS-6 acceptance, the
+  `transformed` tolerance, a UBSan configuration with assertions off, the
+  ADR-029 to ADR-033 index wording, the `-ffast-math` consumer question, "no
+  IPO/LTO" for consumer-built geometry, Line–Triangle intersection (roadmap D3)
+  and the `Matrix3` condition-number promise remain open as before.
 
 ---
 
