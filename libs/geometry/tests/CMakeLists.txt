@@ -12,6 +12,7 @@ arnsf_add_catch_test(arnsf_geometry_tests
         test_plane.cpp
         test_point_queries.cpp
         test_primitives.cpp
+        test_rigid_motion.cpp
         test_scalbn_subnormal.cpp
         test_transformed.cpp
         test_triangle_normal.cpp
@@ -43,8 +44,8 @@ if(NOT MSVC AND CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$" AND ARNS
     target_compile_options(arnsf_geometry_contraction PRIVATE ${_arnsf_fp2_flags})
 
     arnsf_add_catch_test(arnsf_geometry_contraction_tests
-        SOURCES test_closest_points.cpp test_intersect_plane.cpp test_intersect_triangle.cpp test_plane.cpp test_triangle_normal.cpp
-            test_triangle_queries.cpp
+        SOURCES test_closest_points.cpp test_intersect_plane.cpp test_intersect_triangle.cpp test_plane.cpp test_rigid_motion.cpp
+            test_triangle_normal.cpp test_triangle_queries.cpp
         LINK arnsf_geometry_contraction
         LABELS geometry)
     target_include_directories(arnsf_geometry_contraction_tests PRIVATE ../src)

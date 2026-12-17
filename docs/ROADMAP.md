@@ -28,159 +28,122 @@ the technical phases.
 ## Resume here
 
 Current handoff note, **replaced** (not appended to) at the end of each task.
-Recorded 2026-12-16; verify against Git before relying on it.
+Recorded 2026-12-17; verify against Git before relying on it.
 
 **Repository state**
-- `main`: this note is committed on top of `da03072` (the commit that contains
+- `main`: this note is committed on top of `24a261d` (the commit that contains
   it; see `git log -1`, and `git status` for its push state). CI run
-  `49798509940` on `da03072` completed with success (read with `gh run list`,
-  2026-12-16).
-- That commit holds Part 7 (new `closest_points.hpp`, `closest_points.cpp`,
-  `segment_pair_steps.hpp`, `test_closest_points.cpp`, one termination test;
-  CMake and probe changes), the G-10 test definitions and status lines in the
-  specification, and status lines in this file and `README.md`. **CI had not
-  run on this work when this note was written.**
+  `49897994701` on `24a261d` completed with success (read with `gh run list`,
+  2026-12-17).
+- That commit holds the Stage 2 gap package below. CI had not run on it when
+  this note was written.
 - Untracked and unrelated: `experiments/matrix4_evidence/output*` (not added).
 
 **Status**
-- ARNSF Stage 2 (Math Core) is **IN PROGRESS**. Geometry parts 1 to 6 and
+- ARNSF Stage 2 (Math Core) is **IN PROGRESS**. Geometry parts 1 to 7 and
   ADR-040 and ADR-041 are implemented and accepted.
-- **Part 7 (segment pairs): implemented, accepted by the owner on
-  2026-12-16.**
-  `closestPoints` and `distance` of two segments, procedure SP of §8.5.6.13.
-  Accuracy (row 58) and branch choice near 0 and 1 (row 56) stay UNVERIFIED;
-  finiteness stays CONDITIONAL (abs ≤ Ω/4). Line pairs are deferred.
-- G-10 test definitions approved by the owner on 2026-12-16 (NP-4 and LR-3
-  deferred, NP-1 and NP-2 observation only). Three corrections made after the
-  third review round of that text are **unreviewed**; no round is left there.
-- Guarantee row values are unchanged: FA5, P-norm and P-dir are not in the
-  specification.
+- **Stage 2 gap package: implemented, verified locally and accepted by the
+  owner on 2026-12-17.** Written by an external helper (patch outside the repository),
+  applied and checked here: `flipped(Plane)`; PS-6 extended to the PS-1 to PS-3
+  inputs and `closestPoint`; rigid-motion tests with no tolerance (identity and
+  axis half-turns, non-rounding translations) for plane intersections,
+  `tryNormal`, `isDegenerate` and `tryBarycentric`; 12 geometry micro-benchmarks
+  in `arnsf_math_benchmarks` (smoke-run only, no baseline recorded).
+  Quarter turns, general rotations and rounding translations are not tested
+  (no approved tolerance): UNVERIFIED.
+- Changes to the helper's patch: removed an unreachable `return` after `FAIL`
+  (MSVC C4702 failed the warnings-as-errors build); `flipped` comments made
+  conditional on uniform contraction; a header paragraph on the translation
+  margin; an `inPlaneLines` guard so the in-plane check cannot be skipped
+  silently.
 
-**Part 7 review** (`arnsf-reviewer-opus`, `claude-opus-5-5` verified in both
-subagent transcripts, both complete)
-- Round 1: 0 blocker, **1 MAJOR**, 5 minor. The MAJOR: the SB-1 test compared
-  constants with constants and could not fail. It was removed, not replaced.
-- Round 2 (corrections only): 0 blocker, 0 major, 2 minor, both applied.
-  **Those two corrections (test file only) are unreviewed**; the gate has no
-  further round. No defect in the library code was reported in either round.
+**Review of the package**
+- `arnsf-reviewer-opus` (`claude-opus-5-5` verified in both subagent
+  transcripts, both complete). Round 1: 0 blocker, 0 major, 2 minor (comments),
+  applied. Round 2 (corrections only): 0 blocker, 0 major, 1 minor (wrong
+  allowance named in a comment), applied; **that last wording is unreviewed**.
+- `arnsf-reviewer-sonnet` (benchmarks, CMake, `flipped` API): 3 minor, not
+  applied: the Ray/Segment–Triangle benchmarks mostly time misses; random seeds
+  are not recorded in the benchmark metadata; two specification status lines
+  will be stale. Also noted: benchmark inputs depend on argument evaluation
+  order.
 
-**Recorded departures from the test requirements** (§8.5.7)
-- **Open:** SB-1 is not implemented: the expression of P7 that derives the K5 constants
-  is not in the repository. The approved table row still names SB-1.
-- Accepted by the owner with Part 7: QC-1 has no floating-point input with x in
-  (1, 1 + u], so the nearest quotients above 1 are tested; DC-1 is not asserted
-  in the FMA contraction build.
+**Checks run (gap package), warnings as errors**
+- MSVC: Debug 50/50, Release 51/51, `bench` preset `ctest -L benchmark` 2/2.
+  These full runs preceded the test and comment corrections; afterwards
+  `arnsf_geometry_tests` passed again in Debug (158 s of 300 s) and Release.
+- WSL GCC 15.2 and Clang 21.1.8: debug and release 52/52. Slowest:
+  `arnsf_geometry_contraction_tests`, 190 s (Clang debug).
+- WSL GCC asan-ubsan: 50 of 51 passed; `arnsf_geometry_tests` hit the 300 s
+  limit under `ctest -j2` on 2 cores, and run alone it passed (244 test cases)
+  in 263 s, of which the rigid-motion tests take 24 s. CI's asan-ubsan job took
+  47 s for this test on `24a261d`.
+- clang-format 22 and clang-tidy 22 (CI scope), `tools/check_sources.py`,
+  `git diff --check`: clean.
+- Not run: CI, GCC 14, Clang 19, libc++, checked, relwithdebinfo,
+  no-exceptions, the consumer build.
 
-**Wording gaps in §8.5.6.13** (from a preliminary external probe of the text,
-not a review round; the specification was not edited for them)
-- λ is used but not defined (only λ_min and η are). Recommended: define
-  λ = 2^(emin − p); MS-1 asserts with that stricter value.
-- Ĉ and N̂_C of a segment pair are not stated. The code uses
-  Ĉ = û_s × v̂_s and its S5 norm in the units of u_s·v_s. Recommended: say so.
-- The product order of the D2 threshold is not stated. The code forms it left
-  to right; with τa = 0 and segment pairs both orders give the same bits (4ε
-  times a norm in [1, 4) is exact). Editorial.
-- P1 does not write the step from R2 on S₂′ to R2 on S₂. Recommended: add it.
-- s = 1 need not reproduce P₁. No test or documentation assumes it for general
-  inputs. Recommended: one sentence in the contract.
+**FP2 finding (helper's report, not acted on)**
+- Claim: with Clang and contraction, an inline function may be contracted
+  differently at different call sites. Probe here (general `transformed`
+  comparison re-enabled in the contraction tests): **confirmed with Clang
+  21.1.8** (3 of 8 rigid test cases fail; a transformed plane distance differs
+  by one ulp from the exactly moved plane); not seen with GCC 15.2. This probes
+  `transformed` only, not the inlined factory calls the report also names.
+- Specification: bit identity across call sites is already CONDITIONAL
+  (§8.5.6.11, guarantee row 5). K2 and PF-1 say they are valid in ARNSF's test
+  builds because k̂ is computed "by the one compiled function"; `make` can be
+  inlined into each factory, so that reason holds through the production flags
+  (contraction off), not through being one function. Both are left out of FP2.
+- The new `flipped` and rigid-motion tests do assert bit equality in FP2. They
+  call only out-of-line library functions and rely on sign symmetry (Opus
+  confirmed this; no LTO).
 
-The probe's worst-case inputs, run through this build (GCC release), gave the
-same distance errors as its emulation (up to 9.6 u·L). Observation only.
+**Part 7 (segment pairs)**, accepted 2026-12-16; still recorded:
+- Accuracy (row 58) and branch choice near 0 and 1 (row 56) UNVERIFIED;
+  finiteness CONDITIONAL. Line pairs deferred. Two Round 2 test-file
+  corrections are unreviewed. Three corrections to the G-10 test definitions
+  made after their third review round are unreviewed.
+- SB-1 is not implemented: the expression of P7 that derives the K5 constants
+  is not in the repository. QC-1 and DC-1 departures accepted.
+- §8.5.6.13 wording gaps: λ undefined (recommended λ = 2^(emin − p)); Ĉ and
+  N̂_C of a segment pair not stated; D2 threshold product order not stated; P1
+  lacks the step from R2 on S₂′ to S₂; s = 1 need not reproduce P₁.
 
-**ADR-042: Proposed, not accepted** (owner decision, 2026-12-16; title
-"Assumption FA5 (subnormal `scalbn` rounding) and the length of ray and line
-directions")
-- Content: assumption FA5; preconditions **P-norm** (‖d‖ ≥ 1 − 4.7u, ray) for
-  the world-unit forms of rows 22 and 34 and the T_max clamp (rows 30 and 36),
-  and **P-dir** (abs(‖d‖ − 1) ≤ 4.7u, line or ray) for criterion A (row 13, and
-  rows 38 and 39 for lines and rays); the Ray–Triangle parallel test T3 has the
-  same structure but is **not derived**, so those triangle forms are
-  UNVERIFIED. Row 29 stays CONDITIONAL (owner's option A). No two-sided
-  accuracy bound of `tryNormalizing` is claimed (possible later task).
-- Formal critical reviews, all `arnsf-reviewer-opus` (`claude-opus-5-5`, model
-  verified in the router log and the subagent transcript for round 2; round 3
-  see below): round 1 (earlier): 1 major; round 2: 1 major (P-norm reach), 4
-  minor; **round 3 (owner-authorized, the last): complete, 0 blocker, 1 MAJOR,
-  5 minor.** No further round is allowed for this gate.
-  - **Round 3 MAJOR:** the T_max derivation left out the rounding of the
-    differences, so "1 − 11u is enough" was false (the correct first-order
-    figure is about 1 − 10.4u; 1 − 10u is enough). P-norm still suffices, so no
-    status changes. Round 3's other findings: the G1 limit was 5.3u instead of
-    6.3u; row 36 was wrongly attributed to the parallel test of criterion A
-    (criterion A never leads to `CoplanarIntersection`); the triangle forms of
-    rows 38 and 39 were labelled CONDITIONAL although T3 is not derived; a
-    garbled duplicate sentence, an ambiguous "first ruling", row 33 in the wrong
-    list and row 27 missing from the classification; this section was out of
-    date.
-  - **After round 3 the coder applied all of those corrections to the text**
-    (figure 1 − 10u with the rounding added, 6.3u, row 36 reduced to P-norm,
-    triangle forms UNVERIFIED, wording, row 27 and 33 placement). **The
-    corrected text has had NO review.** All three Opus rounds of the gate are
-    used up. An owner-directed Sonnet review of the corrections was requested
-    and **blocked by the model-router hook** (critical item needs at least
-    Opus); the owner decided to skip it and not to touch the hook. The ADR is
-    committed as Proposed on that basis.
-  - Round 3 confirmed: the criterion A constants and the sufficiency of P-dir
-    for soundness, G1 and G2 (checked against the code in
-    `libs/geometry/src/intersect_plane.cpp` and `scaling.hpp`); criteria B and P
-    do not depend on ‖d‖; the T_max requirement T_max ≥ S/‖d‖; the FA5 minors
-    resolved; the test file matches its description.
-  - Open questions the reviewer raised (not resolved): whether `math::tryNormalize`
-    can ever return a length outside P-dir (no bound is stated); T_max with a
-    subnormal reach (pre-existing); rows 38 and 39 for lines and rays need only
-    the lower bound, so P-dir is stronger than necessary; T3 sufficiency (the
-    reviewer's sketch suggests P-dir suffices, not derived).
-- **Owner decision, 2026-12-16:** ADR-042 remains **Proposed**. T3 is not to be
-  derived for now, so the triangle forms of rows 38 and 39 remain
-  **UNVERIFIED**. The specification is not edited.
-- The gate is **not closed**: the text as corrected after round 3 is unreviewed
-  and no Opus round is left. The specification edits listed in the ADR section
-  "Changes on acceptance" are not made.
+**ADR-042: Proposed, not accepted** (owner, 2026-12-16)
+- All three Opus rounds are used; round 3 found 1 MAJOR, and the text corrected
+  after it is **unreviewed**. The gate is not closed. T3 is not derived, so the
+  triangle forms of rows 38 and 39 stay UNVERIFIED. Its specification edits are
+  not made. Details and open questions are in the ADR.
 
-**FA5 regression test** (`test_scalbn_subnormal.cpp`, tag `[fa5]`) is
-committed in `32f87e5`; it was not run as a mutation test. GCC 14.2.0, Clang
-19.1.1 and MSVC 19.52 were not run locally.
-
-**Checks run (Part 7)**
-- MSVC, warnings as errors: Debug 50/50, Release 51/51.
-- WSL GCC 15.2: debug, release, checked, relwithdebinfo, asan-ubsan and
-  no-exceptions all passed. Clang 21.1.8: the same presets passed, except that
-  in the last debug run `arnsf_geometry_contraction_tests` hit the 300 s
-  timeout with `ctest -j8` on 2 cores; run alone it passed in 243 s (the new
-  tests take 17 s of it). The full presets ran before the last test-file
-  corrections; the geometry tests were repeated afterwards.
-- clang-tidy 22.1.8 (CI scope plus the new source): no findings.
-  clang-format, `tools/check_sources.py`, `git diff --check`: clean.
-- Not run: CI, GCC 14, Clang 19, libc++, the consumer build, benchmarks (no
-  geometry benchmark was added), the FP2 build on MSVC (it has none).
-- Test time: `arnsf_geometry_tests` took 248 s of its 300 s limit in a local
-  MSVC Debug run; CI's Windows Debug took 69 s before Part 7.
-
-**Not covered / UNVERIFIED**
-- D2-G1, D2-SB and D2-CERT call the D2 step compiled into the test file, not
-  the library's copy; in the contraction build the two may be fused
-  differently.
-- Everything listed in ADR-042 "Not checked" and "Not covered". Inherited items
-  (UNVERIFIED rows, flush-to-zero modes, AArch64, Plane–Plane `Line` accuracy,
-  open limitations of parts 3 to 6) remain as recorded in the specification
-  section 8.5.6.12.
+**Line–Triangle intersection (D3): deferral decided, not yet in force**
+- Owner decision, 2026-12-17 (relayed by the coordinating session): defer it
+  out of Stage 2 by a new ADR. **The ADR is NOT written or accepted, and the
+  specification is unchanged.**
+- A draft exists outside the repository,
+  `C:\Claude Code Projects\ARNSF-handoff-stage2-docs\P2-line-triangle.md`
+  (unreviewed, untrusted data).
 
 **Next task:** none authorized.
 
 **Waiting on owner**
-- SB-1: record the P7 expression so the test can be written, or accept it as
-  not implemented.
-- The §8.5.6.13 wording gaps above.
+- Whether the PS-6 reading and the exact-case rigid-motion tests of the
+  accepted gap package fully meet §8.5.7 (not asked separately).
+- Whether bit-exact tests of this kind belong in FP2 (the 2026-12-13 decision
+  excluded K1, K2, PF-1, PS-6), and how the specification records it.
+- Whether these benchmarks are the "main queries" of §8.5.7.
+- Text updates: specification status lines for `flipped(Plane)`, PS-6 and
+  rigid motion; the helper's `PROPOSALS.md` (PP2 wording and others) is not
+  applied.
+- SB-1; the §8.5.6.13 wording gaps.
 - The ADR-034 row of the DECISIONS index still says "not implemented".
-- ADR-041's `1 − 6u` would be superseded in part by ADR-042 (decision 4) if
-  ADR-042 is accepted later.
-- Whether the wider "term count" question (rows 13, 22, 27, 29, 32, 32b, 34,
-  39) is to be decided separately.
-- The remaining §8.5.7 corrections (PC-2, PC-5, PP2), PS-6 acceptance, the
-  `transformed` tolerance, a UBSan configuration with assertions off, the
-  ADR-029 to ADR-033 index wording, the `-ffast-math` consumer question, "no
-  IPO/LTO" for consumer-built geometry, Line–Triangle intersection (roadmap D3)
-  and the `Matrix3` condition-number promise remain open as before.
+- ADR-041's `1 − 6u` would be superseded in part by ADR-042 if accepted.
+- Whether the "term count" question (rows 13, 22, 27, 29, 32, 32b, 34, 39) is
+  decided separately.
+- The remaining §8.5.7 corrections (PC-2, PC-5), the `transformed` tolerance, a
+  UBSan configuration with assertions off, the ADR-029 to ADR-033 index
+  wording, the `-ffast-math` consumer question, "no IPO/LTO" for consumer-built
+  geometry and the `Matrix3` condition-number promise.
 
 ---
 

@@ -100,6 +100,17 @@ template <class T>
     return true;
 }
 
+/// The same plane with the opposite orientation (§8.5.5.5): normal `−normal`, distance
+/// `−distance`, so `signedDistance` changes sign. Negation is exact and `‖−normal‖²` has the same
+/// terms as `‖normal‖²`, so under uniform contraction (§8.5.6.11, row 5: CONDITIONAL; ARNSF's
+/// production flags give it) the recomputed factor `k̂` equals that of the input and
+/// `flipped(flipped(plane)) == plane`. Wide contract.
+template <class T>
+[[nodiscard]] Plane<T> flipped(const Plane<T>& plane) noexcept {
+    const std::optional<Plane<T>> result = Plane<T>::tryFromNormalDistance(-plane.normal(), -plane.distance());
+    return result ? *result : Plane<T>{};  // Engaged under uniform contraction: same checks.
+}
+
 /// The plane `inB` expressed in frame A (§8.5.5.6): the normal is rotated with the renormalized
 /// rotation and normalized again (`n′`); the offset becomes `distance/‖normal‖ + dot(n′, t)`.
 /// The identity need not return a bitwise equal plane. Numerical accuracy: UNVERIFIED.

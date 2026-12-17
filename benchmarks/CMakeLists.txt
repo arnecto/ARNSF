@@ -36,8 +36,10 @@ else()
     set(_preset "${ARNSF_PRESET_NAME}")
 endif()
 
-add_executable(arnsf_math_benchmarks micro/math_benchmarks.cpp micro/benchmark_main.cpp)
-target_link_libraries(arnsf_math_benchmarks PRIVATE arnsf::core arnsf::math benchmark::benchmark)
+# One executable for the math and the geometry micro-benchmarks (§8.4.7, §8.5.7), so that both
+# share the metadata and the smoke test below.
+add_executable(arnsf_math_benchmarks micro/math_benchmarks.cpp micro/geometry_benchmarks.cpp micro/benchmark_main.cpp)
+target_link_libraries(arnsf_math_benchmarks PRIVATE arnsf::core arnsf::math arnsf::geometry benchmark::benchmark)
 arnsf_apply_build_flags(arnsf_math_benchmarks)
 
 set(_metadata_dir "${CMAKE_CURRENT_BINARY_DIR}/metadata/$<CONFIG>")

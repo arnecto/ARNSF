@@ -2,8 +2,9 @@
 //
 // Plane: construction, point queries, transformed and the scaling procedure
 // (TECHNICAL_SPECIFICATION §8.5.4, §8.5.5.6, §8.5.6.4, §8.5.6.5; tests PS-1 to PS-6, SD-1, SD-2,
-// K1 to K3, PF-1, S-zero, S-mix and TFP-big of §8.5.7). Also built with FMA contraction (test
-// FP2), where the tests that require bit-identical results (K1, K2, PF-1, PS-6) are left out.
+// K1 to K3, PF-1, S-zero, S-mix and TFP-big of §8.5.7) and flipped(Plane) (§8.5.5.5). Also built
+// with FMA contraction (test FP2), where the tests that require bit-identical results (K1, K2,
+// PF-1, PS-6) are left out.
 
 #include <arnsf/geometry/plane.hpp>
 
@@ -39,6 +40,7 @@ static_assert(!noexcept(signedDistance(Planed{}, Vector3<double>{})));
 static_assert(!noexcept(distance(Planed{}, Vector3<double>{})));
 static_assert(!noexcept(closestPoint(Planed{}, Vector3<double>{})));
 static_assert(!noexcept(transformed(Transform<double>{}, Planed{})));
+static_assert(noexcept(flipped(Planed{})));
 
 namespace {
 
@@ -125,6 +127,22 @@ T unfusedSignedDistance(const Plane<T>& plane, const Vector3<T>& p) {
     const volatile T dot = xy + z;
     const volatile T h = dot - plane.distance();
     return h * detail::PlaneAccess::factor(plane);
+}
+
+/// `p − (n · k̂) · signedDistance` with every operation rounded separately (the unscaled
+/// operation sequence of `closestPoint`).
+template <class T>
+Vector3<T> unfusedClosestPoint(const Plane<T>& plane, const Vector3<T>& p) {
+    const T sd = unfusedSignedDistance(plane, p);
+    const Vector3<T> n = plane.normal();
+    const T factor = detail::PlaneAccess::factor(plane);
+    const volatile T kx = n.x * factor;
+    const volatile T ky = n.y * factor;
+    const volatile T kz = n.z * factor;
+    const volatile T tx = kx * sd;
+    const volatile T ty = ky * sd;
+    const volatile T tz = kz * sd;
+    return {p.x - tx, p.y - ty, p.z - tz};
 }
 
 }  // namespace
@@ -316,6 +334,41 @@ TEMPLATE_TEST_CASE("Plane: copies are equal and answer bit for bit", "[geometry]
     REQUIRE(signedDistance(moved, p) == expected);
 }
 
+// flipped(Plane) (§8.5.5.5): `−normal, −distance`. The factor is computed from the same terms,
+// and every query negates or keeps its result exactly, also with contraction (rounding to
+// nearest is symmetric).
+TEMPLATE_TEST_CASE("Plane: flipped has the opposite orientation", "[geometry]", float, double) {
+    using T = TestType;
+    const auto check = [](const Plane<T>& plane, const Vector3<T>& p) {
+        const Plane<T> reversed = flipped(plane);
+        REQUIRE(reversed.normal() == -plane.normal());
+        REQUIRE(reversed.distance() == -plane.distance());
+        REQUIRE(detail::PlaneAccess::factor(reversed) == detail::PlaneAccess::factor(plane));
+        REQUIRE(flipped(reversed) == plane);
+        REQUIRE(signedDistance(reversed, p) == -signedDistance(plane, p));
+        REQUIRE(distance(reversed, p) == distance(plane, p));
+        REQUIRE(closestPoint(reversed, p) == closestPoint(plane, p));
+    };
+
+    // The default plane z = 0 and the hand-computed plane of PS-3.
+    REQUIRE(flipped(Plane<T>{}).normal() == Vector3<T>{T{0}, T{0}, T{-1}});
+    REQUIRE(flipped(Plane<T>{}).distance() == T{0});
+    check(Plane<T>{}, Vector3<T>{T{1}, T{2}, T{3}});
+    const auto offset = Plane<T>::tryFromNormalDistance(Vector3<T>::unitX(), T{2});
+    REQUIRE(offset);
+    REQUIRE(signedDistance(flipped(*offset), Vector3<T>{T{8}, T{3}, T{-5}}) == T{-6});
+    check(*offset, Vector3<T>{T{8}, T{3}, T{-5}});
+
+    // Normals that are not exactly unit and offsets across the exponent range.
+    arnsf_test::DeterministicRng rng(0x3008);
+    const int top = sizeof(T) == sizeof(float) ? 100 : 900;
+    for (int i = 0; i < 200; ++i) {
+        const int exponent = static_cast<int>(rng.uniform(-top, top));
+        const Plane<T> plane = randomPlane<T>(rng, exponent);
+        check(plane, arnsf_test::randomVector<T>(rng, 10.0) * powerOfTwo<T>(exponent));
+    }
+}
+
 #ifdef ARNSF_TEST_CONTRACTION_EFFECTIVE
 
 // Proof that this build really contracts the compiled sources (test FP2).
@@ -333,15 +386,31 @@ TEMPLATE_TEST_CASE("Plane: the contraction build fuses operations", "[geometry]"
 
 #else
 
-// PS-6 (S4): scaling does not change a bit where nothing overflows or underflows. This also shows
-// that the production build does not contract.
+// PS-6 (S4): scaling does not change a bit where nothing overflows or underflows. There is no
+// separate fast path, so the scaled procedures are compared with the same operations unscaled, on
+// the inputs of PS-1 to PS-3 and on random inputs. This also shows that the production build does
+// not contract.
 TEMPLATE_TEST_CASE("Plane: the scaled path equals the unscaled operations", "[geometry]", float, double) {
     using T = TestType;
+    const auto check = [](const Plane<T>& plane, const Vector3<T>& p) {
+        const T expected = unfusedSignedDistance(plane, p);
+        REQUIRE(signedDistance(plane, p) == expected);
+        REQUIRE(distance(plane, p) == std::abs(expected));
+        REQUIRE(closestPoint(plane, p) == unfusedClosestPoint(plane, p));
+    };
+
+    // PS-1, PS-2 and PS-3.
+    const auto through = Plane<T>::tryFromNormalDistance(Vector3<T>::unitX(), T{0});
+    const auto offset = Plane<T>::tryFromNormalDistance(Vector3<T>::unitX(), T{2});
+    REQUIRE(through);
+    REQUIRE(offset);
+    check(*through, Vector3<T>{T{8}, T{0}, T{0}});
+    check(*through, Vector3<T>{T{-8}, T{0}, T{0}});
+    check(*offset, Vector3<T>{T{8}, T{3}, T{-5}});
+
     arnsf_test::DeterministicRng rng(0x3005);
     for (int i = 0; i < 200; ++i) {
-        const Plane<T> plane = randomPlane<T>(rng, 0);
-        const Vector3<T> p = arnsf_test::randomVector<T>(rng, 10.0);
-        REQUIRE(signedDistance(plane, p) == unfusedSignedDistance(plane, p));
+        check(randomPlane<T>(rng, 0), arnsf_test::randomVector<T>(rng, 10.0));
     }
 }
 
