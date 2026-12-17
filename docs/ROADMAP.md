@@ -31,73 +31,83 @@ Current handoff note, **replaced** (not appended to) at the end of each task.
 Recorded 2026-12-17; verify against Git before relying on it.
 
 **Repository state**
-- `main`: this note is committed on top of `24a261d` (the commit that contains
-  it; see `git log -1`, and `git status` for its push state). CI run
-  `49897994701` on `24a261d` completed with success (read with `gh run list`,
+- `main`: this note is committed on top of `6a7c688`, together with the package
+  below (see `git log -1`, and `git status` for its push state). CI run
+  `50078227141` on `6a7c688` completed with success (read with `gh run view`,
   2026-12-17).
-- That commit holds the Stage 2 gap package below. CI had not run on it when
-  this note was written.
-- Untracked and unrelated: `experiments/matrix4_evidence/output*` (not added).
+- CI had not run on the package commit when this note was written.
+- Untracked and unrelated: `experiments/matrix4_evidence/output*` (leave).
 
 **Status**
-- ARNSF Stage 2 (Math Core) is **IN PROGRESS**. Geometry parts 1 to 7 and
-  ADR-040 and ADR-041 are implemented and accepted.
-- **Stage 2 gap package: implemented, verified locally and accepted by the
-  owner on 2026-12-17.** Written by an external helper (patch outside the repository),
-  applied and checked here: `flipped(Plane)`; PS-6 extended to the PS-1 to PS-3
-  inputs and `closestPoint`; rigid-motion tests with no tolerance (identity and
-  axis half-turns, non-rounding translations) for plane intersections,
-  `tryNormal`, `isDegenerate` and `tryBarycentric`; 12 geometry micro-benchmarks
-  in `arnsf_math_benchmarks` (smoke-run only, no baseline recorded).
-  Quarter turns, general rotations and rounding translations are not tested
-  (no approved tolerance): UNVERIFIED.
-- Changes to the helper's patch: removed an unreachable `return` after `FAIL`
-  (MSVC C4702 failed the warnings-as-errors build); `flipped` comments made
-  conditional on uniform contraction; a header paragraph on the translation
-  margin; an `inPlaneLines` guard so the in-plane check cannot be skipped
-  silently.
+- ARNSF Stage 2 (Math Core) is **IN PROGRESS**. Geometry parts 1 to 7, ADR-040,
+  ADR-041 and the Stage 2 gap package (`6a7c688`) are implemented and accepted.
+- **Benchmark and D2-boundary package: implemented, verified locally and
+  accepted by the owner on 2026-12-17.** Two patches from an external helper
+  (`C:\Claude Code Projects\ARNSF-handoff-stage2-tests`, untrusted data).
+  - The two mixed triangle benchmarks are now four hit/miss benchmarks with new
+    names; each checks its 1024 inputs before timing.
+  - The geometry input seed is in the benchmark context; geometry inputs no
+    longer depend on argument evaluation order.
+  - `check_benchmark_json.py` fails on any benchmark that ended with an error.
+  - One new test pins D2 at its threshold (equal is `parallel`, the next value
+    above is not). One comment in it was corrected here after review.
+  - The owner accepted the renaming and the new checker rule in approving the
+    first patch.
 
-**Review of the package**
-- `arnsf-reviewer-opus` (`claude-opus-5-5` verified in both subagent
-  transcripts, both complete). Round 1: 0 blocker, 0 major, 2 minor (comments),
-  applied. Round 2 (corrections only): 0 blocker, 0 major, 1 minor (wrong
-  allowance named in a comment), applied; **that last wording is unreviewed**.
-- `arnsf-reviewer-sonnet` (benchmarks, CMake, `flipped` API): 3 minor, not
-  applied: the Ray/Segment–Triangle benchmarks mostly time misses; random seeds
-  are not recorded in the benchmark metadata; two specification status lines
-  will be stale. Also noted: benchmark inputs depend on argument evaluation
-  order.
+**Review of this package**
+- Test (critical gate): `arnsf-reviewer-opus`, `claude-opus-5-5` verified in
+  both subagent transcripts, both complete. Round 1: 0 blocker, 0 major, 1 minor
+  (false claim in a comment), applied. Round 2 (that comment only): no findings.
+- Benchmarks (routine): `arnsf-reviewer-sonnet`, no findings, no escalation.
 
-**Checks run (gap package), warnings as errors**
-- MSVC: Debug 50/50, Release 51/51, `bench` preset `ctest -L benchmark` 2/2.
-  These full runs preceded the test and comment corrections; afterwards
-  `arnsf_geometry_tests` passed again in Debug (158 s of 300 s) and Release.
-- WSL GCC 15.2 and Clang 21.1.8: debug and release 52/52. Slowest:
-  `arnsf_geometry_contraction_tests`, 190 s (Clang debug).
-- WSL GCC asan-ubsan: 50 of 51 passed; `arnsf_geometry_tests` hit the 300 s
-  limit under `ctest -j2` on 2 cores, and run alone it passed (244 test cases)
-  in 263 s, of which the rigid-motion tests take 24 s. CI's asan-ubsan job took
-  47 s for this test on `24a261d`.
+**Checks run, warnings as errors**
+- MSVC: Debug 50/50, Release 51/51, `bench` preset `ctest -L benchmark` 2/2
+  (`hit_fraction` 1 for the hit cases, 0 for the miss cases; seed key present).
+  After the comment correction `arnsf_geometry_tests` was rebuilt and passed
+  again in Debug and Release.
+- WSL GCC 15.2 and Clang 21.1.8: debug and release 52/52, with benchmarks on
+  54/54. GCC asan-ubsan 49/49 (`alloc` label excluded, `-j1`).
 - clang-format 22 and clang-tidy 22 (CI scope), `tools/check_sources.py`,
   `git diff --check`: clean.
+- The new test fails on three mutants of the D2 threshold line (`≤` to `<`, 4ε
+  to 2ε, `N̂(u)` used twice), checked with GCC in a copy of the sources.
 - Not run: CI, GCC 14, Clang 19, libc++, checked, relwithdebinfo,
   no-exceptions, the consumer build.
 
-**FP2 finding (helper's report, not acted on)**
-- Claim: with Clang and contraction, an inline function may be contracted
-  differently at different call sites. Probe here (general `transformed`
-  comparison re-enabled in the contraction tests): **confirmed with Clang
-  21.1.8** (3 of 8 rigid test cases fail; a transformed plane distance differs
-  by one ulp from the exactly moved plane); not seen with GCC 15.2. This probes
-  `transformed` only, not the inlined factory calls the report also names.
-- Specification: bit identity across call sites is already CONDITIONAL
-  (§8.5.6.11, guarantee row 5). K2 and PF-1 say they are valid in ARNSF's test
-  builds because k̂ is computed "by the one compiled function"; `make` can be
-  inlined into each factory, so that reason holds through the production flags
-  (contraction off), not through being one function. Both are left out of FP2.
-- The new `flipped` and rigid-motion tests do assert bit equality in FP2. They
-  call only out-of-line library functions and rely on sign symmetry (Opus
-  confirmed this; no LTO).
+**Test time near the limit**
+- `arnsf_geometry_tests` in MSVC Debug took 254 s in the full run and 282 s run
+  alone, of a 300 s limit (158 s at the previous package). The new test takes
+  under 1 ms. The cause of the difference is not established (other programs
+  were running on the machine).
+
+**UNVERIFIED (this package)**
+- SP-30 (the finiteness guard of `distance`; the helper calls it probably
+  equivalent).
+- The new test does not tell a maximum norm from the Euclidean norm (axis-aligned
+  inputs); whether another test does was not checked.
+- The rest of the helper's report (the 77-mutant run beyond the three above, the
+  UBSan run with assertions off) was not reproduced.
+
+**Open minor findings**
+- From the Sonnet review of the gap package: the two specification status lines
+  that will be stale remain. The mostly-miss triangle benchmarks and the
+  unrecorded geometry seed are fixed by this package.
+- `math_benchmarks.cpp` still has an argument-order dependence (the quaternion
+  input) and does not record its seed.
+- Sonnet notes, not findings: a failed input check fails `benchmarks.metadata`
+  (needs Python), although the comment says "smoke test"; the header comment of
+  `benchmark_seeds.hpp` reads as covering all benchmark seeds.
+
+**Still recorded from the gap package** (`6a7c688`)
+- Quarter turns, general rotations and rounding translations are not tested (no
+  approved tolerance): UNVERIFIED. Its last corrected comment wording is
+  unreviewed. No benchmark baseline is recorded for the geometry benchmarks.
+- FP2 finding (helper's report, not acted on): with Clang 21.1.8 and contraction
+  on, a `transformed` comparison differs by one ulp between call sites
+  (confirmed here; not seen with GCC 15.2). Specification bit identity across
+  call sites is CONDITIONAL (§8.5.6.11); K2 and PF-1 hold in ARNSF's test builds
+  through contraction being off. The `flipped` and rigid-motion bit-equality
+  tests call only out-of-line library functions.
 
 **Part 7 (segment pairs)**, accepted 2026-12-16; still recorded:
 - Accuracy (row 58) and branch choice near 0 and 1 (row 56) UNVERIFIED;
@@ -120,21 +130,25 @@ Recorded 2026-12-17; verify against Git before relying on it.
 - Owner decision, 2026-12-17 (relayed by the coordinating session): defer it
   out of Stage 2 by a new ADR. **The ADR is NOT written or accepted, and the
   specification is unchanged.**
-- A draft exists outside the repository,
-  `C:\Claude Code Projects\ARNSF-handoff-stage2-docs\P2-line-triangle.md`
-  (unreviewed, untrusted data).
+
+**Unprocessed handoff: documentation drafts**
+- `C:\Claude Code Projects\ARNSF-handoff-stage2-docs` holds drafts P1 to P4
+  (P2 is the D3 deferral). Outside the repository, unreviewed, untrusted data,
+  not processed. P1 and P4 need Opus review.
 
 **Next task:** none authorized.
 
 **Waiting on owner**
+- Push of the package commit.
+- Whether the new D2 boundary test gets an ID in the specification's test table.
 - Whether the PS-6 reading and the exact-case rigid-motion tests of the
-  accepted gap package fully meet §8.5.7 (not asked separately).
+  gap package fully meet §8.5.7 (not asked separately).
 - Whether bit-exact tests of this kind belong in FP2 (the 2026-12-13 decision
   excluded K1, K2, PF-1, PS-6), and how the specification records it.
 - Whether these benchmarks are the "main queries" of §8.5.7.
 - Text updates: specification status lines for `flipped(Plane)`, PS-6 and
-  rigid motion; the helper's `PROPOSALS.md` (PP2 wording and others) is not
-  applied.
+  rigid motion; the helper's `PROPOSALS.md` of the gap package (PP2 wording and
+  others) is not applied.
 - SB-1; the §8.5.6.13 wording gaps.
 - The ADR-034 row of the DECISIONS index still says "not implemented".
 - ADR-041's `1 − 6u` would be superseded in part by ADR-042 if accepted.

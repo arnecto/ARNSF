@@ -5,6 +5,8 @@
 // benchmarks. Inputs are well scaled: these measure the common path, not the scaled or degenerate
 // branches.
 
+#include "benchmark_seeds.hpp"
+
 #include <arnsf/geometry/closest_points.hpp>
 #include <arnsf/geometry/intersection.hpp>
 #include <arnsf/geometry/line.hpp>
@@ -21,6 +23,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <variant>
 #include <vector>
 
 namespace {
@@ -34,26 +37,101 @@ using arnsf::math::Vector3d;
 
 constexpr std::size_t kInputs = 1024;  // power of two: index masking below
 
+/// A triangle of an input crossing and a point and unit direction of a line through its plane.
+struct TriangleCrossing {
+    Triangled triangle;
+    Vector3d point;
+    Vector3d direction;
+};
+
+/// Whether the line of a `TriangleCrossing` crosses the triangle or its plane outside it.
+enum class Crossing : std::uint8_t { Hit, Miss };
+
 // Deterministic inputs without test-support code (64-bit LCG, high bits), as in the math
-// benchmarks.
+// benchmarks. Each draw is a separate statement, so the order of the draws does not depend on the
+// order in which a compiler evaluates function arguments.
 class InputGenerator {
 public:
     double next() {
         m_state = m_state * 6364136223846793005ULL + 1442695040888963407ULL;
         return static_cast<double>(m_state >> 11U) * 0x1.0p-53 * 2.0 - 1.0;  // [-1, 1)
     }
-    Vector3d vector() { return {next(), next(), next()}; }
+    /// A value in [low, high).
+    double between(double low, double high) { return low + (high - low) * 0.5 * (next() + 1.0); }
+    Vector3d vector() {
+        const double x = next();
+        const double y = next();
+        const double z = next();
+        return {x, y, z};
+    }
     /// A unit vector; the components of `vector()` are never all zero in practice, and the
     /// fallback keeps the input valid if they were.
     Vector3d direction() { return arnsf::math::tryNormalize(vector()).value_or(Vector3d::unitX()); }
-    Planed plane() { return Planed::tryFromNormalDistance(direction(), next()).value_or(Planed{}); }
-    Lined line() { return Lined::tryNormalizing(vector(), direction()).value_or(Lined{}); }
-    Rayd ray() { return Rayd::tryNormalizing(vector(), direction()).value_or(Rayd{}); }
-    Segmentd segment() { return {vector(), vector()}; }
-    Triangled triangle() { return {vector(), vector(), vector()}; }
+    Planed plane() {
+        const Vector3d normal = direction();
+        const double distance = next();
+        return Planed::tryFromNormalDistance(normal, distance).value_or(Planed{});
+    }
+    Lined line() {
+        const Vector3d origin = vector();
+        const Vector3d unit = direction();
+        return Lined::tryNormalizing(origin, unit).value_or(Lined{});
+    }
+    Rayd ray() {
+        const Vector3d origin = vector();
+        const Vector3d unit = direction();
+        return Rayd::tryNormalizing(origin, unit).value_or(Rayd{});
+    }
+    Segmentd segment() {
+        const Vector3d start = vector();
+        const Vector3d end = vector();
+        return {start, end};
+    }
+    Triangled triangle() {
+        const Vector3d a = vector();
+        const Vector3d b = vector();
+        const Vector3d c = vector();
+        return {a, b, c};
+    }
+
+    /// A triangle with `‖(b − a) × (c − a)‖ ≥ 1/4`, far from degenerate, a point in its plane and
+    /// a unit direction at least about 14° from the plane (`|cos| ≥ 1/4` with the unit normal).
+    /// For `Crossing::Hit` the point has barycentric weights of at least 1/30; for
+    /// `Crossing::Miss` its weight of `a` is at most −1/10 (beyond the edge `bc`).
+    TriangleCrossing triangleCrossing(Crossing kind) {
+        Triangled t;
+        Vector3d normal;
+        do {
+            t = triangle();
+            normal = arnsf::math::cross(t.b - t.a, t.c - t.a);
+        } while (arnsf::math::length(normal) < 0.25);
+        normal = normal / arnsf::math::length(normal);
+
+        double wa = between(0.1, 1.0);
+        double wb = between(0.1, 1.0);
+        double wc = between(0.1, 1.0);
+        if (kind == Crossing::Hit) {
+            const double sum = wa + wb + wc;
+            wa /= sum;
+            wb /= sum;
+            wc /= sum;
+        } else {
+            wa = -wa;
+            const double scale = (1.0 - wa) / (wb + wc);
+            wb *= scale;
+            wc *= scale;
+        }
+        const Vector3d point = t.a * wa + t.b * wb + t.c * wc;
+
+        Vector3d unit;
+        do {
+            unit = direction();
+        } while (std::abs(arnsf::math::dot(unit, normal)) < 0.25);
+        return {t, point, unit};
+    }
 
 private:
-    std::uint64_t m_state = 20261216U;
+    std::uint64_t m_state = arnsf_bench::kGeometryInputSeed;
 };
 
 template <class T, class Make>
@@ -154,18 +232,69 @@ void BM_TriangleClosestPoint(benchmark::State& state) {
     runPairs(state, triangles, points, [](const Triangled& t, const Vector3d& x) { return closestPoint(t, x); });
 }
 
-void BM_RayTriangleIntersect(benchmark::State& state) {
+/// Times `intersect(linear, triangle)` over inputs built so that every pair is a hit
+/// (`TriangleHit`) or every pair crosses the plane outside the triangle (`NoIntersection`), so that
+/// one branch is measured. Before timing, every input is checked to give that result, and the
+/// fraction of hits is reported as the counter `hit_fraction`; a mismatch ends the benchmark with
+/// an error, which fails the smoke test (`tools/check_benchmark_json.py`).
+template <class Linear, class MakeLinear>
+void runTriangleCrossings(benchmark::State& state, Crossing kind, MakeLinear makeLinear) {
     InputGenerator gen;
-    const auto rays = makeInputs<Rayd>([&] { return gen.ray(); });
-    const auto triangles = makeInputs<Triangled>([&] { return gen.triangle(); });
-    runPairs(state, rays, triangles, [](const Rayd& r, const Triangled& t) { return intersect(r, t); });
+    std::vector<Linear> linears;
+    std::vector<Triangled> triangles;
+    linears.reserve(kInputs);
+    triangles.reserve(kInputs);
+    for (std::size_t i = 0; i < kInputs; ++i) {
+        const TriangleCrossing crossing = gen.triangleCrossing(kind);
+        const Linear linear = makeLinear(gen, crossing);
+        triangles.push_back(crossing.triangle);
+        linears.push_back(linear);
+    }
+
+    std::size_t hits = 0;
+    std::size_t misses = 0;
+    for (std::size_t i = 0; i < kInputs; ++i) {
+        const auto result = intersect(linears[i], triangles[i]);
+        hits += std::holds_alternative<arnsf::geometry::TriangleHitd>(result) ? 1U : 0U;
+        misses += std::holds_alternative<arnsf::geometry::NoIntersection>(result) ? 1U : 0U;
+    }
+    state.counters["hit_fraction"] = static_cast<double>(hits) / static_cast<double>(kInputs);
+    if ((kind == Crossing::Hit ? hits : misses) != kInputs) {
+        state.SkipWithError(kind == Crossing::Hit ? "an input of the hit case is not a TriangleHit"
+                                                  : "an input of the miss case is not a NoIntersection");
+        return;
+    }
+    runPairs(state, linears, triangles, [](const Linear& l, const Triangled& t) { return intersect(l, t); });
 }
 
-void BM_SegmentTriangleIntersect(benchmark::State& state) {
-    InputGenerator gen;
-    const auto segments = makeInputs<Segmentd>([&] { return gen.segment(); });
-    const auto triangles = makeInputs<Triangled>([&] { return gen.triangle(); });
-    runPairs(state, segments, triangles, [](const Segmentd& s, const Triangled& t) { return intersect(s, t); });
+/// A ray that starts between 1/2 and 2 before the crossing point and reaches it at `t` = that
+/// distance.
+Rayd rayThrough(InputGenerator& gen, const TriangleCrossing& crossing) {
+    const double before = gen.between(0.5, 2.0);
+    return Rayd::tryNormalizing(crossing.point - crossing.direction * before, crossing.direction).value_or(Rayd{});
+}
+
+/// A segment from between 1/4 and 1 before the crossing point to between 1/4 and 1 after it.
+Segmentd segmentThrough(InputGenerator& gen, const TriangleCrossing& crossing) {
+    const double before = gen.between(0.25, 1.0);
+    const double after = gen.between(0.25, 1.0);
+    return {crossing.point - crossing.direction * before, crossing.point + crossing.direction * after};
+}
+
+void BM_RayTriangleIntersectHit(benchmark::State& state) {
+    runTriangleCrossings<Rayd>(state, Crossing::Hit, rayThrough);
+}
+
+void BM_RayTriangleIntersectMiss(benchmark::State& state) {
+    runTriangleCrossings<Rayd>(state, Crossing::Miss, rayThrough);
+}
+
+void BM_SegmentTriangleIntersectHit(benchmark::State& state) {
+    runTriangleCrossings<Segmentd>(state, Crossing::Hit, segmentThrough);
+}
+
+void BM_SegmentTriangleIntersectMiss(benchmark::State& state) {
+    runTriangleCrossings<Segmentd>(state, Crossing::Miss, segmentThrough);
 }
 
 void BM_SegmentSegmentClosestPoints(benchmark::State& state) {
@@ -186,6 +315,8 @@ BENCHMARK(BM_PlanePlaneIntersect)->ComputeStatistics("p95", percentile95);
 BENCHMARK(BM_TriangleTryNormal)->ComputeStatistics("p95", percentile95);
 BENCHMARK(BM_TriangleTryBarycentric)->ComputeStatistics("p95", percentile95);
 BENCHMARK(BM_TriangleClosestPoint)->ComputeStatistics("p95", percentile95);
-BENCHMARK(BM_RayTriangleIntersect)->ComputeStatistics("p95", percentile95);
-BENCHMARK(BM_SegmentTriangleIntersect)->ComputeStatistics("p95", percentile95);
+BENCHMARK(BM_RayTriangleIntersectHit)->ComputeStatistics("p95", percentile95);
+BENCHMARK(BM_RayTriangleIntersectMiss)->ComputeStatistics("p95", percentile95);
+BENCHMARK(BM_SegmentTriangleIntersectHit)->ComputeStatistics("p95", percentile95);
+BENCHMARK(BM_SegmentTriangleIntersectMiss)->ComputeStatistics("p95", percentile95);
 BENCHMARK(BM_SegmentSegmentClosestPoints)->ComputeStatistics("p95", percentile95);

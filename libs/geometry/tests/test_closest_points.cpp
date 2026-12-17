@@ -920,6 +920,29 @@ TEMPLATE_TEST_CASE("A slightly tilted pair below the D2 threshold (NP-2)", "[geo
     WARN("observation, not asserted: distance = " << distance(first, second) << " (exact minimum: 1)");
 }
 
+TEMPLATE_TEST_CASE("D2 at its threshold: equal is parallel, one step above is not", "[geometry][closest]", float,
+                   double) {
+    using T = TestType;
+    // Scaled differences with N^(u) = 1 and N^(v) = 3/2 exactly, and a cross product (0, 0, y)
+    // that is exact. The threshold (4 eps) N^(u) N^(v) is then exactly 6 eps. The two norms
+    // differ, so a threshold that uses one norm twice is 4 eps or 9 eps instead. The order of the
+    // factors cannot be observed: 4 eps is a power of two.
+    const T threshold = T{6} * kEps<T>;
+    const T above = std::nextafter(threshold, std::numeric_limits<T>::infinity());
+    const Vector3<T> u{T{1}, T{0}, T{0}};
+    const auto v = [](T y) { return Vector3<T>{T{1.5}, y, T{0}}; };
+    REQUIRE(gd::scaledNorm(u) == T{1});
+    REQUIRE(gd::scaledNorm(v(threshold)) == T{1.5});
+    REQUIRE(gd::scaledNorm(v(above)) == T{1.5});
+    REQUIRE(gd::crossProduct(u, v(threshold)) == Vector3<T>{T{0}, T{0}, threshold});
+    REQUIRE(gd::crossProduct(u, v(above)) == Vector3<T>{T{0}, T{0}, above});
+    // Both argument orders: the condition is symmetric in d1 and d2.
+    CHECK(gd::testSegmentPair(u, v(threshold)).parallel);
+    CHECK(gd::testSegmentPair(v(threshold), u).parallel);
+    CHECK_FALSE(gd::testSegmentPair(u, v(above)).parallel);
+    CHECK_FALSE(gd::testSegmentPair(v(above), u).parallel);
+}
+
 // ---------------------------------------------------------------------------------------------
 // Range and consistency: RG-1, DC-1, DET-1.
 

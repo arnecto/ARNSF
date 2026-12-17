@@ -2,8 +2,9 @@
 """Checks a Google Benchmark JSON file for the metadata of TECHNICAL_SPECIFICATION §9.8.
 
 Usage: python check_benchmark_json.py <benchmark.json>
-Exit status 0 if the context holds every required key (non-empty) and, when
-repetitions were run, a p95 aggregate is present; 1 otherwise.
+Exit status 0 if the context holds every required key (non-empty), no benchmark
+ended with an error (for example a failed input check) and, when repetitions
+were run, a p95 aggregate is present; 1 otherwise.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ REQUIRED_CONTEXT_KEYS = [
     "arnsf_cxx_flags",
     "arnsf_compile_options",
     "arnsf_assert_level",
+    "arnsf_geometry_input_seed",
     # Google Benchmark built-in context (hardware)
     "num_cpus",
     "caches",
@@ -45,6 +47,9 @@ def main() -> int:
     benchmarks = data.get("benchmarks", [])
     if not benchmarks:
         problems.append("no benchmark results")
+    for entry in benchmarks:
+        if entry.get("error_occurred"):
+            problems.append(f"benchmark '{entry.get('name', '?')}' ended with an error: {entry.get('error_message', '')}")
     repeated = any(entry.get("run_type") == "aggregate" for entry in benchmarks)
     if repeated and not any(entry.get("aggregate_name") == "p95" for entry in benchmarks):
         problems.append("repetitions were run but no p95 aggregate is present")
